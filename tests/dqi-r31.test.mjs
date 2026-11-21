@@ -16,9 +16,9 @@ test('R31 >=1000 Python/Node v040 comparisons preserve include origin, roles and
 test('R31 artifact_list distinguishes auth, permissions, rate, repository, expiry, service and malformed JSON',async()=>{
  process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';
  try{for(const[status,headers,code]of[[401,{},'AUTH_FAILED'],[403,{},'READ_PERMISSION_DENIED'],[403,{'x-ratelimit-remaining':'0'},'RATE_LIMITED'],[429,{},'RATE_LIMITED'],[404,{},'REPOSITORY_NOT_ACCESSIBLE'],[410,{},'ARTIFACT_EXPIRED'],[503,{},'SERVICE_UNAVAILABLE']]){
- await assert.rejects(syncDqiFromGitHub({profile:'cn-priority',dataVersion:'0.4.0',tokenReader:async()=>'not-a-real-token',fetchImpl:async(url,options)=>{assert.ok(url.includes(DQI_V040_ARTIFACT_NAMES['cn-priority']));assert.equal(options.redirect,'error');return new Response('{}',{status,headers});}}),e=>e.code==='DQI_GITHUB_'+code&&e.operation==='artifact_list');}
- await assert.rejects(syncDqiFromGitHub({tokenReader:async()=>'fixture',fetchImpl:async()=>new Response('not json')}),e=>e.code==='DQI_GITHUB_API_INVALID');
- await assert.rejects(syncDqiFromGitHub({profile:'cn-priority',dataVersion:'0.3.3',tokenReader:async()=>'fixture',fetchImpl:async()=>Response.json({artifacts:[{name:'dqi-v033-cn-priority-candidate-not-for-production',expired:true}]})}),e=>e.code==='DQI_GITHUB_ARTIFACT_EXPIRED');
+ await assert.rejects(syncDqiFromGitHub({repository:'example-owner/example-dqi',profile:'cn-priority',dataVersion:'0.4.0',tokenReader:async()=>'not-a-real-token',fetchImpl:async(url,options)=>{assert.ok(url.includes(DQI_V040_ARTIFACT_NAMES['cn-priority']));assert.equal(options.redirect,'error');return new Response('{}',{status,headers});}}),e=>e.code==='DQI_GITHUB_'+code&&e.operation==='artifact_list');}
+ await assert.rejects(syncDqiFromGitHub({repository:'example-owner/example-dqi',tokenReader:async()=>'fixture',fetchImpl:async()=>new Response('not json')}),e=>e.code==='DQI_GITHUB_API_INVALID');
+ await assert.rejects(syncDqiFromGitHub({repository:'example-owner/example-dqi',profile:'cn-priority',dataVersion:'0.3.3',tokenReader:async()=>'fixture',fetchImpl:async()=>Response.json({artifacts:[{name:'dqi-v033-cn-priority-candidate-not-for-production',expired:true}]})}),e=>e.code==='DQI_GITHUB_ARTIFACT_EXPIRED');
  }finally{delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW;}
 });
 const req=()=>Object.assign(new EventEmitter(),{method:'POST',url:'/api/internal/dqi-local-validation',headers:{host:'127.0.0.1:80','x-dqi-local-token':'a'.repeat(64)},socket:{remoteAddress:'127.0.0.1'}});
