@@ -501,7 +501,7 @@ test("logs CSV export includes headers and correctly escaped row values", async 
   const stream = await download.createReadStream();
   let csv = "";
   for await (const chunk of stream) csv += chunk.toString("utf8");
-  expect(csv).toContain("时间,客户端,域名,类型,响应,分类,RCODE,耗时(ms),应答");
+  expect(csv.replace(/^\\uFEFF/, "")).toContain("\"时间\",\"客户端\",\"域名\",\"类型\",\"响应\",\"分类\",\"RCODE\",\"耗时(ms)\",\"应答\"");
   expect(csv).toContain('"Lab ""A"" 10.0.0.125"');
   expect(csv).toContain('"csv.example.test"');
   expect(csv).toContain('"192.0.2.1"');
