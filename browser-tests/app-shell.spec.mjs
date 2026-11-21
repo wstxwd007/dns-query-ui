@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
-  // The browser suite validates the UI shell in isolation from a live Technitium instance.
+  // Keep this shell smoke test independent from a live API. A deliberate offline
+  // response exercises the app's handled-error path without inventing API payloads.
   await page.route("**/api/**", async (route) => {
     await route.fulfill({
-      status: 200,
+      status: 503,
       contentType: "application/json; charset=utf-8",
-      body: JSON.stringify({})
+      body: JSON.stringify({ error: "Browser acceptance: API intentionally unavailable" })
     });
   });
 });
@@ -23,7 +24,7 @@ for (const viewport of [
 
     await page.goto("/");
     await expect(page.locator("#app .app-layout")).toBeVisible();
-    await expect(page.getByText("DNS 查询台", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "DNS 运行总览" })).toBeVisible();
 
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
