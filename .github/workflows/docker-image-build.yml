@@ -122,15 +122,21 @@ jobs:
           echo "IMAGE_PRIVACY_AUDIT_ROOTFS=PASS"
           # Also inspect every saved layer: docker export shows only the merged
           # filesystem and would miss files deleted by a later Docker layer.
+          echo "IMAGE_LAYER_EXPORT_BEGIN"
           docker save --output /tmp/dqi-image-layers.tar "$IMAGE"
+          test -s /tmp/dqi-image-layers.tar
+          echo "IMAGE_LAYER_EXPORT_READY"
           mkdir -p /tmp/dqi-image-save
           tar -xf /tmp/dqi-image-layers.tar -C /tmp/dqi-image-save
+          echo "IMAGE_LAYER_ARCHIVE_EXTRACTED"
           layer_index=0
           while IFS= read -r -d '' layer; do
             layer_index=$((layer_index + 1))
             layer_dir="/tmp/dqi-layer-$layer_index"
             mkdir -p "$layer_dir"
+            echo "IMAGE_LAYER_AUDIT_BEGIN=$layer_index"
             tar -xf "$layer" -C "$layer_dir"
+            echo "IMAGE_LAYER_EXTRACTED=$layer_index"
             matches="$(grep -arIlE 'wstxwd007/dns-query-intelligence|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|-----BEGIN (OPENSSH|RSA|EC|DSA|PRIVATE) KEY-----' "$layer_dir" || true)"
             matches="$(printf '%s\n' "$matches" | grep -vE '/usr/local/lib/node_modules/npm/(docs/|node_modules/@npmcli/config/lib/definitions/definitions.js$)' || true)"
             if [ -n "$matches" ]; then
@@ -144,6 +150,7 @@ jobs:
               exit 1
             fi
             rm -rf "$layer_dir"
+            echo "IMAGE_LAYER_AUDIT_PASS=$layer_index"
           done < <(find /tmp/dqi-image-save -type f -name layer.tar -print0)
           test "$layer_index" -gt 0
           echo "IMAGE_PRIVACY_AUDIT_LAYERS=PASS"
