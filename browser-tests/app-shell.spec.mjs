@@ -254,3 +254,128 @@ test("logs pagination requests the next page", async ({ page }) => {
   await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
   expect(pageErrors).toEqual([]);
 });
+
+
+test("log detail opens, loads the raw record, and closes", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const detailItem = {
+    id: "browser-log-1", time: "2026-11-21T10:15:00.000Z",
+    clientIp: "10.0.0.125", clientNote: "Test client",
+    domain: "example.test", qtype: "A", qclass: "IN", protocol: "Udp",
+    responseType: "Cached", rcode: "NoError", diagnostic: "normal",
+    responseRtt: 12, archived: false, answer: "—"
+  };
+  const queryPayloads = [];
+  const rawRecord = { id: detailItem.id, domain: detailItem.domain, queryType: "A", answer: [] };
+
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/query" && request.method() === "POST") {
+      queryPayloads.push(request.postDataJSON());
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({
+          stats: {
+            total: 1, clients: 1, actionable: 0,
+            facets: {
+              diagnostics: { items: {} },
+              recordTypes: { items: [] },
+              responseTypes: { items: [] }
+            }
+          },
+          rows: [detailItem],
+          pagination: { page: 1, pageSize: 100, hasNext: false }
+        })
+      });
+      return;
+    }
+    if (url.pathname === "/api/log-detail" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({ raw: rawRecord })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200, contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ rules: [] })
+    });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "日志查询" }).first().click();
+  await expect(page.getByRole("button", { name: "详情" })).toBeVisible();
+  await page.getByRole("button", { name: "详情" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "DNS 日志详情" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "example.test" })).toBeVisible();
+  await expect(dialog).toContainText("10.0.0.125");
+  await dialog.getByRole("button", { name: "原始记录" }).click();
+  await expect(dialog.locator("pre")).toContainText('"queryType": "A"');
+  await dialog.getByRole("button", { name: "×" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(queryPayloads.length).toBeGreaterThanOrEqual(1);
+  expect(pageErrors).toEqual([]);
+});
+
+test("log detail can filter the query by its domain", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const queryPayloads = [];
+  const detailItem = {
+    id: "browser-log-2", time: "2026-11-21T10:15:00.000Z",
+    clientIp: "10.0.0.125", domain: "filter-me.test",
+    qtype: "AAAA", qclass: "IN", protocol: "Udp",
+    responseType: "Cached", rcode: "NoError", diagnostic: "normal",
+    responseRtt: 8, archived: false, answer: "—"
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/query" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      queryPayloads.push(payload);
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({
+          stats: {
+            total: 1, clients: 1, actionable: 0,
+            facets: {
+              diagnostics: { items: {} },
+              recordTypes: { items: [] },
+              responseTypes: { items: [] }
+            }
+          },
+          rows: [detailItem],
+          pagination: { page: 1, pageSize: 100, hasNext: false }
+        })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200, contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ rules: [] })
+    });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "日志查询" }).first().click();
+  await expect(page.getByRole("button", { name: "详情" })).toBeVisible();
+  await page.getByRole("button", { name: "详情" }).click();
+  const dialog = page.getByRole("dialog", { name: "DNS 日志详情" });
+  await dialog.getByRole("button", { name: "查看该域名" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => queryPayloads.length).toBeGreaterThanOrEqual(2);
+  expect(queryPayloads.at(-1).domain).toBe("filter-me.test");
+  expect(queryPayloads.at(-1).page).toBe(1);
+  expect(pageErrors).toEqual([]);
+});
