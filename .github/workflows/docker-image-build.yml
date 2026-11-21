@@ -1,0 +1,72 @@
+name: Docker image build acceptance
+
+on:
+  push:
+    branches: [qa/browser-acceptance-f62c0a9]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-build-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }} image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-amd64
+            platform: linux/amd64
+          - name: linux-arm64
+            platform: linux/arm64
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Calculate deterministic UI build revisions
+        run: |
+          npm ci
+          npm run build
+          node --input-type=module -e 'const b=JSON.parse(await (await import("node:fs/promises")).readFile("public/build.json","utf8")); console.log("DQI_BUILD_REVISION="+b.buildRevision); console.log("DQI_UI_REVISION="+b.uiRevision)' >> "$GITHUB_ENV"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build candidate image (no registry push)
+        run: |
+          docker buildx build \
+            --platform "${{ matrix.platform }}" \
+            --build-arg "DQI_BUILD_REVISION=$DQI_BUILD_REVISION" \
+            --build-arg "DQI_UI_REVISION=$DQI_UI_REVISION" \
+            --tag "dns-query-ui:4.11.28-candidate-${{ matrix.name }}" \
+            --output "type=docker,dest=/tmp/dqi-image.tar" \
+            .
+
+      - name: Load image and verify architecture
+        run: |
+          docker load --input /tmp/dqi-image.tar
+          docker image inspect "dns-query-ui:4.11.28-candidate-${{ matrix.name }}" --format '{{.Os}}/{{.Architecture}}'
+          test "$(docker image inspect "dns-query-ui:4.11.28-candidate-${{ matrix.name }}" --format '{{.Os}}/{{.Architecture}}')" = "${{ matrix.platform }}"
+
+      - name: Upload candidate image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dqi-docker-image-${{ matrix.name }}-${{ github.sha }}
+          path: /tmp/dqi-image.tar
+          if-no-files-found: error
+          retention-days: 7
