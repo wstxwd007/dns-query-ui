@@ -47,6 +47,10 @@ test('the status flag, POST protection and UI share the same LAN permission gate
   const server=readFileSync(path,'utf8');
   const ui=readFileSync(new URL('../src/components/DqiSettings.svelte',import.meta.url),'utf8');
   assert.match(server,/manualSyncAvailable:unifiedManualPermission\(request\)/);
+  assert.match(server,/source-config.*request.method==="GET"/);
+  assert.match(server,/unifiedManualPermission\(request,false,true\)/);
+  assert.match(server,/remote-check.*request.method === "GET"/);
+  assert.match(server,/unifiedManualPermission\(request\)/);
   assert.match(server,/unifiedManualPermission\(request,true\)/);
   assert.match(server,/unifiedManualSyncAt<60000/);
   assert.match(ui,/disabled=\{unifiedSyncing\|\|!unified\?\.manualSyncAvailable\}/);
