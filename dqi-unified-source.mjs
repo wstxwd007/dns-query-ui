@@ -172,11 +172,13 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     try{const doc=JSON.parse(await readFile(join(root,'channel-accepted.json'),'utf8'));
       if(doc.format!=='dqi-channel-acceptance-v1'||!Number.isSafeInteger(doc.sequence)||doc.sequence<1||
         !/^[a-f0-9]{64}$/.test(doc.digest||'')||!/^dqi-full-[a-f0-9]{32}$/.test(doc.releaseTag||''))fail('DQI_CHANNEL_ACCEPTANCE_INVALID');
-      accepted=doc;
+      // Acceptance floors belong to a repository identity; switching source must not
+      // inherit another publisher's sequence, while the cached channel is still reverified.
+      accepted=doc.repository===repository?doc:null;
     }catch(e){if(e.code!=='ENOENT'){acceptanceInvalid=true;throw e;}}
   }
   async function saveAccepted(remote){
-    const doc={format:'dqi-channel-acceptance-v1',sequence:remote.channel.sequence,digest:channelDigest(remote.channelBytes),releaseTag:remote.releaseTag};
+    const doc={format:'dqi-channel-acceptance-v1',repository,sequence:remote.channel.sequence,digest:channelDigest(remote.channelBytes),releaseTag:remote.releaseTag};
     const temp=join(root,'channel-accepted.'+randomUUID()+'.tmp');
     try{await writeFile(temp,JSON.stringify(doc)+'\n',{mode:0o600,flag:'wx'});await rename(temp,join(root,'channel-accepted.json'));}
     finally{await rm(temp,{force:true});}
