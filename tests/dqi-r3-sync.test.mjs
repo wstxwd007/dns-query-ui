@@ -9,7 +9,7 @@ test('connect timeout remains a sanitized connection-stage error through source 
   process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';t.after(()=>delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW);
   const stages=[];let calls=0;
   await assert.rejects(syncDqiFromGitHub({repository:'example-owner/example-dqi',profile:'full',tokenReader:async()=> 'github_pat_'+'x'.repeat(40),onStage:s=>stages.push(s),fetchImpl:async(url,options)=>{
-    calls++;assert.match(url,/^https:\/\/api\.github\.com\/repos\/wstxwd007\/dns-query-intelligence\/actions\/artifacts/);
+    calls++;assert.match(url,/^https:\/\/api\.github\.com\/repos\/example-owner\/example-dqi\/actions\/artifacts/);
     assert.match(options.headers.authorization,/^Bearer github_pat_/);
     throw Object.assign(new TypeError('PRIVATE_TOKEN_AND_DNS_MUST_NOT_LEAK'),{cause:{code:'UND_ERR_CONNECT_TIMEOUT'}});
   }}),e=>{
