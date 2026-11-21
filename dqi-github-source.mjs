@@ -121,9 +121,9 @@ export async function tokenFromFile(tokenFile){
 }
 function localRoot(root){return typeof root==='string'&&/^\/data\/[a-zA-Z0-9_./-]+$/.test(root)&&resolve(root)===root&&!root.split('/').includes('..');}
 async function selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage,repository}){
+  if(process.env.DQI_GITHUB_EVIDENCE_PREVIEW!=='1')fail('DQI_GITHUB_NOT_ENABLED');
   repository=repository||readDqiRepositoryConfig()?.repository;
   if(!repository||!/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repository))fail('DQI_GITHUB_CONFIG_INVALID');
-  if(process.env.DQI_GITHUB_EVIDENCE_PREVIEW!=='1')fail('DQI_GITHUB_NOT_ENABLED');
   if(!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0','0.4.1'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
   markStage('token_read');
   const token=await tokenReader(tokenFile);
