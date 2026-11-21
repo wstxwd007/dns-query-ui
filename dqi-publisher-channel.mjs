@@ -11,7 +11,6 @@ export const CHANNEL_ASSET='dqi-publisher-channel.json';
 export const CONTENT_INDEX='dqi-unified-full-index.json';
 export const CONTENT_ZIP='dqi-unified-full.zip';
 export const CHANNEL_FORMAT='dqi-publisher-channel-v1';
-const DEFAULT_REPOSITORY='';
 export function normalizePublisherRepository(value){
   if(typeof value!=='string')fail('DQI_REPOSITORY_INVALID');
   const raw=value.trim();
@@ -29,7 +28,7 @@ export function channelMessage(c){return Buffer.from('DQI-PUBLISHER-CHANNEL-V1\n
   c.format,c.repository,c.key_id,c.sequence,c.issued_at,c.expires_at,c.release_tag,
   c.asset,c.asset_sha256,c.index,c.index_sha256,c.unified_id,c.scopes,
   c.candidate_only,c.guardian_authorized,c.risk_scoring_authorized]));}
-export function verifyChannel(channel,trust,{now=Date.now(),minimumSequence=0,allowExpired=false,repository=DEFAULT_REPOSITORY}={}){
+export function verifyChannel(channel,trust,{now=Date.now(),minimumSequence=0,allowExpired=false,repository}={}){
   if(!trust)fail('DQI_PUBLISHER_NOT_CONFIGURED');
   const c=channel;
   if(!c||Array.isArray(c)||typeof c!=='object'||JSON.stringify(Object.keys(c).sort())!==JSON.stringify(KEYS)||
@@ -65,7 +64,7 @@ export function verifyChannelIndex(channel,indexBytes,{zipBytes}={}){
   if(zipBytes&&(zipBytes.length!==index.asset_bytes||SHA(zipBytes)!==channel.asset_sha256))fail('DQI_CHANNEL_ZIP_HASH_INVALID');
   return index;
 }
-export async function verifyStoredChannel(directory,{trustFile,minimumSequence=0,allowExpired=true}={}){
+export async function verifyStoredChannel(directory,{trustFile,minimumSequence=0,allowExpired=true,repository}={}){
   let channelBytes,indexBytes;
   try{[channelBytes,indexBytes]=await Promise.all([
     readFile(join(directory,CHANNEL_ASSET)),readFile(join(directory,CONTENT_INDEX))]);}
@@ -73,7 +72,7 @@ export async function verifyStoredChannel(directory,{trustFile,minimumSequence=0
   if(channelBytes.length>8192)fail('DQI_CHANNEL_CLAIMS_INVALID');
   let channel;try{channel=JSON.parse(channelBytes.toString('utf8'));}catch{fail('DQI_CHANNEL_CLAIMS_INVALID');}
   const trust=await readPublisherTrust(trustFile);
-  const publisher=verifyChannel(channel,trust,{minimumSequence,allowExpired});
+  const publisher=verifyChannel(channel,trust,{minimumSequence,allowExpired,repository});
   const index=verifyChannelIndex(channel,indexBytes);
   return {publisher,channel,index,indexBytes,channelBytes};
 }
