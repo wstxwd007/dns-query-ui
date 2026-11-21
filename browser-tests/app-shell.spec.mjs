@@ -297,9 +297,16 @@ test("log detail opens, loads the raw record, and closes", async ({ page }) => {
       });
       return;
     }
+    if (url.pathname === "/api/stat-exclusions") {
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({ rules: [] })
+      });
+      return;
+    }
     await route.fulfill({
-      status: 200, contentType: "application/json; charset=utf-8",
-      body: JSON.stringify({ rules: [] })
+      status: 503, contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ error: "Browser acceptance: unrelated API intentionally unavailable" })
     });
   });
 
@@ -357,9 +364,16 @@ test("log detail can filter the query by its domain", async ({ page }) => {
       });
       return;
     }
+    if (url.pathname === "/api/stat-exclusions") {
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({ rules: [] })
+      });
+      return;
+    }
     await route.fulfill({
-      status: 200, contentType: "application/json; charset=utf-8",
-      body: JSON.stringify({ rules: [] })
+      status: 503, contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ error: "Browser acceptance: unrelated API intentionally unavailable" })
     });
   });
 
