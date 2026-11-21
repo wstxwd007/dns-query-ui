@@ -65,6 +65,7 @@ test("mobile quick navigation is visible and opens settings", async ({ page }) =
 test("dashboard renders successful API responses and runtime status", async ({ page }) => {
   await page.unroute("**/api/**");
   const requests = [];
+  let queryPayload = null;
   const summary = {
     total: 12, blocked: 2, blockedRate: 2 / 12, actualQueries: 10, validQueries: 10,
     requestValidRate: 1, healthyCompleted: 10, healthyRate: 1, dnsHealthyCompleted: 10,
@@ -114,6 +115,9 @@ test("dashboard renders successful API responses and runtime status", async ({ p
     let body;
     if (url.pathname === "/api/status") {
       body = { status: "ok", version: "v4.11.28", apiVersion: "1", schemaVersion: 4111, connection: { state: "connected" }, runtime: { startedAt: start, uptimeSeconds: 60 } };
+    } else if (url.pathname === "/api/query" && route.request().method() === "POST") {
+      queryPayload = route.request().postDataJSON();
+      body = { stats: { total: 0, clients: 0, actionable: 0, facets: { diagnostics: { items: {} }, recordTypes: { items: [] }, responseTypes: { items: [] } } }, rows: [], pagination: { page: 1, pageSize: 100, hasNext: false } };
     } else if (url.pathname === "/api/dashboard") {
       body = dashboard;
     } else if (url.pathname === "/api/runtime") {
@@ -137,5 +141,15 @@ test("dashboard renders successful API responses and runtime status", async ({ p
   expect(requests).toContain("/api/status");
   expect(requests).toContain("/api/dashboard");
   expect(requests).toContain("/api/runtime");
+  expect(pageErrors).toEqual([]);
+
+  // Drill into the dashboard time window and verify that logs preserve the selected range.
+  await page.locator(".dashboard-core-metrics .ui-metric").first().click();
+  await expect(page.getByRole("heading", { name: "日志查询" })).toBeVisible();
+  await expect.poll(() => queryPayload).not.toBeNull();
+  expect(queryPayload.from).toBeTruthy();
+  expect(queryPayload.to).toBeTruthy();
+  expect(queryPayload.from).not.toBe(queryPayload.to);
+  await expect(page.getByText("查询结果", { exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
