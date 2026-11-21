@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
-import {CHANNEL_ASSET,CONTENT_INDEX,channelMessage,verifyChannel,verifyChannelIndex,verifyStoredChannel} from '../dqi-publisher-channel.mjs';
+import {CHANNEL_ASSET,CONTENT_INDEX,channelMessage,verifyChannel,verifyChannelIndex,verifyStoredChannel,normalizePublisherRepository} from '../dqi-publisher-channel.mjs';
 import {inspectPublisherRelease,downloadPublisherRelease} from '../dqi-publisher-release-source.mjs';
 import {readDqiArtifactZip} from '../dqi-github-source.mjs';
 import {createUnifiedCandidateManager} from '../dqi-unified-source.mjs';
@@ -22,14 +22,14 @@ const index={format:'dqi-full-release-index-v1',tag,effective_data_sha256:effect
   asset_sha256:sha(zip),unified_id:manifest.unified_id,candidate_only:true,signed:false,publisher_signed:false};
 const indexBytes=Buffer.from(JSON.stringify(index));
 function channel(sequence=1,overrides={}){
- const now=Date.now(),doc={format:'dqi-publisher-channel-v1',repository:'wstxwd007/dns-query-intelligence',key_id:keyId,sequence,
+ const now=Date.now(),doc={format:'dqi-publisher-channel-v1',repository:'example-owner/example-dqi',key_id:keyId,sequence,
   issued_at:new Date(now-10000).toISOString(),expires_at:new Date(now+3600000).toISOString(),release_tag:tag,
   asset:'dqi-unified-full.zip',asset_sha256:sha(zip),index:'dqi-unified-full-index.json',index_sha256:sha(indexBytes),
   unified_id:manifest.unified_id,scopes:['display','icons'],candidate_only:true,guardian_authorized:false,risk_scoring_authorized:false,...overrides};
  return {...doc,signature:sign(null,channelMessage(doc),privateKey).toString('base64')};
 }
 function remoteOf(doc){return {releaseTag:doc.release_tag,contentVersion:effective,unifiedId:doc.unified_id,
-  channel:doc,channelBytes:Buffer.from(JSON.stringify(doc)),indexBytes,publisher:verifyChannel(doc,trust)};}
+  channel:doc,channelBytes:Buffer.from(JSON.stringify(doc)),indexBytes,publisher:verifyChannel(doc,trust,{repository:'example-owner/example-dqi'})};}
 function fakeGithub(doc,{tamperIndex=false,badRedirect=false}={}){
  const b=Buffer.from(JSON.stringify(doc));const payloads=new Map([[1,b],[2,tamperIndex?Buffer.concat([indexBytes,Buffer.from(' ') ]):indexBytes],[3,zip]]);
  return async(url,opt={})=>{
@@ -46,27 +46,27 @@ function fakeGithub(doc,{tamperIndex=false,badRedirect=false}={}){
  };
 }
 test('channel v1 independently authenticates exact scope, content index and time bounds',()=>{
- const d=channel();assert.equal(verifyChannel(d,trust).authenticated,true);
+ const d=channel();assert.equal(verifyChannel(d,trust,{repository:'example-owner/example-dqi'}).authenticated,true);
  assert.equal(verifyChannelIndex(d,indexBytes,{zipBytes:zip}).unified_id,manifest.unified_id);
  for(const bad of [ {...d,scopes:['display','icons','guardian']},{...d,guardian_authorized:true},{...d,sequence:0},
-  {...d,release_tag:'dqi-full-'+'a'.repeat(32)},{...d,signature:'A'.repeat(88)} ])assert.throws(()=>verifyChannel(bad,trust));
- assert.throws(()=>verifyChannel(d,trust,{minimumSequence:2}),/DQI_CHANNEL_CLAIMS_INVALID/);
+  {...d,release_tag:'dqi-full-'+'a'.repeat(32)},{...d,signature:'A'.repeat(88)} ])assert.throws(()=>verifyChannel(bad,trust,{repository:'example-owner/example-dqi'}));
+ assert.throws(()=>verifyChannel(d,trust,{minimumSequence:2,repository:'example-owner/example-dqi'}),/DQI_CHANNEL_CLAIMS_INVALID/);
  assert.throws(()=>verifyChannelIndex(d,Buffer.concat([indexBytes,Buffer.from(' ')])),/DQI_CHANNEL_INDEX_HASH_INVALID/);
  const past=channel(1,{issued_at:new Date(Date.now()-7200000).toISOString(),expires_at:new Date(Date.now()-3600000).toISOString()});
- assert.throws(()=>verifyChannel(past,trust),/DQI_CHANNEL_EXPIRED/);
- assert.equal(verifyChannel(past,trust,{allowExpired:true}).expired,true);
+ assert.throws(()=>verifyChannel(past,trust,{repository:'example-owner/example-dqi'}),/DQI_CHANNEL_EXPIRED/);
+ assert.equal(verifyChannel(past,trust,{allowExpired:true,repository:'example-owner/example-dqi'}).expired,true);
 });
 test('reader uses pinned channel tag, validates Ed25519 before downloading ZIP, and never leaks token to CDN',async()=>{
  const doc=channel();const root=await mkdtemp(join(tmpdir(),'dqi-channel-net-'));const trustFile=join(root,'owner.json');
  await writeFile(trustFile,JSON.stringify(trust));
  try{
-  const remote=await inspectPublisherRelease({trustFile,tokenReader:async()=> 'dummy',fetchImpl:fakeGithub(doc)});
+  const remote=await inspectPublisherRelease({trustFile,repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeGithub(doc)});
   assert.equal(remote.publisher.sequence,1);assert.equal(remote.releaseTag,tag);
   const unpacked=await downloadPublisherRelease(remote,{fetchImpl:fakeGithub(doc)});
   assert.equal(unpacked.get('unified-manifest.json').toString('utf8'),files.get('unified-manifest.json').toString('utf8'));
-  await assert.rejects(inspectPublisherRelease({trustFile,tokenReader:async()=> 'dummy',fetchImpl:fakeGithub({...doc,signature:'A'.repeat(88)})}),/DQI_CHANNEL_SIGNATURE_INVALID/);
-  await assert.rejects(inspectPublisherRelease({trustFile,tokenReader:async()=> 'dummy',fetchImpl:fakeGithub(doc,{badRedirect:true})}),/DQI_CHANNEL_REDIRECT_INVALID/);
-  await assert.rejects(inspectPublisherRelease({trustFile,tokenReader:async()=> 'dummy',fetchImpl:fakeGithub(doc,{tamperIndex:true})}),/DQI_CHANNEL_SIZE_INVALID|DQI_CHANNEL_INDEX_HASH_INVALID/);
+  await assert.rejects(inspectPublisherRelease({trustFile,repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeGithub({...doc,signature:'A'.repeat(88)})}),/DQI_CHANNEL_SIGNATURE_INVALID/);
+  await assert.rejects(inspectPublisherRelease({trustFile,repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeGithub(doc,{badRedirect:true})}),/DQI_CHANNEL_REDIRECT_INVALID/);
+  await assert.rejects(inspectPublisherRelease({trustFile,repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeGithub(doc,{tamperIndex:true})}),/DQI_CHANNEL_SIZE_INVALID|DQI_CHANNEL_INDEX_HASH_INVALID/);
  }finally{await rm(root,{recursive:true,force:true});}
 });
 test('missing trust anchor refuses online lookup before any GitHub request',async()=>{
@@ -83,7 +83,7 @@ test('signed manager updates pointer without redownloading unchanged content, ke
  process.env.NODE_ENV='test';process.env.DQI_TEST_UNIFIED_PREVIEW='1';
  let current=channel(1),downloads=0;
  const config={root,trustFile,allowTestRoot:true,enabled:true,autoSchedule:false,
-   remoteInspect:async()=>remoteOf(current),remoteDownload:async()=>{downloads++;return new Map(files);}};
+   repository:'example-owner/example-dqi',remoteInspect:async()=>remoteOf(current),remoteDownload:async()=>{downloads++;return new Map(files);}};
  let manager=createUnifiedCandidateManager(config);
  try{
   await manager.sync();assert.equal(downloads,1);assert.equal(manager.status().current.publisher.sequence,1);
@@ -102,7 +102,7 @@ test('signed manager updates pointer without redownloading unchanged content, ke
   assert.equal(manager.status().acceptedSequence,2);
   const accepted=JSON.parse(await readFile(join(root,'channel-accepted.json'),'utf8'));
   assert.equal(accepted.sequence,2);
-  const result=await verifyStoredChannel(join(root,'full'),{trustFile,minimumSequence:2});
+  const result=await verifyStoredChannel(join(root,'full'),{trustFile,minimumSequence:2,repository:'example-owner/example-dqi'});
   assert.equal(result.publisher.sequence,2);
  }finally{manager.close();await rm(root,{recursive:true,force:true});
   if(old===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=old;
