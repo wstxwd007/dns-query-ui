@@ -45,6 +45,14 @@ function fakeGithub(doc,{tamperIndex=false,badRedirect=false}={}){
   throw Error('Unexpected URL '+u);
  };
 }
+test('repository normalization accepts only canonical GitHub repository URLs',()=>{
+ assert.equal(normalizePublisherRepository('https://github.com/example-owner/example-dqi/'),'example-owner/example-dqi');
+ assert.equal(normalizePublisherRepository('example-owner/example-dqi'),'example-owner/example-dqi');
+ for(const bad of ['https://github.com.evil.test/a/b','http://github.com/a/b','https://github.com/a/b/tree/main',
+   'https://user:pass@github.com/a/b','https://github.com/a/b?x=1','https://github.com/a/b.git','a/b/extra','']) {
+   assert.throws(()=>normalizePublisherRepository(bad));
+ }
+});
 test('channel v1 independently authenticates exact scope, content index and time bounds',()=>{
  const d=channel();assert.equal(verifyChannel(d,trust,{repository:'example-owner/example-dqi'}).authenticated,true);
  assert.equal(verifyChannelIndex(d,indexBytes,{zipBytes:zip}).unified_id,manifest.unified_id);
@@ -86,6 +94,7 @@ test('signed manager updates pointer without redownloading unchanged content, ke
    repository:'example-owner/example-dqi',remoteInspect:async()=>remoteOf(current),remoteDownload:async()=>{downloads++;return new Map(files);}};
  let manager=createUnifiedCandidateManager(config);
  try{
+  const inspected=await manager.inspect();assert.equal(Object.hasOwn(inspected,'source'),false,'repository identity is not exposed in inspection response');
   await manager.sync();assert.equal(downloads,1);assert.equal(manager.status().current.publisher.sequence,1);
   await manager.sync();assert.equal(downloads,1);assert.equal(manager.status().lastAttempt.unchanged,true);
   current=channel(2);await manager.sync();
