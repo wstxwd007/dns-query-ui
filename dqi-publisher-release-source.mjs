@@ -15,8 +15,8 @@ function assetIn(release,name,max){
 }
 function approvedCdn(url){try{const u=new URL(url),h=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&
     (h==='release-assets.githubusercontent.com'||h==='objects.githubusercontent.com'||h.endsWith('.releases.githubusercontent.com'));}catch{return false;}}
-async function downloadAsset(a,token,fetchImpl,limit){
-  const response=await fetchImpl(`${API}/releases/assets/${a.id}`,{headers:{accept:'application/octet-stream',authorization:'Bearer '+token,
+async function downloadAsset(a,token,fetchImpl,limit,apiBase){
+  const response=await fetchImpl(`${apiBase}/releases/assets/${a.id}`,{headers:{accept:'application/octet-stream',authorization:'Bearer '+token,
     'x-github-api-version':'2022-11-28','user-agent':'dns-query-ui-publisher-channel'},redirect:'manual',signal:AbortSignal.timeout(30000)});
   let cdn;
   if(response.status===200){
@@ -48,14 +48,14 @@ export async function inspectPublisherRelease({tokenFile='/data/dqi-github.token
   const channelRelease=await jsonResponse(`${API}/releases/tags/${CHANNEL_TAG}`,token,fetchImpl);
   if(channelRelease.draft!==false||channelRelease.prerelease!==true||channelRelease.tag_name!==CHANNEL_TAG)fail('DQI_CHANNEL_RELEASE_INVALID');
   const channelAsset=assetIn(channelRelease,CHANNEL_ASSET,8192);
-  const channelBytes=await downloadAsset(channelAsset,token,fetchImpl,8192);
+  const channelBytes=await downloadAsset(channelAsset,token,fetchImpl,8192,API);
   let channel;try{channel=JSON.parse(channelBytes.toString('utf8'));}catch{fail('DQI_CHANNEL_CLAIMS_INVALID');}
   const publisher=verifyChannel(channel,trust,{minimumSequence,repository});
   const release=await jsonResponse(`${API}/releases/tags/${channel.release_tag}`,token,fetchImpl);
   if(release.draft!==false||release.prerelease!==false||release.tag_name!==channel.release_tag)fail('DQI_CHANNEL_CONTENT_RELEASE_INVALID');
   const indexAsset=assetIn(release,CONTENT_INDEX,65536);
   const archive=assetIn(release,CONTENT_ZIP,16*1024*1024);
-  const indexBytes=await downloadAsset(indexAsset,token,fetchImpl,65536);
+  const indexBytes=await downloadAsset(indexAsset,token,fetchImpl,65536,API);
   const index=verifyChannelIndex(channel,indexBytes);
   if(archive.size!==index.asset_bytes)fail('DQI_CHANNEL_INDEX_INVALID');
   return {releaseTag:channel.release_tag,contentVersion:index.effective_data_sha256,
@@ -66,7 +66,8 @@ export async function inspectPublisherRelease({tokenFile='/data/dqi-github.token
 }
 export async function downloadPublisherRelease(remote,{fetchImpl=fetch}={}){
   if(!remote?.channel||!remote.indexBytes||!remote.publisher?.authenticated)fail('DQI_CHANNEL_NOT_VERIFIED');
-  const bytes=await downloadAsset(remote.archive,remote.token,fetchImpl,16*1024*1024);
+  const apiBase='https://api.github.com/repos/'+normalizePublisherRepository(remote.repository);
+  const bytes=await downloadAsset(remote.archive,remote.token,fetchImpl,16*1024*1024,apiBase);
   verifyChannelIndex(remote.channel,remote.indexBytes,{zipBytes:bytes});
   const files=readDqiArtifactZip(bytes,{unified:true});
   if(files.has('publisher-signature.json'))fail('DQI_CHANNEL_EMBEDDED_SIGNATURE_FORBIDDEN');
