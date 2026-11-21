@@ -17,7 +17,7 @@ export function writeDqiRepositoryConfig(value,{file=DQI_REPOSITORY_CONFIG}={}){
   const directory=dirname(file);mkdirSync(directory,{recursive:true,mode:0o700});
   const temp=file+'.'+process.pid+'.tmp';
   try{
-    writeFileSync(temp,JSON.stringify({format:'dqi-repository-config-v1',repository})+'\\n',{flag:'wx',mode:0o600});
+    writeFileSync(temp,JSON.stringify({format:'dqi-repository-config-v1',repository})+'\n',{flag:'wx',mode:0o600});
     renameSync(temp,file);
     return {repository,url:'https://github.com/'+repository};
   }finally{try{unlinkSync(temp);}catch{}}
