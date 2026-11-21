@@ -79,7 +79,7 @@ test('reader uses pinned channel tag, validates Ed25519 before downloading ZIP, 
 });
 test('missing trust anchor refuses online lookup before any GitHub request',async()=>{
  const root=await mkdtemp(join(tmpdir(),'dqi-no-trust-'));let calls=0;
- try{await assert.rejects(inspectPublisherRelease({trustFile:join(root,'missing.json'),tokenReader:async()=>{calls++;return 'dummy';},
+ try{await assert.rejects(inspectPublisherRelease({repository:'example-owner/example-dqi',trustFile:join(root,'missing.json'),tokenReader:async()=>{calls++;return 'dummy';},
    fetchImpl:async()=>{calls++;throw Error('should not happen');}}),/DQI_PUBLISHER_NOT_CONFIGURED/);
   assert.equal(calls,0);
  }finally{await rm(root,{recursive:true,force:true});}
