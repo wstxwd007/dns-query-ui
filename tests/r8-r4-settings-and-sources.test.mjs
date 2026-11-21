@@ -36,13 +36,13 @@ test('online inspection uses full artifact metadata only and never downloads or 
       requests.push(url);
       if(url.includes('/actions/artifacts?')) return {ok:true,status:200,body:null,json:async()=>({total_count:1,artifacts:[{
         id:921,name:DQI_ARTIFACT_NAMES.full,created_at:'2026-11-05T10:00:00Z',expired:false,
-        archive_download_url:'https://api.github.com/repos/wstxwd007/dns-query-intelligence/actions/artifacts/921/zip',
+        archive_download_url:'https://api.github.com/repos/example-owner/example-dqi/actions/artifacts/921/zip',
         workflow_run:{id:9,head_branch:'main'}
       }]})};
       if(url.includes('/actions/runs/9')) return {ok:true,status:200,body:null,json:async()=>({name:'V2Fly candidate database (manual review only)',conclusion:'success',head_branch:'main'})};
       throw new Error('not expected');
     };
-    const result=await inspectDqiGitHubOnline({profile:'full',dataVersion:'0.3.3',fetchImpl,tokenReader:async()=> 'synthetic-token'});
+    const result=await inspectDqiGitHubOnline({repository:'example-owner/example-dqi',profile:'full',dataVersion:'0.3.3',fetchImpl,tokenReader:async()=> 'synthetic-token'});
     assert.equal(result.profile,'full');
     assert.equal(result.artifactId,921);
     assert.equal(requests.length,2);
