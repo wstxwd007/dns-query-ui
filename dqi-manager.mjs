@@ -6,6 +6,7 @@ import { behaviorEvidenceDomains,overlayBehaviorEvidence } from './dqi-behavior-
 import { TRUSTED_DQI_PUBLISHERS } from './dqi-trust.mjs';
 import { readGithubSyncReceipt, githubSyncFailure } from './dqi-sync-status.mjs';
 import {syncDqiFromGitHub} from './dqi-github-source.mjs';
+import {readDqiRepositoryConfig} from './dqi-repository-config.mjs';
 export const DQI_CONTROL_PATH='/api/internal/dqi-intelligence';
 export function createDqiManager({paths,storageRoot,sources={},eligible=false,githubPreview=false,githubRoot='/data/dqi-github',githubTokenFile='/data/dqi-github.token',githubProfile='full',githubDataVersion='0.3.3',requestTimeoutMs=1000,loadTimeoutMs=5000,workerUrl=new URL('./dqi-reader-worker.mjs',import.meta.url),githubSyncImpl=syncDqiFromGitHub,githubReceiptImpl=readGithubSyncReceipt}={}){
   const expectedRoot=githubDataVersion==='0.4.1'?'/data/dqi-github/v041':githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
@@ -49,7 +50,7 @@ export function createDqiManager({paths,storageRoot,sources={},eligible=false,gi
   }
   const manager={
     status(){expire();return {enabled,mode:enabled?(localGitHub?'github-candidate-evidence':'isolated-preview'):'disabled',isolatedAvailable:Boolean(isolatedAllowed)&&candidateAvailable(),
-      github:{configured:Boolean(localGitHub),dataVersion:githubDataVersion,source:'legacy-github-artifact',candidateOnly:true,
+      github:{configured:Boolean(localGitHub),dataVersion:githubDataVersion,source:'configured-github-artifact',candidateOnly:true,
         signed:false,authentication:'GitHub API token (read-only)',lastSync:githubLastSync,
         databaseLoaded:Boolean(enabled&&active),
         cache:{generatedAt:active?.updatedAt||null,loadedFrom:cacheLoadedFrom,classificationId:active?.classificationId||null},
@@ -79,7 +80,7 @@ export function createDqiManager({paths,storageRoot,sources={},eligible=false,gi
       operation=true;
       githubAttempt={at:new Date().toISOString(),status:'running',stage:'configuration',operation:'configuration',errorCode:null,reasonCode:null};
       try {
-        const report=await githubSyncImpl({root:githubRoot,tokenFile:githubTokenFile,profile:githubProfile,dataVersion:githubDataVersion,onStage:stage=>{githubAttempt={...githubAttempt,stage,operation:stage};}});
+        const report=await githubSyncImpl({root:githubRoot,tokenFile:githubTokenFile,profile:githubProfile,dataVersion:githubDataVersion,repository:readDqiRepositoryConfig()?.repository,onStage:stage=>{githubAttempt={...githubAttempt,stage,operation:stage};}});
         if(closed)throw error('DQI_MANAGER_CLOSED');
         githubLastSync={at:report.at||new Date().toISOString(),artifactId:report.artifactId,profile:githubProfile,
           artifactCreatedAt:report.createdAt,cacheGeneratedAt:report.cacheGeneratedAt,classificationId:report.classificationId};
