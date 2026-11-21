@@ -29,3 +29,6 @@ node_modules/
 .browser-qa/
 work/
 *.zip
+
+# 保留 R5 图标合成测试夹具
+!tests/fixtures/dqi-unified-r5-icon-synthetic.zip
