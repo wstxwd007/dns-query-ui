@@ -215,11 +215,11 @@ export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/dat
   const markStage=value=>{operation=value;onStage(value);};
   try{
   if(!localRoot(root))fail('DQI_GITHUB_CONFIG_INVALID');
-  const {selected,token,repository}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage,repository});
+  const {selected,token,repository:resolvedRepository}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage,repository});
   markStage('cache_verify');
   const reused=await reusableGithubCandidate({root,profile,dataVersion,selected});
   if(reused){markStage('cache_reuse');return reused;}
-  const bytes=await downloadArtifact(selected.archive_download_url,token,fetchImpl,markStage,selected.id,repository);
+  const bytes=await downloadArtifact(selected.archive_download_url,token,fetchImpl,markStage,selected.id,resolvedRepository);
   markStage('unpack');
   const files=readDqiArtifactZip(bytes);
   await mkdir(root,{recursive:true,mode:0o700});
