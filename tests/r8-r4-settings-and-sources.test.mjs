@@ -68,5 +68,7 @@ test('settings retains five entry categories, rule notes path and separated data
   assert.match(server,/"\/api\/dqi\/sync"/);
   const dqi=source('src/components/DqiSettings.svelte');
   assert.match(dqi,/unified\?\.current\?\.coreRecordCount/);
-  assert.match(dqi,/readonly value=\{githubIndexUrl\}/);
+  assert.match(dqi,/type="url" placeholder="https:\/\/github.com\/owner\/repo"/);
+  assert.match(dqi,/api\/dqi\/unified\/source-config/);
+  assert.match(server,/writeDqiRepositoryConfig/);
 });
