@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
-  // Keep this shell smoke test independent from a live API. A deliberate offline
+  // Keep the shell smoke tests independent from a live API. A deliberate offline
   // response exercises the app's handled-error path without inventing API payloads.
   await page.route("**/api/**", async (route) => {
     await route.fulfill({
@@ -60,4 +60,82 @@ test("mobile quick navigation is visible and opens settings", async ({ page }) =
   await expect(mobileNav).toBeVisible();
   await mobileNav.getByRole("button", { name: "设置" }).click();
   await expect(page.locator(".workspace-context strong")).toHaveText("设置");
+});
+
+test("dashboard renders successful API responses and runtime status", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const requests = [];
+  const summary = {
+    total: 12, blocked: 2, blockedRate: 2 / 12, actualQueries: 10, validQueries: 10,
+    requestValidRate: 1, healthyCompleted: 10, healthyRate: 1, dnsHealthyCompleted: 10,
+    dnsHealthyRate: 1, performanceSlow: 0, clientFormatError: 0, originalFailureQueries: 0,
+    cachedFailureResponses: 0, dnsServiceFailures: 0, clientFailureResponses: 0, failureIncidents: 0,
+    resolverFailureRate: 0, clientFailureResponseRate: 0, cacheHitRate: 0.25, cacheHitQueries: 3,
+    cacheEligibleQueries: 12, severe: 0, severeEvents: 0, severeCriticalEvents: 0,
+    severeWarningEvents: 0, severeInfoEvents: 0, attention: 0, attentionRate: 0,
+    clients: 2, domains: 4, averageRtt: 8, noErrorRate: 1, excluded: 0, exclusionRules: 0
+  };
+  const start = "2026-11-20T00:00:00.000Z";
+  const end = "2026-11-21T00:00:00.000Z";
+  const dashboard = {
+    range: { key: "24h", label: "1 天", start, end, trendStart: start, dataStart: start, bucketUnit: "hour", bucketCount: 0 },
+    summary,
+    series: [],
+    topClients: [],
+    topDomains: [],
+    topBlocked: [],
+    responseTypes: [],
+    completeness: { gapCount: 0, gapSeconds: 0, ratio: 1 },
+    diagnostics: {
+      status: "healthy", statusScope: "selected_range", actionable: 0, actionableRate: 0,
+      abnormal: 0, abnormalRate: 0,
+      counters: {
+        serverFailure: 0, originalFailureQueries: 0, cachedFailureResponses: 0,
+        dnsServiceFailures: 0, clientFailureResponses: 0, failureIncidents: 0,
+        recursiveQueries: 0, resolverFailureRate: 0, clientFailureResponseRate: 0,
+        refused: 0, nxdomain: 0, ordinaryNxDomain: 0, ptrNxDomain: 0,
+        ipv4PtrNxDomain: 0, ipv6PtrNxDomain: 0, protocolError: 0, clientFormatError: 0,
+        slow: 0, latencyObserve: 0, warningSlow: 0, criticalSlow: 0, maxRtt: null
+      },
+      slowInsights: { recursive: 0, cached: 0, other: 0, clients: 0, averageRtt: null, maxRtt: null, peakMinute: "", peakCount: 0 },
+      issues: [], recent: []
+    }
+  };
+  const runtime = {
+    version: "v4.11.28", apiVersion: "1", schemaVersion: 4111,
+    connection: { state: "connected", lastReceived: 12 },
+    storage: { hot: 12, archived: 0, archiveFiles: 0 },
+    cacheSeconds: 60
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url.pathname);
+    let body;
+    if (url.pathname === "/api/status") {
+      body = { status: "ok", version: "v4.11.28", apiVersion: "1", schemaVersion: 4111, connection: { state: "connected" }, runtime: { startedAt: start, uptimeSeconds: 60 } };
+    } else if (url.pathname === "/api/dashboard") {
+      body = dashboard;
+    } else if (url.pathname === "/api/runtime") {
+      body = runtime;
+    } else {
+      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Unexpected API request" }) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(body) });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "当前 DNS 运行概况稳定" })).toBeVisible();
+  await expect(page.locator(".dashboard-core-metrics").getByText("12", { exact: true })).toBeVisible();
+  await expect(page.locator(".dashboard-support-metric").filter({ hasText: "活跃客户端" }).locator("strong")).toHaveText("2");
+  await expect(page.locator(".runtime-strip")).toContainText("采集正常");
+  expect(requests).toContain("/api/status");
+  expect(requests).toContain("/api/dashboard");
+  expect(requests).toContain("/api/runtime");
+  expect(pageErrors).toEqual([]);
 });
