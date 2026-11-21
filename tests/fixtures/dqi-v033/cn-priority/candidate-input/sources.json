@@ -1,0 +1,9 @@
+{
+  "v2fly": {
+    "upstream_url": "https://github.com/v2fly/domain-list-community",
+    "license_id": "MIT",
+    "redistributable": false,
+    "retrieved_at": "2026-10-30T04:54:10+00:00",
+    "upstream_version": "333d8a1810d04600bcb00870155a369954ed37f5"
+  }
+}

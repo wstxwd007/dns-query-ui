@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import { createAppServer } from "../server.mjs";
+
+const entry = (timestamp, domain, responseType = "Recursive", responseCode = "NoError") => ({
+  timestamp, clientIp: "10.0.0.2", protocol: "Udp", responseType, responseCode,
+  responseRtt: responseCode === "NoError" ? 20 : 2000,
+  question: { questionName: domain, questionType: "A", questionClass: "IN" }, answers: []
+});
+
+async function fixture(t) {
+  const app = createAppServer({ configPath: ":memory:", logDatabasePath: ":memory:", ingestToken: "perf-test", learningEnabled: false });
+  app.listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(async () => { if (app.listening) await new Promise((resolve) => app.close(resolve)); await app.closeStorage(); });
+  const base = `http://127.0.0.1:${app.address().port}`;
+  // Startup maintenance invalidates analytics caches once; isolate the race below from that separate lifecycle.
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const state = await (await fetch(base + "/api/settings")).json();
+    if (!["pending", "running"].includes(state.maintenance?.status)) break;
+    if (attempt === 99) throw new Error("startup maintenance did not complete");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const ingest = async (items) => {
+    const response = await fetch(base + "/api/ingest", { method: "POST", headers: {
+      "content-type": "application/json", authorization: "Bearer perf-test"
+    }, body: JSON.stringify({ events: items.map((item) => ({ Timestamp: item.timestamp, RenderedMessage: JSON.stringify(item), Properties: {} })) }) });
+    assert.equal(response.status, 200);
+  };
+  return { app, base, ingest };
+}
+
+test("Dashboard count-only clustering matches the complete incident endpoint across severity levels and custom boundaries", async (t) => {
+  const { base, ingest } = await fixture(t);
+  const from = new Date(Date.now() - 3600000).toISOString();
+  const to = new Date(Date.now() + 3600000).toISOString();
+  const at = (minute) => new Date(Date.now() - 300000 + minute * 60000).toISOString();
+  await ingest([
+    entry(at(0), "a.test", "Recursive", "ServerFailure"),
+    entry(at(1), "a.test", "Recursive", "ServerFailure"),
+    entry(at(2), "a.test", "Recursive", "ServerFailure"),
+    entry(at(3), "b.test", "Authoritative", "Refused"),
+    entry(at(4), "slow.test", "Recursive", "NoError"),
+    entry(at(5), "blocked.test", "Blocked")
+  ]);
+  const params = new URLSearchParams({ range: "custom", from, to });
+  const dashboard = await (await fetch(`${base}/api/dashboard?${params}`)).json();
+  const full = await (await fetch(base + "/api/incidents", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ diagnostic: "severe", from, to, page: 1, pageSize: 200 })
+  })).json();
+  assert.equal(dashboard.summary.severeEvents, full.stats.events);
+  assert.equal(dashboard.summary.severeCriticalEvents, full.stats.critical);
+  assert.equal(dashboard.summary.severeWarningEvents, full.stats.warning);
+  assert.equal(dashboard.summary.severeInfoEvents, full.stats.info);
+  assert.equal(dashboard.summary.actualQueries, dashboard.summary.total - dashboard.summary.blocked);
+  assert.equal(dashboard.series.reduce((sum, item) => sum + item.total, 0), dashboard.summary.total);
+});
+
+test("incident SQL and full endpoint agree at service, upstream, slow, and 600-second boundaries", async (t) => {
+  const { base, ingest } = await fixture(t);
+  const anchor = Date.now() - 3 * 3600000;
+  const at = (seconds) => new Date(anchor + seconds * 1000).toISOString();
+  const events = [];
+  const add = (kind, marker, count, options = {}) => {
+    const offset = events.length * 3;
+    for (let i = 0; i < count; i += 1) {
+      const second = options.span !== undefined && i === count - 1 ? options.span : (options.spacing ?? 1) * i;
+      const item = entry(at(offset + second), `${marker}${options.domains ? i % options.domains : ""}.test`,
+        ["service", "refused", "protocol"].includes(kind) ? "Authoritative" : "Recursive",
+        kind === "service" || kind === "upstream" ? "ServerFailure" : kind === "refused" ? "Refused" : kind === "protocol" ? "NotImplemented" : "NoError");
+      item.clientIp = `10.0.0.${2 + i % (options.clients || 1)}`;
+      if (["upstream", "service", "refused", "protocol"].includes(kind)) item.upstreamServer = `${marker}.upstream`;
+      if (kind === "criticalSlow") item.responseRtt = 2000;
+      if (kind === "warningSlow") item.responseRtt = 500;
+      events.push(item);
+    }
+  };
+  add("service", "service-info", 1);
+  add("service", "service-warning", 2);
+  add("service", "service-four", 4);
+  add("service", "service-critical", 5, { domains: 3 });
+  add("upstream", "upstream-warning", 3);
+  add("upstream", "upstream-nineteen", 19, { clients: 3, domains: 3 });
+  add("upstream", "upstream-critical", 20, { clients: 3, domains: 3 });
+  add("criticalSlow", "slow-warning", 2);
+  add("criticalSlow", "slow-nine", 9, { clients: 2 });
+  add("criticalSlow", "slow-critical", 10, { clients: 2 });
+  add("warningSlow", "span-299", 2, { spacing: 299 });
+  add("warningSlow", "span-300", 2, { spacing: 300 });
+  add("warningSlow", "gap-600", 3, { spacing: 600 });
+  add("warningSlow", "gap-601", 2, { spacing: 601 });
+  const boundaries = [
+    ["service", "service-span-299", 5, { span: 299 }, "warning"],
+    ["service", "service-span-300", 5, { span: 300 }, "critical"],
+    ["service", "service-clients-two", 5, { clients: 2 }, "critical"],
+    ["service", "service-domains-two", 5, { domains: 2 }, "warning"],
+    ["upstream", "upstream-two", 2, {}, "info"],
+    ["upstream", "upstream-two-clients", 2, { clients: 2 }, "warning"],
+    ["upstream", "upstream-narrow-clients", 20, { clients: 2, domains: 3 }, "warning"],
+    ["upstream", "upstream-narrow-domains", 20, { clients: 3, domains: 2 }, "warning"],
+    ["protocol", "protocol-info", 1, {}, "info"],
+    ["protocol", "protocol-warning", 2, {}, "warning"],
+    ["protocol", "protocol-critical", 5, { clients: 2 }, "critical"],
+    ["refused", "refused-info", 2, {}, "info"],
+    ["refused", "refused-warning", 3, {}, "warning"],
+    ["refused", "refused-critical", 20, { clients: 3, domains: 3 }, "critical"],
+    ["criticalSlow", "slow-info", 1, {}, "info"],
+    ["criticalSlow", "slow-span-299", 10, { span: 299 }, "warning"],
+    ["criticalSlow", "slow-span-300", 10, { span: 300 }, "critical"],
+    ["criticalSlow", "severe-gap-600", 2, { spacing: 600 }, "warning"],
+    ["criticalSlow", "severe-gap-601", 2, { spacing: 601 }, "info"]
+  ];
+  for (const [kind, marker, count, options] of boundaries) add(kind, marker, count, options);
+  await ingest(events);
+  const from = new Date(anchor - 1000).toISOString();
+  const to = new Date(anchor + 24 * 3600000).toISOString();
+  const dashboard = await (await fetch(`${base}/api/dashboard?${new URLSearchParams({ range: "custom", from, to })}`)).json();
+  const full = await (await fetch(`${base}/api/incidents`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ diagnostic: "severe", from, to, pageSize: 200 }) })).json();
+  const warning = await (await fetch(`${base}/api/incidents`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ diagnostic: "warning_slow", from, to, pageSize: 200 }) })).json();
+  assert.deepEqual([
+    dashboard.summary.severeEvents, dashboard.summary.severeCriticalEvents,
+    dashboard.summary.severeWarningEvents, dashboard.summary.severeInfoEvents
+  ], [full.stats.events, full.stats.critical, full.stats.warning, full.stats.info]);
+  const row = (marker) => [...full.rows, ...warning.rows].filter((item) => item.upstream === `${marker}.upstream`
+    || item.domain === `${marker}.test`);
+  for (const [marker, expected] of [
+    ["service-info", "info"], ["service-warning", "warning"], ["service-four", "warning"],
+    ["service-critical", "critical"], ["upstream-warning", "warning"],
+    ["upstream-nineteen", "warning"], ["upstream-critical", "critical"],
+    ["slow-warning", "warning"], ["slow-nine", "warning"], ["slow-critical", "critical"],
+    ["span-299", "info"], ["span-300", "warning"]
+  ]) assert.equal(row(marker)[0]?.severity, expected, marker);
+  assert.deepEqual(row("gap-600").map((item) => item.count), [3]);
+  assert.deepEqual(row("gap-601").map((item) => item.count).sort((a, b) => a - b), [1, 1]);
+  for (const [, marker, , , severity] of boundaries) assert.ok(row(marker).length && row(marker).every((item) => item.severity === severity), marker);
+  assert.deepEqual(row("severe-gap-600").map((item) => item.count), [2]);
+  assert.deepEqual(row("severe-gap-601").map((item) => item.count), [1, 1]);
+});
+
+test("concurrent Dashboard misses share one calculation; exclusion invalidation cannot cache an older pending result", async (t) => {
+  const { app, base, ingest } = await fixture(t);
+  await ingest([entry(new Date().toISOString(), "excluded.test")]);
+  const original = app.logs.get.bind(app.logs);
+  let queries = 0;
+  let release;
+  const pause = new Promise((resolve) => { release = resolve; });
+  let entered;
+  const started = new Promise((resolve) => { entered = resolve; });
+  app.logs.get = async (sql, params) => {
+    if (sql.includes("COUNT(*) AS total,") && sql.includes("FROM all_logs")) {
+      queries += 1;
+      if (queries === 1) { entered(); await pause; }
+    }
+    return original(sql, params);
+  };
+  const first = fetch(base + "/api/dashboard?range=24h");
+  await started;
+  const second = fetch(base + "/api/dashboard?range=24h");
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  const rule = await fetch(base + "/api/stat-exclusions", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "domain", value: "excluded.test" })
+  });
+  assert.equal(rule.status, 201);
+  const updatedPromise = fetch(base + "/api/dashboard?range=24h");
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  release();
+  await Promise.all([first, second]);
+  const updated = await updatedPromise;
+  const result = await updated.json();
+  assert.equal(result.summary.total, 0);
+  assert.equal(updated.headers.get("x-dns-cache"), "MISS");
+  assert.equal(queries, 2);
+  const hit = await fetch(base + "/api/dashboard?range=24h");
+  assert.equal(hit.headers.get("x-dns-cache"), "HIT");
+});

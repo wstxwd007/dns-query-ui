@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "pinned_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+  "profiles": [
+    {
+      "profile": "full",
+      "build_id": "dqi-27fbfccd6346e7344ee5",
+      "classification_id": "dqi-class-0b5f0d5476ae2773a5fc9b7f3aff17533fd3316404e15310987accae5e19cb51",
+      "records": 5142,
+      "semantic_identity_equal": true,
+      "physical_files_with_timestamp_differences": [
+        "candidate-db/SHA256SUMS",
+        "candidate-db/intelligence.sqlite",
+        "candidate-db/manifest.json",
+        "candidate-input/sources.json"
+      ],
+      "byte_reproducible_claim": false
+    },
+    {
+      "profile": "cn-priority",
+      "build_id": "dqi-ef527a766c2d2b2a70d0",
+      "classification_id": "dqi-class-b6889859ffdf67a7b487c6fbc7725faf60a5bf2ccd24094681dde2b7d6105e26",
+      "records": 3575,
+      "semantic_identity_equal": true,
+      "physical_files_with_timestamp_differences": [
+        "candidate-db/SHA256SUMS",
+        "candidate-db/intelligence.sqlite",
+        "candidate-db/manifest.json",
+        "candidate-input/sources.json"
+      ],
+      "byte_reproducible_claim": false
+    }
+  ],
+  "network_used": false
+}

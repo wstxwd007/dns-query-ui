@@ -1,0 +1,15 @@
+node_modules
+tests
+.git
+*.zip
+*.log
+work
+README.md
+CHANGELOG.md
+
+# IP 归属数据库只允许运行时下载或挂载，不进入构建上下文
+*.dat
+*.xdb
+
+# Public assets are generated inside the Node 24 build stage.
+public/

@@ -1,0 +1,218 @@
+{
+  "alibaba": {
+    "category": "technology-provider",
+    "service": "Alibaba"
+  },
+  "aliyun": {
+    "category": "cloud-platform",
+    "service": "Alibaba Cloud"
+  },
+  "aliyun-drive": {
+    "service": "Aliyun Drive",
+    "category": "cloud-storage"
+  },
+  "amap": {
+    "service": "Amap",
+    "category": "maps"
+  },
+  "apple-update": {
+    "category": "technology-provider",
+    "service": "Apple"
+  },
+  "azure": {
+    "category": "cloud-platform",
+    "service": "Microsoft Azure"
+  },
+  "baidu": {
+    "service": "Baidu",
+    "category": "technology-provider"
+  },
+  "bilibili": {
+    "category": "streaming-service",
+    "service": "Bilibili"
+  },
+  "bilibili-cdn": {
+    "service": "Bilibili CDN",
+    "category": "infrastructure"
+  },
+  "bilibili-game": {
+    "service": "Bilibili Games",
+    "category": "games"
+  },
+  "cainiao": {
+    "service": "Cainiao",
+    "category": "logistics"
+  },
+  "chinamobile": {
+    "category": "carrier",
+    "service": "China Mobile"
+  },
+  "chinatelecom": {
+    "category": "carrier",
+    "service": "China Telecom"
+  },
+  "chinaunicom": {
+    "category": "carrier",
+    "service": "China Unicom"
+  },
+  "dingtalk": {
+    "service": "DingTalk",
+    "category": "collaboration"
+  },
+  "discord": {
+    "category": "communications-service",
+    "service": "Discord"
+  },
+  "dnspod": {
+    "service": "DNSPod",
+    "category": "dns"
+  },
+  "douyin": {
+    "category": "short-video-service",
+    "service": "Douyin"
+  },
+  "eleme": {
+    "service": "Ele.me",
+    "category": "food-delivery"
+  },
+  "epicgames": {
+    "category": "gaming-service",
+    "service": "Epic Games"
+  },
+  "google": {
+    "category": "technology-provider",
+    "service": "Google"
+  },
+  "google-play": {
+    "category": "software-distribution",
+    "service": "Google Play"
+  },
+  "huawei": {
+    "service": "Huawei",
+    "category": "device-services"
+  },
+  "iqiyi": {
+    "category": "streaming-service",
+    "service": "iQIYI"
+  },
+  "jd": {
+    "category": "commerce-service",
+    "service": "JD"
+  },
+  "kuaishou": {
+    "category": "short-video",
+    "service": "Kuaishou"
+  },
+  "kugou": {
+    "service": "Kugou",
+    "category": "music"
+  },
+  "kuwo": {
+    "service": "Kuwo",
+    "category": "music"
+  },
+  "meituan": {
+    "category": "local-services",
+    "service": "Meituan"
+  },
+  "microsoft": {
+    "category": "technology-provider",
+    "service": "Microsoft"
+  },
+  "netease": {
+    "category": "technology-provider",
+    "service": "NetEase"
+  },
+  "netflix": {
+    "category": "streaming-service",
+    "service": "Netflix"
+  },
+  "onedrive": {
+    "category": "cloud-storage",
+    "service": "OneDrive"
+  },
+  "oppo": {
+    "service": "OPPO",
+    "category": "device-services"
+  },
+  "pinduoduo": {
+    "service": "Pinduoduo",
+    "category": "shopping"
+  },
+  "qcloud": {
+    "category": "cloud-platform",
+    "service": "Tencent Cloud"
+  },
+  "sogou": {
+    "service": "Sogou",
+    "category": "search"
+  },
+  "spotify": {
+    "category": "music-service",
+    "service": "Spotify"
+  },
+  "steam": {
+    "category": "gaming-service",
+    "service": "Steam"
+  },
+  "telegram": {
+    "category": "communications-service",
+    "service": "Telegram"
+  },
+  "tencent": {
+    "category": "technology-provider",
+    "service": "Tencent"
+  },
+  "tencent-games": {
+    "category": "gaming-service",
+    "service": "Tencent Games"
+  },
+  "tencent-tme": {
+    "service": "Tencent Music",
+    "category": "music"
+  },
+  "tiktok": {
+    "category": "short-video-service",
+    "service": "TikTok"
+  },
+  "uc": {
+    "service": "UC Browser",
+    "category": "browser"
+  },
+  "umeng": {
+    "service": "Umeng",
+    "category": "analytics"
+  },
+  "vivo": {
+    "service": "vivo",
+    "category": "device-services"
+  },
+  "xbox": {
+    "category": "gaming-service",
+    "service": "Xbox"
+  },
+  "xiaohongshu": {
+    "service": "Xiaohongshu",
+    "category": "social"
+  },
+  "xiaomi": {
+    "service": "Xiaomi",
+    "category": "device-services"
+  },
+  "ximalaya": {
+    "service": "Ximalaya",
+    "category": "audio"
+  },
+  "youku": {
+    "service": "Youku",
+    "category": "video"
+  },
+  "youtube": {
+    "category": "streaming-service",
+    "service": "YouTube"
+  },
+  "zoom": {
+    "category": "online-meeting",
+    "service": "Zoom"
+  }
+}

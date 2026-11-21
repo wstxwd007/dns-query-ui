@@ -1,0 +1,304 @@
+{
+  "candidate_only": true,
+  "source_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+  "import_policy": {
+    "schema_version": 1,
+    "restricted_groups": {
+      "jd": {
+        "domains": [
+          "jd.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://www.jd.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      },
+      "meituan": {
+        "domains": [
+          "meituan.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://www.meituan.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      },
+      "iqiyi": {
+        "domains": [
+          "iqiyi.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://m.iqiyi.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      },
+      "netease": {
+        "domains": [
+          "netease.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://www.netease.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      }
+    }
+  },
+  "import_policy_sha256": "095f429c24420d196266c469f81c9a1c8f37bf6c399bf8c6117823cc124c98a4",
+  "groups": {
+    "alibaba": {
+      "seen_supported": 464,
+      "emitted": 460,
+      "deduplicated": 0,
+      "invalid": 4,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 13
+    },
+    "aliyun": {
+      "seen_supported": 88,
+      "emitted": 88,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "apple-update": {
+      "seen_supported": 21,
+      "emitted": 21,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "bilibili": {
+      "seen_supported": 53,
+      "emitted": 53,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 2
+    },
+    "douyin": {
+      "seen_supported": 71,
+      "emitted": 71,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "epicgames": {
+      "seen_supported": 30,
+      "emitted": 30,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 3
+      },
+      "include_directives": 1
+    },
+    "iqiyi": {
+      "seen_supported": 20,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 19,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "jd": {
+      "seen_supported": 255,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 254,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "meituan": {
+      "seen_supported": 19,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 18,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 1
+    },
+    "microsoft": {
+      "seen_supported": 760,
+      "emitted": 739,
+      "deduplicated": 2,
+      "invalid": 8,
+      "excluded_by_psl": 11,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 13
+    },
+    "netease": {
+      "seen_supported": 54,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 53,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "onedrive": {
+      "seen_supported": 11,
+      "emitted": 11,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "qcloud": {
+      "seen_supported": 357,
+      "emitted": 357,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 2
+    },
+    "steam": {
+      "seen_supported": 61,
+      "emitted": 61,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "tencent": {
+      "seen_supported": 701,
+      "emitted": 699,
+      "deduplicated": 1,
+      "invalid": 0,
+      "excluded_by_psl": 1,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 14
+    },
+    "tencent-games": {
+      "seen_supported": 85,
+      "emitted": 84,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 1,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "xbox": {
+      "seen_supported": 42,
+      "emitted": 41,
+      "deduplicated": 0,
+      "invalid": 1,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 3
+    }
+  },
+  "records": 2719,
+  "purpose_overrides": 0,
+  "classification_semantics": "service and category indicate provider association; purpose indicates independently reviewed intent",
+  "notes": [
+    "V2Fly routes are only weak service evidence, NEVER a safety verdict",
+    "keyword and regexp rules skipped, not converted to exact/suffix",
+    "affiliation-based extra memberships not resolved; coverage intentionally limited",
+    "V2Fly @!cn is treated as a literal routing attribute, never a safety or geolocation verdict",
+    "candidate must not be publicly published or used by QNAP production"
+  ],
+  "parser_totals": {
+    "domain_or_full_seen": 3092,
+    "duplicate_within_group": 3,
+    "include_directives": 49,
+    "public_suffix_excluded": 13,
+    "unimportable_name": 13,
+    "unsupported_regexp": 3
+  }
+}

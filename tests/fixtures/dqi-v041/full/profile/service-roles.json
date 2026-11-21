@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "services": {
+    "Alibaba": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Alibaba Cloud": {
+      "entity_type": "cloud",
+      "provider": "Alibaba"
+    },
+    "Apple": {
+      "entity_type": "system-update",
+      "provider": ""
+    },
+    "Microsoft Azure": {
+      "entity_type": "cloud",
+      "provider": "Microsoft"
+    },
+    "Bilibili": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Discord": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Douyin": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Epic Games": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Google": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Google Play": {
+      "entity_type": "app",
+      "provider": "Google"
+    },
+    "iQIYI": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "JD": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Meituan": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Microsoft": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "NetEase": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Netflix": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "OneDrive": {
+      "entity_type": "app",
+      "provider": "Microsoft"
+    },
+    "Tencent Cloud": {
+      "entity_type": "cloud",
+      "provider": "Tencent"
+    },
+    "Spotify": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Steam": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Telegram": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Tencent": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Tencent Games": {
+      "entity_type": "provider",
+      "provider": "Tencent"
+    },
+    "TikTok": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Xbox": {
+      "entity_type": "app",
+      "provider": "Microsoft"
+    },
+    "YouTube": {
+      "entity_type": "app",
+      "provider": "Google"
+    },
+    "Zoom": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Amap": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "Youku": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "DingTalk": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "Ele.me": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "Cainiao": {
+      "entity_type": "service",
+      "provider": "Alibaba"
+    },
+    "Aliyun Drive": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "UC Browser": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "Umeng": {
+      "entity_type": "analytics",
+      "provider": "Alibaba"
+    },
+    "Kugou": {
+      "entity_type": "app",
+      "provider": "Tencent"
+    },
+    "Kuwo": {
+      "entity_type": "app",
+      "provider": "Tencent"
+    },
+    "Sogou": {
+      "entity_type": "service",
+      "provider": "Tencent"
+    },
+    "Ximalaya": {
+      "entity_type": "app",
+      "provider": "Tencent"
+    },
+    "Tencent Music": {
+      "entity_type": "service",
+      "provider": "Tencent"
+    },
+    "DNSPod": {
+      "entity_type": "dns",
+      "provider": "Tencent"
+    },
+    "Xiaohongshu": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Pinduoduo": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "Baidu": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Xiaomi": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Huawei": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "OPPO": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "vivo": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Bilibili CDN": {
+      "entity_type": "cdn",
+      "provider": "Bilibili"
+    },
+    "Bilibili Games": {
+      "entity_type": "service",
+      "provider": "Bilibili"
+    },
+    "Alibaba CDN": {
+      "entity_type": "cdn",
+      "provider": "Alibaba"
+    },
+    "Tencent CDN": {
+      "entity_type": "cdn",
+      "provider": "Tencent"
+    },
+    "Tencent Advertising": {
+      "entity_type": "advertising",
+      "provider": "Tencent"
+    },
+    "Amap Telemetry": {
+      "entity_type": "telemetry",
+      "provider": "Alibaba"
+    },
+    "Kuaishou": {
+      "entity_type": "app",
+      "provider": ""
+    },
+    "China Mobile": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "China Unicom": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "China Telecom": {
+      "entity_type": "provider",
+      "provider": ""
+    },
+    "Alipay": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "Taobao": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "Tmall": {
+      "entity_type": "app",
+      "provider": "Alibaba"
+    },
+    "QQ": {
+      "entity_type": "app",
+      "provider": "Tencent"
+    },
+    "WeChat": {
+      "entity_type": "app",
+      "provider": "Tencent"
+    },
+    "WeChat Platform": {
+      "entity_type": "service",
+      "provider": "Tencent"
+    },
+    "Taobao Telemetry": {
+      "entity_type": "telemetry",
+      "provider": "Alibaba"
+    },
+    "WeChat Advertising": {
+      "entity_type": "advertising",
+      "provider": "Tencent"
+    }
+  }
+}

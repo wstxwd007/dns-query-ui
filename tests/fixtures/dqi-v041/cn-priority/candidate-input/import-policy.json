@@ -1,0 +1,81 @@
+{
+  "restricted_groups": {
+    "chinamobile": {
+      "domains": [
+        "10086.cn",
+        "chinamobile.com"
+      ],
+      "official_url": "https://chinamobile.com/",
+      "output_mode": "exact",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership.",
+      "reviewed_at": "2026-11-02"
+    },
+    "chinatelecom": {
+      "domains": [
+        "189.cn",
+        "chinatelecom.com.cn"
+      ],
+      "official_url": "https://chinatelecom.com.cn/",
+      "output_mode": "exact",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership.",
+      "reviewed_at": "2026-11-02"
+    },
+    "chinaunicom": {
+      "domains": [
+        "10010.com",
+        "chinaunicom.cn"
+      ],
+      "official_url": "https://chinaunicom.cn/",
+      "output_mode": "exact",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership.",
+      "reviewed_at": "2026-11-02"
+    },
+    "iqiyi": {
+      "domains": [
+        "iqiyi.com"
+      ],
+      "official_url": "https://m.iqiyi.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    },
+    "jd": {
+      "domains": [
+        "jd.com"
+      ],
+      "official_url": "https://www.jd.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    },
+    "kuaishou": {
+      "domains": [
+        "kuaishou.com",
+        "kuaishou.cn"
+      ],
+      "official_url": "https://kuaishou.cn/",
+      "output_mode": "exact",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership.",
+      "reviewed_at": "2026-11-02"
+    },
+    "meituan": {
+      "domains": [
+        "meituan.com"
+      ],
+      "official_url": "https://www.meituan.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    },
+    "netease": {
+      "domains": [
+        "netease.com"
+      ],
+      "official_url": "https://www.netease.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    }
+  },
+  "schema_version": 1
+}

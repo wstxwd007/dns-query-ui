@@ -1,0 +1,10 @@
+{
+  "version": "4.11.27",
+  "candidate": "dqi-github-r3",
+  "repeat_build_identical": true,
+  "sha256": {
+    "public/index.html": "6ed67773c25d50093a75397d5d208d04c57dc9bf481c476115a179c631f7d187",
+    "public/assets/app-v4.11.27.css": "2c91e1ccdcc77afd50db9df86f493dbce9b4f75eaedf7734a21ab02846722db2",
+    "public/assets/app-v4.11.27.js": "55fa8fb3eddab3eb7dfd1e642f39d0ec78de27638d3718e49bb76c52e79e774b"
+  }
+}

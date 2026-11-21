@@ -1,0 +1,41 @@
+{
+  "restricted_groups": {
+    "iqiyi": {
+      "domains": [
+        "iqiyi.com"
+      ],
+      "official_url": "https://m.iqiyi.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    },
+    "jd": {
+      "domains": [
+        "jd.com"
+      ],
+      "official_url": "https://www.jd.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    },
+    "meituan": {
+      "domains": [
+        "meituan.com"
+      ],
+      "official_url": "https://www.meituan.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    },
+    "netease": {
+      "domains": [
+        "netease.com"
+      ],
+      "official_url": "https://www.netease.com/",
+      "output_mode": "exact",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference.",
+      "reviewed_at": "2026-10-30"
+    }
+  },
+  "schema_version": 1
+}

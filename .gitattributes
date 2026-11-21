@@ -1,0 +1,4 @@
+# Svelte's generated runtime contains intentional trailing whitespace in template literals.
+public/assets/*.js whitespace=-blank-at-eol
+docs/dqi-integration/ui-example.html whitespace=-blank-at-eol
+docs/dqi-r3/ui-example.html whitespace=-blank-at-eol

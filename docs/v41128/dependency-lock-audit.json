@@ -1,0 +1,12 @@
+{
+  "existing_dependency_version_changes": [],
+  "new_packages": [
+    "node_modules/@types/node",
+    "node_modules/chokidar",
+    "node_modules/mri",
+    "node_modules/readdirp",
+    "node_modules/sade",
+    "node_modules/svelte-check",
+    "node_modules/undici-types"
+  ]
+}

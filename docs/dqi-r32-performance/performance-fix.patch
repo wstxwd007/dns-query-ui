@@ -1,0 +1,1465 @@
+diff --git a/behavior-analytics.mjs b/behavior-analytics.mjs
+index 2865153..3ffebef 100644
+--- a/behavior-analytics.mjs
++++ b/behavior-analytics.mjs
+@@ -237,8 +237,14 @@ function rulesCte(name, rules) {
+     };
+   }
+   return {
+-    sql: `${name}(rule, exact) AS (VALUES ${rules.map(() => "(?, ?)").join(", ")})`,
+-    params: rules.flatMap((rule) => [rule.domain, Boolean(rule.exact)])
++    // One bound JSON array avoids hundreds of native parameter binds per request.
++    // Values remain parameters; exact/label-boundary matching below is unchanged.
++    // Native VARCHAR binds replace lone UTF-16 surrogates during UTF-8 encoding.
++    sql: `${name}(rule, exact) AS (
++      SELECT value->>'domain', CAST(value->>'exact' AS BOOLEAN)
++      FROM json_each(CAST(? AS JSON))
++    )`,
++    params: [JSON.stringify(rules.map((rule) => ({domain: rule.domain.toWellFormed(), exact: Boolean(rule.exact)})))]
+   };
+ }
+ 
+@@ -610,6 +616,7 @@ export async function behaviorAnalysis({
+   window: requestedWindow = "",
+   intelligence = null
+ }) {
++  const read = (logs.behaviorAll || logs.all).bind(logs);
+   const windowProfile = resolveBehaviorWindow(inputSettings, requestedWindow);
+   const settings = {
+     ...inputSettings,
+@@ -670,9 +677,9 @@ export async function behaviorAnalysis({
+     ? ` OR (client_ip IN (${guardianIps.map(() => "?").join(", ")}) AND count >= ?)`
+     : "";
+   const [currentRows, baselineRows, domainRows] = await Promise.all([
+-    logs.all(metricSql(true), [currentStart, currentEnd, ...filterParams]),
+-    logs.all(metricSql(false, baselinePeriodFilter), [baselineStart, currentStart, ...filterParams]),
+-    logs.all(`
++    read(metricSql(true), [currentStart, currentEnd, ...filterParams]),
++    read(metricSql(false, baselinePeriodFilter), [baselineStart, currentStart, ...filterParams]),
++    read(`
+       WITH current_domains AS (
+         SELECT client_ip, lower(rtrim(qname, '.')) AS qname, COUNT(*) AS count,
+           COUNT(*) FILTER (WHERE response_type = 'Blocked') AS blocked,
+@@ -681,14 +688,13 @@ export async function behaviorAnalysis({
+         WHERE timestamp >= ? AND timestamp < ? AND client_ip <> '' AND qname <> '' AND ${filter}
+         GROUP BY client_ip, lower(rtrim(qname, '.'))
+       ), baseline_domains AS (
+-        SELECT DISTINCT client_ip, lower(rtrim(qname, '.')) AS qname
++        SELECT client_ip, lower(rtrim(qname, '.')) AS qname,
++          bool_or(response_type <> 'Blocked') AS has_actual
+         FROM all_logs
+         WHERE timestamp >= ? AND timestamp < ? AND client_ip <> '' AND qname <> '' AND ${filter}
++        GROUP BY client_ip, lower(rtrim(qname, '.'))
+       ), baseline_actual_domains AS (
+-        SELECT DISTINCT client_ip, lower(rtrim(qname, '.')) AS qname
+-        FROM all_logs
+-        WHERE timestamp >= ? AND timestamp < ? AND client_ip <> '' AND qname <> ''
+-          AND response_type <> 'Blocked' AND ${filter}
++        SELECT client_ip, qname FROM baseline_domains WHERE has_actual
+       ), ${confirmedRules.sql},
+       ${learnedRules.sql},
+       ${infrastructureRules.sql},
+@@ -736,7 +742,6 @@ export async function behaviorAnalysis({
+     `, [
+       currentStart, currentEnd, ...filterParams,
+       newDomainLookbackStart, currentStart, ...filterParams,
+-      newDomainLookbackStart, currentStart, ...filterParams,
+       ...confirmedRules.params,
+       ...learnedRules.params,
+       ...infrastructureRules.params,
+diff --git a/duck-log-store.mjs b/duck-log-store.mjs
+index c769312..8b32f38 100644
+--- a/duck-log-store.mjs
++++ b/duck-log-store.mjs
+@@ -1,6 +1,6 @@
+ import { existsSync, mkdirSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync } from "node:fs";
+ import path from "node:path";
+-import { DuckDBInstance } from "@duckdb/node-api";
++import { DuckDBInstance, StatementType } from "@duckdb/node-api";
+ import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
+ import { INCIDENT_SNAPSHOT_VERSION, normalizeSnapshotExclusionFilter, snapshotVersionForExclusions, slowPeakSnapshotVersionForExclusions, SNAPSHOT_VERSION, SLOW_PEAK_SNAPSHOT_VERSION, snapshotCut, snapshotPlanValid, snapshotTrendSql, snapshotResponseTypesSql } from "./dashboard-snapshot-query.mjs";
+ 
+@@ -76,6 +76,8 @@ export class DuckLogStore {
+     this.snapshotSlowPeakMetaByDay = new Map();
+     this.snapshotSlowPeakExclusionMetaByDay = new Map();
+     this.snapshotFilesUsed = 0;
++    this.behaviorPlans = new Map();
++    this.behaviorPlanCounters = { prepared: 0, hits: 0, generation: 0 };
+   }
+ 
+   cleanupStaleTemporaryFiles(maxAgeMilliseconds = 24 * 60 * 60 * 1000) {
+@@ -355,6 +357,50 @@ export class DuckLogStore {
+     return this.rows(sql, params);
+   }
+ 
++  // Plans only: every call binds fresh parameters and reads current rows.
++  // The existing Worker serializes these calls with ingest and archive mutations.
++  async behaviorAll(sql, params = []) {
++    let statement = this.behaviorPlans.get(sql);
++    if (statement) {
++      this.behaviorPlans.delete(sql);
++      this.behaviorPlanCounters.hits += 1;
++    } else {
++      statement = await this.connection.prepare(sql);
++      if (statement.statementType !== StatementType.SELECT) {
++        statement.destroySync();
++        throw new Error("Behavior plan cache accepts SELECT only");
++      }
++      this.behaviorPlanCounters.prepared += 1;
++    }
++    this.behaviorPlans.set(sql, statement);
++    while (this.behaviorPlans.size > 12) {
++      const oldest = this.behaviorPlans.keys().next().value;
++      this.behaviorPlans.get(oldest).destroySync();
++      this.behaviorPlans.delete(oldest);
++    }
++    try {
++      statement.clearBindings();
++      statement.bind(params);
++      const reader = await statement.runAndReadAll();
++      return plainValue(reader.getRowObjects());
++    } catch (error) {
++      if (this.behaviorPlans.get(sql) === statement) this.behaviorPlans.delete(sql);
++      statement.destroySync();
++      throw error;
++    }
++  }
++
++  clearBehaviorPlans() {
++    for (const statement of this.behaviorPlans.values()) statement.destroySync();
++    this.behaviorPlans.clear();
++    this.behaviorPlanCounters.generation += 1;
++  }
++
++  behaviorPlanStatus() {
++    return { entries: this.behaviorPlans.size, maxEntries: 12, ...this.behaviorPlanCounters };
++  }
++
++
+   async get(sql, params = []) {
+     return (await this.rows(sql, params))[0] || null;
+   }
+@@ -1082,6 +1128,7 @@ export class DuckLogStore {
+   }
+ 
+   async refreshView() {
++    this.clearBehaviorPlans();
+     this.archiveFiles = this.persistent ? directoryFiles(this.archiveDirectory) : [];
+     this.dashboardViewKey = null;
+     this.dashboardArchiveBounds = new Map((await this.rows(`
+@@ -1207,6 +1254,7 @@ export class DuckLogStore {
+       SELECT COUNT(*) AS total FROM dns_logs WHERE substr(timestamp, 1, 10) = ?
+     `, [day]))?.total || 0);
+     if (!hotCount) return 0;
++    this.clearBehaviorPlans();
+     const affectedRollupBuckets = (await this.rows(`
+       SELECT DISTINCT ${ROLLUP_BUCKET_SQL} AS bucket_start FROM dns_logs
+       WHERE substr(timestamp, 1, 10) = ?
+@@ -1247,6 +1295,7 @@ export class DuckLogStore {
+   }
+ 
+   async deleteArchiveFile(day, file) {
++    this.clearBehaviorPlans();
+     if (existsSync(file)) unlinkSync(file);
+     await this.connection.run("DELETE FROM archive_manifest WHERE archive_day = ?", [day]);
+     await this.connection.run("DELETE FROM archive_stat_5m WHERE archive_day = ?", [day]);
+@@ -1271,6 +1320,7 @@ export class DuckLogStore {
+   }
+ 
+   async filterArchiveFile(day, file, cutoff) {
++    this.clearBehaviorPlans();
+     this.ensureArchiveCapacity();
+     const temporary = path.join(this.temporaryDirectory, `retention-${day}-${process.pid}.parquet`);
+     if (existsSync(temporary)) unlinkSync(temporary);
+@@ -1301,6 +1351,7 @@ export class DuckLogStore {
+   }
+ 
+   async deleteBefore(cutoff) {
++    this.clearBehaviorPlans();
+     const before = await this.status();
+     await this.connection.run("DELETE FROM dns_logs WHERE timestamp < ?", [cutoff]);
+     await this.connection.run("DELETE FROM diagnostic_rollups_5m WHERE bucket_start < ?", [cutoff]);
+@@ -1323,6 +1374,7 @@ export class DuckLogStore {
+   }
+ 
+   async clearAll() {
++    this.clearBehaviorPlans();
+     const before = await this.status();
+     await this.connection.run("DELETE FROM dns_logs");
+     await this.connection.run("DELETE FROM diagnostic_rollups_5m");
+@@ -1554,6 +1606,7 @@ export class DuckLogStore {
+ 
+   async close() {
+     if (!this.connection) return;
++    this.clearBehaviorPlans();
+     try { await this.connection.run("CHECKPOINT"); } catch { /* 关闭时继续 */ }
+     this.connection.closeSync();
+     this.connection = null;
+diff --git a/log-worker-client.mjs b/log-worker-client.mjs
+index ff907e9..374c4d3 100644
+--- a/log-worker-client.mjs
++++ b/log-worker-client.mjs
+@@ -39,7 +39,8 @@ export class LogWorkerClient {
+   }
+ 
+   async queryTimed(method, sql, params = [], scope = null) {
+-    if (method !== "get" && method !== "all") throw new Error("Only read queries can be profiled");
++    if (method !== "get" && method !== "all" && method !== "behaviorAll") throw new Error("Only read queries can be profiled");
++    if (method === "behaviorAll" && scope) throw new Error("Behavior read cannot change the Dashboard view");
+     await this.ready;
+     const id = this.nextId++;
+     return new Promise((resolve, reject) => {
+@@ -50,6 +51,11 @@ export class LogWorkerClient {
+     });
+   }
+ 
++  async behaviorAll(sql, params = []) {
++    await this.ready;
++    return this.call("behaviorAll", sql, params);
++  }
++
+   async all(sql, params = [], scope = null, bounded = null) {
+     await this.ready;
+     if (bounded) {
+diff --git a/tests/behavior-performance.test.mjs b/tests/behavior-performance.test.mjs
+new file mode 100644
+index 0000000..ea64ae0
+--- /dev/null
++++ b/tests/behavior-performance.test.mjs
+@@ -0,0 +1,63 @@
++import test from 'node:test';import assert from 'node:assert/strict';import {readFile,mkdtemp,rm} from 'node:fs/promises';import path from 'node:path';import {createHash} from 'node:crypto';
++import {createAppServer,statisticsExclusionFilter} from '../server.mjs';
++import {behaviorAnalysis,normalizeBehaviorSettings} from '../behavior-analytics.mjs';
++import {behaviorAnalysis as reference} from './fixtures/r32-behavior-reference.mjs';
++import {setLearnedEntries} from '../domain-intelligence.mjs';
++import {seedPerformanceFixture} from '../tools/dqi-r321-fixture.mjs';
++import {canonicalBehaviorPayload} from './helpers/canonical-behavior.mjs';
++test('frozen R3.2 business reference has the original supplied implementation SHA',async()=>{
++ const metadata=JSON.parse(await readFile(new URL('./fixtures/r32-behavior-reference.json',import.meta.url)));const text=(await readFile(new URL('./fixtures/r32-behavior-reference.mjs',import.meta.url),'utf8')).split('\n').slice(1).join('\n').replace('"../../domain-intelligence.mjs"','"./domain-intelligence.mjs"');assert.equal(createHash('sha256').update(text).digest('hex'),metadata.original_sha256);
++});
++test('optimized Behavior SQL preserves every R3.2 field over hot/Parquet, all windows, exclusions and Guardian',async t=>{
++ const root=await mkdtemp('/tmp/dqi-r321-behavior-contract-');const app=createAppServer({configPath:path.join(root,'settings.sqlite'),logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});
++ t.after(async()=>{setLearnedEntries([]);await app.closeStorage();await rm(root,{recursive:true,force:true});});await app.logs.ready;
++ const fixture=await seedPerformanceFixture(app,{count:3000});assert.ok((await app.logs.get('SELECT count(*) n FROM all_logs WHERE archived')).n>0);
++ const notes=[{clientIp:'192.0.2.1',guardianEnabled:true},{clientIp:'192.0.2.2',guardianEnabled:false}];let checked=0;
++ for(const excluded of[false,true]){
++  if(excluded)for(const[type,value]of[['domain','img.qpic.cn'],['raw_qname_exact','bad name'],['client','192.0.2.5'],['qtype','AAAA'],['diagnostic','blocked']])app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,fixture.asOf);
++  for(const learned of[false,true]){
++   assert.equal(setLearnedEntries(learned?[{domain:'learned.example',serviceId:'youtube',confidence:'high'}]:[]),learned?1:0);
++   for(const guardian of[false,true])for(const window of['6h','24h','3d','7d','']){
++    const settings=normalizeBehaviorSettings({minimumQueries:10,guardian:{enabled:guardian,allowedStart:guardian?'22:00':'06:30',allowedEnd:guardian?'06:00':'22:00',minimumDomainQueries:3,customRules:{fraud:'*.risk.example',game:'quote\'domain.example;semi;colon.example;news.safe.example'}}});const input={logs:app.logs,settings,notes,window,now:new Date(fixture.asOf),exclusionFilter:statisticsExclusionFilter(app.database)};
++    const old=await reference(input),current=await behaviorAnalysis(input);assert.deepEqual(current,old,JSON.stringify({excluded,learned,guardian,window}));for(const c of current.clients)assert.equal(c.current.actual,c.current.total-c.current.blocked);checked++;
++   }
++  }
++ }
++ assert.equal(checked,40);
++});
++test('parameter packing preserves legacy native text binding and exact/suffix boundaries for custom rules',async t=>{
++ const root=await mkdtemp('/tmp/dqi-r321-rule-boundaries-');const app=createAppServer({configPath:':memory:',logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});
++ t.after(async()=>{setLearnedEntries([]);await app.closeStorage();await rm(root,{recursive:true,force:true});});await app.logs.ready;
++ const now=new Date('2026-11-03T04:00:00.000Z'),names=['risk.example','child.risk.example','evilrisk.example','risk.example.evil.test','APP.EXAMPLE.ORG.','😀.example','odd\ud800.example','back\\slash.example','nu\u0000l.example'];
++ await app.logs.ingest(names.map((qname,i)=>({eventHash:'r321-boundary-'+i,timestamp:new Date(+now-1000).toISOString(),clientIp:'192.0.2.21',protocol:'Udp',responseType:'Recursive',rcode:'NoError',responseRtt:20,qname,qtype:'A',qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt:now.toISOString()})));
++ const customRules={fraud:['risk.example','😀.example','odd\ud800.example','back\\slash.example','nu\u0000l.example','\' OR TRUE --.example']},settings=normalizeBehaviorSettings({minimumQueries:10,guardian:{customRules,minimumDomainQueries:1}});
++ const input={logs:app.logs,settings,notes:[{clientIp:'192.0.2.21',guardianEnabled:true}],window:'24h',now};assert.deepEqual(await behaviorAnalysis(input),await reference(input));
++ for(const custom of[{}, {fraud:'risk.example'},customRules]){const next={...input,settings:normalizeBehaviorSettings({minimumQueries:10,guardian:{customRules:custom,minimumDomainQueries:1}})};assert.deepEqual(await behaviorAnalysis(next),await reference(next),'changed JSON rules must rebind an existing plan');}
++ for(const client of['192.0.2.21','192.0.2.99','192.0.2.21']){const next={...input,exclusionFilter:{where:'client_ip <> ?',params:[client],ruleCount:1}};assert.deepEqual(await behaviorAnalysis(next),await reference(next),'changed exclusion parameter must not reuse an old value');}
++ const noRows={...input,now:new Date('2027-01-01T00:00:00Z')};assert.deepEqual(await behaviorAnalysis(noRows),await reference(noRows));
++});
++test('Behavior plan cache is bounded, rebinds parameters and invalidates on archive/retention/reset',async t=>{
++ const root=await mkdtemp('/tmp/dqi-r321-plan-lifecycle-');const app=createAppServer({configPath:':memory:',logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});
++ t.after(async()=>{await app.closeStorage();await rm(root,{recursive:true,force:true});});await app.logs.ready;
++ const select='SELECT ?::INTEGER AS value';assert.deepEqual(await app.logs.behaviorAll(select,[11]),[{value:11}]);assert.deepEqual(await app.logs.behaviorAll(select,[29]),[{value:29}]);
++ // Startup maintenance may rebuild all_logs and correctly invalidate the first plan.
++ await app.logs.behaviorAll(select,[31]);
++ assert.ok((await app.logs.call('behaviorPlanStatus')).hits>=1);await assert.rejects(app.logs.behaviorAll(select,[]));assert.deepEqual(await app.logs.behaviorAll(select,[37]),[{value:37}]);
++ await assert.rejects(app.logs.behaviorAll('CREATE TABLE r321_forbidden(n INTEGER)'),/SELECT only/);assert.equal((await app.logs.get("SELECT count(*) n FROM duckdb_tables() WHERE table_name='r321_forbidden'")).n,0);
++ await assert.rejects(app.logs.queryTimed('ingest','SELECT 1'),/Only read/);await assert.rejects(app.logs.queryTimed('behaviorAll','SELECT 1',[],{start:'x',end:'y'}),/Dashboard/);
++ for(let i=0;i<18;i++)await app.logs.behaviorAll('SELECT ?::INTEGER AS value /* shape '+i+' */',[i]);assert.equal((await app.logs.call('behaviorPlanStatus')).entries,12);
++ const day='2026-11-01',entry=i=>({eventHash:'r321-lifecycle-'+i,timestamp:day+'T01:0'+i+':00.000Z',clientIp:'192.0.2.1',protocol:'Udp',responseType:'Recursive',rcode:'NoError',responseRtt:20,qname:'jd.com',qtype:'A',qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt:'2026-11-03T04:00:00.000Z'}),count='SELECT count(*) n FROM all_logs';
++ await app.logs.ingest([entry(1)]);assert.equal((await app.logs.behaviorAll(count))[0].n,1);await app.logs.call('archiveDay',day);const firstGeneration=(await app.logs.call('behaviorPlanStatus')).generation;assert.equal((await app.logs.behaviorAll(count))[0].n,1);
++ await app.logs.ingest([entry(2)]);assert.equal((await app.logs.behaviorAll(count))[0].n,2,'prepared plans must see new hot rows');await app.logs.call('archiveDay',day);assert.ok((await app.logs.call('behaviorPlanStatus')).generation>firstGeneration);assert.equal((await app.logs.behaviorAll(count))[0].n,2,'rewritten Parquet is rebound without double count');
++ await app.logs.deleteBefore(day+'T01:02:00.000Z');assert.equal((await app.logs.behaviorAll(count))[0].n,1,'partial Parquet retention invalidates old plan');
++ await app.logs.clearAll();assert.equal((await app.logs.behaviorAll(count))[0].n,0,'reset cannot reuse old archive plan');
++});
++test('small-fixture clients with exactly equal R32 rank retain every field while unspecified tie order is normalized',async t=>{
++ const root=await mkdtemp('/tmp/dqi-r321-equal-rank-');const app=createAppServer({configPath:':memory:',logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});
++ t.after(async()=>{await app.closeStorage();await rm(root,{recursive:true,force:true});});await app.logs.ready;const fixture=await seedPerformanceFixture(app,{count:1000});
++ for(const[type,value]of[['domain','img.qpic.cn'],['raw_qname_exact','bad name'],['client','192.0.2.5'],['qtype','AAAA'],['diagnostic','blocked']])app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,fixture.asOf);
++ const input={logs:app.logs,settings:normalizeBehaviorSettings(),notes:[{clientIp:'192.0.2.1',guardianEnabled:true}],now:new Date(fixture.asOf),window:'6h',exclusionFilter:statisticsExclusionFilter(app.database)};
++ for(let i=0;i<4;i++)assert.deepEqual(canonicalBehaviorPayload(await behaviorAnalysis(input)),canonicalBehaviorPayload(await reference(input)));
++ const original=await reference(input),mutated=structuredClone(original);mutated.clients[0].current.actual++;assert.notDeepEqual(canonicalBehaviorPayload(mutated),canonicalBehaviorPayload(original),'normalization cannot conceal a changed count');
++ const reordered=structuredClone(original);reordered.clients.reverse();assert.notDeepEqual(canonicalBehaviorPayload(reordered),canonicalBehaviorPayload(original),'non-tied ranking order must remain significant');
++});
+diff --git a/tests/fixtures/r32-behavior-reference.json b/tests/fixtures/r32-behavior-reference.json
+new file mode 100644
+index 0000000..d262027
+--- /dev/null
++++ b/tests/fixtures/r32-behavior-reference.json
+@@ -0,0 +1,6 @@
++{
++  "baseline_commit": "88a4e67",
++  "original_file": "behavior-analytics.mjs",
++  "original_sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0",
++  "normalization": "remove first comment line; restore ../../domain-intelligence.mjs import to ./domain-intelligence.mjs"
++}
+diff --git a/tests/fixtures/r32-behavior-reference.mjs b/tests/fixtures/r32-behavior-reference.mjs
+new file mode 100644
+index 0000000..0ab8823
+--- /dev/null
++++ b/tests/fixtures/r32-behavior-reference.mjs
+@@ -0,0 +1,988 @@
++// Frozen R3.2 business implementation; test-only reference, never imported by runtime.
++import {
++  describeDomain,
++  getDomainIntelligenceStatus,
++  getIntelligenceMatchRules,
++  isAdsTrackingRole,
++  isRiskCategory
++} from "../../domain-intelligence.mjs";
++
++const DEFAULT_WATCHED_CATEGORIES = [
++  "adult", "gambling", "fraud", "malware", "vpn_proxy", "doh", "game", "video", "social"
++];
++
++export const DEFAULT_BEHAVIOR_SETTINGS = Object.freeze({
++  enabled: true,
++  currentWindowHours: 24,
++  baselineDays: 7,
++  minimumQueries: 30,
++  cacheSeconds: 300,
++  guardian: {
++    enabled: true,
++    allowedStart: "06:30",
++    allowedEnd: "22:00",
++    minimumDomainQueries: 3,
++    watchedCategories: DEFAULT_WATCHED_CATEGORIES,
++    notifyEnabled: false,
++    customRules: {}
++  }
++});
++
++export const BEHAVIOR_WINDOW_PRESETS = Object.freeze({
++  "6h": Object.freeze({
++    key: "6h",
++    label: "6 小时",
++    currentHours: 6,
++    baselineDays: 7,
++    newDomainLookbackDays: 7,
++    baselineMode: "same-local-period",
++    comparisonLabel: "最近 6 小时，与过去 7 天相同时段的设备自身行为比较",
++    interpretationMode: "短期变化"
++  }),
++  "24h": Object.freeze({
++    key: "24h",
++    label: "24 小时",
++    currentHours: 24,
++    baselineDays: 7,
++    newDomainLookbackDays: 7,
++    baselineMode: "full-days",
++    comparisonLabel: "最近 24 小时，与此前 7 天设备自身行为比较",
++    interpretationMode: "日常活动"
++  }),
++  "3d": Object.freeze({
++    key: "3d",
++    label: "3 天",
++    currentHours: 72,
++    baselineDays: 21,
++    newDomainLookbackDays: 14,
++    baselineMode: "full-days",
++    comparisonLabel: "最近 3 天，与此前约 3 周设备自身行为比较",
++    interpretationMode: "持续变化"
++  }),
++  "7d": Object.freeze({
++    key: "7d",
++    label: "7 天",
++    currentHours: 168,
++    baselineDays: 28,
++    newDomainLookbackDays: 28,
++    baselineMode: "full-days",
++    comparisonLabel: "最近 7 天，与此前 28 天设备自身行为比较",
++    interpretationMode: "一周习惯"
++  })
++});
++
++export function isBehaviorWindow(value) {
++  return Object.hasOwn(BEHAVIOR_WINDOW_PRESETS, String(value || ""));
++}
++
++export function resolveBehaviorWindow(settings, requestedWindow = "") {
++  const preset = BEHAVIOR_WINDOW_PRESETS[String(requestedWindow || "")];
++  if (preset) return preset;
++  const currentHours = settings.currentWindowHours;
++  const baselineDays = settings.baselineDays;
++  return {
++    key: "legacy",
++    label: currentHours % 24 === 0 ? `${currentHours / 24} 天` : `${currentHours} 小时`,
++    currentHours,
++    baselineDays,
++    newDomainLookbackDays: baselineDays,
++    baselineMode: "legacy",
++    comparisonLabel: `最近 ${currentHours} 小时，与此前 ${baselineDays} 天的设备自身行为比较`,
++    interpretationMode: "兼容设置"
++  };
++}
++
++function integer(value, min, max, fallback) {
++  const parsed = Number.parseInt(value, 10);
++  return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
++}
++
++function clock(value, fallback) {
++  const match = String(value || "").match(/^(\d{1,2}):(\d{2})$/);
++  if (!match) return fallback;
++  const hour = Number(match[1]);
++  const minute = Number(match[2]);
++  return hour <= 23 && minute <= 59
++    ? `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
++    : fallback;
++}
++
++function normalizeCustomRules(value) {
++  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
++  const result = {};
++  for (const [category, rules] of Object.entries(value)) {
++    if (!DEFAULT_WATCHED_CATEGORIES.includes(category)) continue;
++    const text = Array.isArray(rules) ? rules.join("\n") : String(rules || "");
++    result[category] = text.slice(0, 5000);
++  }
++  return result;
++}
++
++export function normalizeBehaviorSettings(input = {}, fallback = DEFAULT_BEHAVIOR_SETTINGS) {
++  const baseGuardian = fallback.guardian || DEFAULT_BEHAVIOR_SETTINGS.guardian;
++  const guardian = input.guardian && typeof input.guardian === "object" ? input.guardian : {};
++  const watched = Array.isArray(guardian.watchedCategories)
++    ? [...new Set(guardian.watchedCategories.map(String).filter((item) => DEFAULT_WATCHED_CATEGORIES.includes(item)))]
++    : [...baseGuardian.watchedCategories];
++  return {
++    enabled: input.enabled === undefined ? Boolean(fallback.enabled) : Boolean(input.enabled),
++    currentWindowHours: integer(input.currentWindowHours, 1, 168, fallback.currentWindowHours),
++    baselineDays: integer(input.baselineDays, 7, 30, fallback.baselineDays),
++    minimumQueries: integer(input.minimumQueries, 10, 10000, fallback.minimumQueries),
++    cacheSeconds: integer(input.cacheSeconds, 60, 1800, fallback.cacheSeconds),
++    guardian: {
++      enabled: guardian.enabled === undefined ? Boolean(baseGuardian.enabled) : Boolean(guardian.enabled),
++      allowedStart: clock(guardian.allowedStart, baseGuardian.allowedStart),
++      allowedEnd: clock(guardian.allowedEnd, baseGuardian.allowedEnd),
++      minimumDomainQueries: integer(guardian.minimumDomainQueries, 1, 1000, baseGuardian.minimumDomainQueries),
++      watchedCategories: watched,
++      notifyEnabled: guardian.notifyEnabled === undefined ? Boolean(baseGuardian.notifyEnabled) : Boolean(guardian.notifyEnabled),
++      customRules: normalizeCustomRules(guardian.customRules ?? baseGuardian.customRules)
++    }
++  };
++}
++
++function number(value) {
++  const result = Number(value || 0);
++  return Number.isFinite(result) ? result : 0;
++}
++
++function rate(part, total) {
++  return total > 0 ? part / total : 0;
++}
++
++function volumeScore(ratio) {
++  if (ratio >= 4 || ratio <= 0.2) return 25;
++  if (ratio >= 2.5 || ratio <= 0.35) return 20;
++  if (ratio >= 1.8 || ratio <= 0.5) return 12;
++  if (ratio >= 1.4 || ratio <= 0.7) return 6;
++  return 0;
++}
++
++function thresholdScore(value, levels) {
++  for (const [threshold, score] of levels) if (value >= threshold) return score;
++  return 0;
++}
++
++function statusFor(score) {
++  if (score >= 70) return "high";
++  if (score >= 50) return "anomalous";
++  if (score >= 25) return "observe";
++  return "stable";
++}
++
++const STATUS_LABELS = {
++  stable: "稳定",
++  observe: "需观察",
++  anomalous: "异常",
++  high: "高偏移",
++  learning: "学习中"
++};
++
++function signedPercentPoints(value) {
++  const rounded = Math.round(value * 1000) / 10;
++  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}pp`;
++}
++
++function buildReasons({ volumeRatio, newDomainRate, failureDelta, nxDomainDelta, slowDelta }, scores, window) {
++  const reasons = [];
++  const points = (score) => `（+${score} 分）`;
++  const basis = window.key === "6h" ? "历史同时段" : "自身可比历史水平";
++  if (scores.volume > 0 && volumeRatio >= 1.4) reasons.push(`实际解析量达到${basis}的 ${volumeRatio.toFixed(1)} 倍${points(scores.volume)}`);
++  else if (scores.volume > 0 && volumeRatio <= 0.7) reasons.push(`实际解析量降至${basis}的 ${(volumeRatio * 100).toFixed(0)}%${points(scores.volume)}`);
++  if (scores.newDomains > 0) reasons.push(`当前窗口有 ${(newDomainRate * 100).toFixed(1)}% 的实际解析域名此前未在该设备出现${points(scores.newDomains)}`);
++  if (scores.failures > 0) reasons.push(`失败率较基线增加 ${signedPercentPoints(failureDelta)}${points(scores.failures)}`);
++  if (scores.nxdomain > 0) reasons.push(`NXDOMAIN 较基线增加 ${signedPercentPoints(nxDomainDelta)}${points(scores.nxdomain)}`);
++  if (scores.slow > 0) reasons.push(`慢查询比例较基线增加 ${signedPercentPoints(slowDelta)}${points(scores.slow)}`);
++  return reasons.length ? reasons : ["未发现达到偏移评分阈值的明显变化"];
++}
++
++function timeToMinutes(value) {
++  const [hour, minute] = String(value).split(":").map(Number);
++  return hour * 60 + minute;
++}
++
++const LOCAL_TIME_OFFSET_HOURS = 8;
++const LOCAL_TIMESTAMP_SQL = `CAST(timestamp AS TIMESTAMP) + INTERVAL '${LOCAL_TIME_OFFSET_HOURS} hours'`;
++
++function outsideScheduleExpression(settings) {
++  const start = timeToMinutes(settings.guardian.allowedStart);
++  const end = timeToMinutes(settings.guardian.allowedEnd);
++  const minute = `(EXTRACT(hour FROM ${LOCAL_TIMESTAMP_SQL}) * 60
++    + EXTRACT(minute FROM ${LOCAL_TIMESTAMP_SQL}))`;
++  return start <= end
++    ? `(${minute} < ${start} OR ${minute} >= ${end})`
++    : `(${minute} >= ${end} AND ${minute} < ${start})`;
++}
++
++function localMinute(date) {
++  const local = new Date(date.getTime() + LOCAL_TIME_OFFSET_HOURS * 3600000);
++  return local.getUTCHours() * 60 + local.getUTCMinutes();
++}
++
++function sameLocalPeriodExpression(start, end) {
++  const startMinute = localMinute(start);
++  const endMinute = localMinute(end);
++  const minute = `(EXTRACT(hour FROM ${LOCAL_TIMESTAMP_SQL}) * 60
++    + EXTRACT(minute FROM ${LOCAL_TIMESTAMP_SQL}))`;
++  return startMinute < endMinute
++    ? `AND ${minute} >= ${startMinute} AND ${minute} < ${endMinute}`
++    : `AND (${minute} >= ${startMinute} OR ${minute} < ${endMinute})`;
++}
++
++function rulesCte(name, rules) {
++  if (!rules.length) {
++    return {
++      sql: `${name}(rule, exact) AS (SELECT CAST(NULL AS VARCHAR), CAST(NULL AS BOOLEAN) WHERE FALSE)`,
++      params: []
++    };
++  }
++  return {
++    sql: `${name}(rule, exact) AS (VALUES ${rules.map(() => "(?, ?)").join(", ")})`,
++    params: rules.flatMap((rule) => [rule.domain, Boolean(rule.exact)])
++  };
++}
++
++function coverageMatchSql(table, rulesName) {
++  return `EXISTS (
++    SELECT 1 FROM ${rulesName}
++    WHERE ${table}.qname = ${rulesName}.rule
++      OR (NOT ${rulesName}.exact AND ends_with(${table}.qname, '.' || ${rulesName}.rule))
++  )`;
++}
++
++function metricRow(row) {
++  const total = number(row?.total);
++  const blocked = number(row?.blocked);
++  const actual = Math.max(0, total - blocked);
++  const activeDays = number(row?.active_days);
++  const outsideScheduleQueries = number(row?.outside_schedule);
++  const outsideScheduleBlocked = number(row?.outside_schedule_blocked);
++  const cacheEligible = number(row?.cache_eligible);
++  return {
++    total,
++    actual,
++    blocked,
++    uniqueDomains: number(row?.unique_domains),
++    actualUniqueDomains: number(row?.actual_unique_domains),
++    activeDays,
++    actualActiveDays: number(row?.actual_active_days) || (actual > 0 ? activeDays : 0),
++    failureRate: rate(number(row?.failures), actual),
++    nxDomainRate: rate(number(row?.nxdomain), actual),
++    slowRate: rate(number(row?.slow), actual),
++    blockedRate: rate(number(row?.blocked), total),
++    cacheHitRate: cacheEligible ? rate(number(row?.cached), cacheEligible) : null,
++    outsideScheduleQueries,
++    outsideScheduleBlocked,
++    outsideScheduleActual: Math.max(0, outsideScheduleQueries - outsideScheduleBlocked),
++    firstOutsideScheduleAt: String(row?.first_outside_schedule || ""),
++    lastOutsideScheduleAt: String(row?.last_outside_schedule || ""),
++    firstOutsideScheduleActualAt: String(row?.first_outside_schedule_actual || ""),
++    lastOutsideScheduleActualAt: String(row?.last_outside_schedule_actual || "")
++  };
++}
++
++function serviceOrder(left, right) {
++  return Number(right.actual > 0) - Number(left.actual > 0)
++    || right.actual - left.actual
++    || right.count - left.count
++    || left.service.localeCompare(right.service);
++}
++
++function serviceWithSamples(service, mode = "actual") {
++  const sampleOrder = mode === "blocked"
++    ? (left, right) => right.blocked - left.blocked || right.count - left.count || right.actual - left.actual || left.domain.localeCompare(right.domain)
++    : (left, right) => Number(right.actual > 0) - Number(left.actual > 0) || right.actual - left.actual || right.count - left.count || left.domain.localeCompare(right.domain);
++  return { ...service, samples: [...service.samples].sort(sampleOrder).slice(0, 5) };
++}
++
++function summarizeNewDomains(newDomains) {
++  const actual = newDomains.filter((item) => item.actual > 0);
++  const known = actual.filter((item) => item.known && !item.infrastructure && !isAdsTrackingRole(item.role));
++  const infrastructure = actual.filter((item) => item.infrastructure && !isAdsTrackingRole(item.role));
++  const adsTracking = actual.filter((item) => isAdsTrackingRole(item.role));
++  const unknown = actual.filter((item) => !item.known);
++  const serviceIds = new Set(known.map((item) => item.source === "learned"
++    ? item.associationServiceId || item.serviceId || item.service
++    : item.serviceId || item.service));
++  return {
++    displayed: newDomains.length,
++    known: known.length,
++    knownServiceCount: serviceIds.size,
++    infrastructure: infrastructure.length,
++    adsTracking: adsTracking.length,
++    unknown: unknown.length,
++    blockedOnly: newDomains.filter((item) => item.actual === 0 && item.blocked > 0).length
++  };
++}
++
++function groupServices(domainRows, guardianDomainRows, settings, guardianEnabled) {
++  const services = new Map();
++  const newDomains = [];
++  const guardianSignals = new Map();
++  for (const row of domainRows) {
++    const count = number(row.count);
++    const blocked = number(row.blocked);
++    const actual = Math.max(0, count - blocked);
++    const descriptor = describeDomain(row.qname, settings.guardian.customRules);
++    const identityKey = descriptor.source === "learned"
++      ? descriptor.associationServiceId || descriptor.serviceId
++      : descriptor.serviceId || descriptor.service;
++    const key = `${identityKey}|${descriptor.category}`;
++    const current = services.get(key) || {
++      serviceId: descriptor.serviceId,
++      associationServiceId: descriptor.associationServiceId,
++      associationService: descriptor.associationService,
++      service: descriptor.service,
++      vendor: descriptor.vendor,
++      role: descriptor.role,
++      roleLabel: descriptor.roleLabel,
++      category: descriptor.category,
++      categoryLabel: descriptor.categoryLabel,
++      known: descriptor.known,
++      source: descriptor.source,
++      confidence: descriptor.confidence,
++      infrastructure: descriptor.infrastructure,
++      count: 0,
++      actual: 0,
++      domains: 0,
++      blocked: 0,
++      newDomains: 0,
++      samples: []
++    };
++    current.count += count;
++    current.actual += actual;
++    current.domains += 1;
++    current.blocked += blocked;
++    if (row.is_new) current.newDomains += 1;
++    if (!current.samples.some((sample) => sample.domain === row.qname)) {
++      current.samples.push({ domain: String(row.qname || ""), count, actual, blocked, isNew: Boolean(row.is_new) });
++    }
++    services.set(key, current);
++    if (row.is_new) {
++      newDomains.push({
++        domain: String(row.qname || ""),
++        count,
++        actual,
++        blocked,
++        isActualNew: row.is_actual_new === undefined ? Boolean(row.is_new && actual > 0) : Boolean(row.is_actual_new),
++        firstSeenAt: String(row.first_seen || ""),
++        lastSeenAt: String(row.last_seen || ""),
++        service: descriptor.service,
++        serviceId: descriptor.serviceId,
++        associationServiceId: descriptor.associationServiceId,
++        associationService: descriptor.associationService,
++        vendor: descriptor.vendor,
++        role: descriptor.role,
++        roleLabel: descriptor.roleLabel,
++        category: descriptor.category,
++        categoryLabel: descriptor.categoryLabel,
++        root: descriptor.root,
++        known: descriptor.known,
++        source: descriptor.source,
++        confidence: descriptor.confidence,
++        infrastructure: descriptor.infrastructure
++      });
++    }
++  }
++  for (const row of guardianDomainRows) {
++    const count = number(row.count);
++    const blocked = number(row.blocked);
++    const actual = Math.max(0, count - blocked);
++    const descriptor = describeDomain(row.qname, settings.guardian.customRules);
++    const risk = isRiskCategory(descriptor.category);
++    if (
++      guardianEnabled
++      && settings.guardian.watchedCategories.includes(descriptor.category)
++      && (risk ? count : actual) >= settings.guardian.minimumDomainQueries
++    ) {
++      const signal = guardianSignals.get(descriptor.category) || {
++        category: descriptor.category,
++        label: descriptor.categoryLabel,
++        count: 0,
++        actual: 0,
++        blocked: 0,
++        domains: 0,
++        risk,
++        samples: []
++      };
++      signal.count += count;
++      signal.actual += actual;
++      signal.blocked += blocked;
++      signal.domains += 1;
++      if (signal.samples.length < 5) {
++        signal.samples.push({ domain: String(row.qname || ""), count, actual, blocked });
++      }
++      guardianSignals.set(descriptor.category, signal);
++    }
++  }
++  const allServices = [...services.values()];
++  const serviceGroups = {
++    online: allServices
++      .filter((service) => service.actual > 0 && service.known && !service.infrastructure && !isAdsTrackingRole(service.role))
++      .map((service) => serviceWithSamples(service)).sort(serviceOrder).slice(0, 12),
++    infrastructure: allServices
++      .filter((service) => service.actual > 0 && service.infrastructure && !isAdsTrackingRole(service.role))
++      .map((service) => serviceWithSamples(service)).sort(serviceOrder).slice(0, 10),
++    adsTracking: allServices
++      .filter((service) => service.actual > 0 && isAdsTrackingRole(service.role))
++      .map((service) => serviceWithSamples(service)).sort(serviceOrder).slice(0, 10),
++    policyBlocked: allServices
++      .filter((service) => service.blocked > 0)
++      .map((service) => serviceWithSamples(service, "blocked"))
++      .sort((left, right) => right.blocked - left.blocked || right.count - left.count || left.service.localeCompare(right.service))
++      .slice(0, 10),
++    unknown: allServices
++      .filter((service) => service.actual > 0 && !service.known)
++      .map((service) => serviceWithSamples(service)).sort(serviceOrder).slice(0, 10)
++  };
++  const visibleNewDomains = newDomains.sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain)).slice(0, 20);
++  return {
++    services: allServices.map((service) => serviceWithSamples(service)).sort(serviceOrder).slice(0, 12),
++    serviceGroups,
++    newDomains: visibleNewDomains,
++    newDomainSummary: summarizeNewDomains(visibleNewDomains),
++    guardianSignals: [...guardianSignals.values()].sort((a, b) => Number(b.risk) - Number(a.risk) || b.actual - a.actual || b.count - a.count)
++  };
++}
++
++function activitySummary(serviceGroups) {
++  const recognized = serviceGroups.online
++    .filter((item) =>
++      item.source !== "learned" || item.confidence === "high"
++    )
++    .slice(0, 3);
++  if (recognized.length) return `主要活动服务：${recognized.map((item) => item.service).join("、")}`;
++  if (serviceGroups.infrastructure.length) return "当前 DNS 活动主要为系统与网络基础设施查询，没有明显的网站访问特征";
++  if (serviceGroups.adsTracking.length) return "当前实际解析主要为广告、统计或遥测后台活动";
++  if (serviceGroups.unknown.length) return "当前实际解析主要为尚未识别的域名活动";
++  if (serviceGroups.policyBlocked.length) return "当前主要检测到策略拦截请求，未观察到可归纳的实际解析服务";
++  return "当前窗口没有可归纳的服务活动";
++}
++
++function newDomainAttentionMetrics(current, summary) {
++  if (!current.newDomains) return [];
++  return [
++    ["新出现域名", current.newDomains],
++    ["实际解析新域名", current.actualNewDomains],
++    ["基础设施", current.infrastructureActualNewDomains],
++    ["仅策略拦截", Math.max(0, current.newDomains - current.actualNewDomains)],
++    ["展示项未识别", summary?.unknown || 0]
++  ].map(([label, value]) => ({ label, value: number(value) }));
++}
++
++function newDomainAttention(current, summary) {
++  if (!current.newDomains) return null;
++  const total = number(current.newDomains);
++  const actual = number(current.actualNewDomains);
++  const blockedOnly = Math.max(0, total - actual);
++  return {
++    total,
++    actual,
++    blockedOnly,
++    remainder: Math.max(0, total - actual - blockedOnly),
++    infrastructureActual: number(current.infrastructureActualNewDomains),
++    displayed: number(summary?.displayed),
++    displayedUnknown: number(summary?.unknown)
++  };
++}
++
++function buildInterpretation({ status, changes, current, serviceGroups, newDomains, newDomainSummary, window }) {
++  const activity = [activitySummary(serviceGroups)];
++  const perspective = {
++    "6h": "本视角用于判断最近是否出现短期变化",
++    "24h": "本视角用于了解今天主要发生了什么",
++    "3d": "本视角用于判断变化是否持续",
++    "7d": "本视角用于观察最近一周的服务构成和行为习惯",
++    legacy: "本视角沿用已保存的行为分析设置"
++  }[window.key];
++  if (status === "learning") {
++    return {
++      headline: `历史样本不足；${activity[0]}`,
++      activity,
++      changes: [perspective, "目前先展示当前活动，暂不判断是否偏离平时"],
++      attention: [
++        ...(current.newDomains ? ["新域名已按服务、基础设施与未知来源分组；未知不等于风险"] : []),
++        ...(current.blocked ? [`DNS 策略阻止 ${current.blocked} 次请求；策略拦截不代表域名属于广告、恶意或已被访问`] : [])
++      ],
++      attentionMetrics: newDomainAttentionMetrics(current, newDomainSummary),
++      newDomainAttention: newDomainAttention(current, newDomainSummary),
++      conclusion: "设备仍在学习自身历史基线，暂不生成异常结论"
++    };
++  }
++
++  const changeLines = [perspective];
++  const volumeBasis = window.key === "6h" ? "历史相同时段" : "自身可比历史水平";
++  if (changes.volumeRatio >= 1.2) changeLines.push(`实际解析量约为${volumeBasis}的 ${changes.volumeRatio.toFixed(1)} 倍`);
++  else if (changes.volumeRatio > 0 && changes.volumeRatio <= 0.8) changeLines.push(`实际解析量约为${volumeBasis}的 ${(changes.volumeRatio * 100).toFixed(0)}%`);
++  else changeLines.push(`实际解析量与${volumeBasis}基本接近`);
++  const rateChanges = [
++    ["失败率", changes.failureDelta],
++    ["NXDOMAIN", changes.nxDomainDelta],
++    ["慢查询比例", changes.slowDelta]
++  ].filter(([, delta]) => delta >= 0.01);
++  if (rateChanges.length) {
++    changeLines.push(...rateChanges.map(([label, delta]) => `${label}较历史增加 ${signedPercentPoints(delta)}`));
++  } else {
++    changeLines.push("失败、NXDOMAIN 与慢查询比例未见明显上升");
++  }
++
++  const attention = [];
++  if (current.newDomains > 0) {
++    attention.push("新域名已按服务、基础设施、拦截与未知来源分组；未知不等于风险");
++  }
++  if (current.blocked > 0) attention.push(`DNS 策略阻止 ${current.blocked} 次请求；策略拦截只说明请求被阻止，不自动等同于广告、恶意或已访问内容`);
++  const conclusion = status === "stable"
++    ? "暂未发现达到关注阈值的明显变化"
++    : status === "observe"
++      ? "存在值得留意的行为变化，可按需查看新域名或异常日志"
++      : "当前行为与自身历史存在明显变化，建议查看新域名和异常日志";
++  return {
++    headline: `${status === "stable" ? "整体接近平时" : status === "observe" ? "行为出现一定变化" : "行为与平时存在明显偏移"}；${activity[0]}`,
++    activity,
++    changes: changeLines,
++    attention,
++    attentionMetrics: newDomainAttentionMetrics(current, newDomainSummary),
++    newDomainAttention: newDomainAttention(current, newDomainSummary),
++    conclusion
++  };
++}
++
++function buildGuardianSummary({
++  enabled,
++  signals,
++  outsideScheduleQueries,
++  outsideScheduleActual,
++  outsideScheduleBlocked,
++  firstOutsideScheduleActualAt,
++  lastOutsideScheduleActualAt
++}) {
++  if (!enabled) return null;
++  const watched = signals.filter((item) => !item.risk);
++  const risks = signals.filter((item) => item.risk);
++  const actualRisk = risks.reduce((sum, item) => sum + item.actual, 0);
++  const blockedRisk = risks.reduce((sum, item) => sum + item.blocked, 0);
++  const activity = watched.length
++    ? [`关注类别实际解析：${watched.slice(0, 3).map((item) => `${item.label} ${item.actual} 次`).join("、")}`]
++    : ["未检测到达到门槛的关注类别实际解析活动"];
++  const attention = [];
++  if (outsideScheduleActual > 0) {
++    attention.push(`允许时段外检测到 ${outsideScheduleQueries} 次 DNS 请求，其中实际解析 ${outsideScheduleActual} 次、策略拦截 ${outsideScheduleBlocked} 次`);
++  } else if (outsideScheduleBlocked > 0) {
++    attention.push(`允许时段外仅检测到 ${outsideScheduleBlocked} 次被策略拦截的 DNS 请求，不据此判断设备正在被使用`);
++  }
++  if (watched.length) attention.push("关注类别用于辅助了解活动，不代表高风险");
++  const risk = risks.length
++    ? risks.map((item) => item.actual > 0
++      ? `明确风险类别域名请求：${item.label} ${item.count} 次，其中实际解析 ${item.actual} 次、策略拦截 ${item.blocked} 次`
++      : `明确风险类别域名请求：${item.label} ${item.blocked} 次，均已被策略拦截`)
++    : ["未发现已配置的明确高风险类别"];
++  return {
++    headline: actualRisk > 0
++      ? "存在成功解析的明确风险类别请求，需要进一步核查"
++      : blockedRisk > 0
++        ? "DNS 策略已阻止明确风险类别请求，未观察到成功解析"
++        : outsideScheduleActual > 0 || watched.length ? "存在需要家长关注的网络活动" : "当前未见儿童守护关注项",
++    activity,
++    attention,
++    risk,
++    conclusion: actualRisk > 0
++      ? "建议通过代表域名进入原始日志核查；成功解析仍不能证明实际浏览了对应内容"
++      : blockedRisk > 0
++        ? "风险类别请求均被 DNS 策略拦截；请求记录不代表成功访问或浏览了对应内容"
++      : outsideScheduleActual > 0
++        ? "允许时段外存在实际解析活动，但 DNS 日志不能证明用户正在操作设备"
++        : outsideScheduleBlocked > 0
++          ? "时段外请求均被策略拦截，不据此判断设备存在使用时段变化"
++        : "当前关注类别与风险类别均未见需要进一步处理的信号",
++    firstOutsideScheduleActualAt,
++    lastOutsideScheduleActualAt,
++    actualRisk,
++    blockedRisk
++  };
++}
++
++export async function behaviorAnalysis({
++  logs,
++  exclusionFilter,
++  settings: inputSettings,
++  notes = [],
++  now = new Date(),
++  window: requestedWindow = "",
++  intelligence = null
++}) {
++  const windowProfile = resolveBehaviorWindow(inputSettings, requestedWindow);
++  const settings = {
++    ...inputSettings,
++    currentWindowHours: windowProfile.currentHours,
++    baselineDays: windowProfile.baselineDays
++  };
++  const currentEndDate = new Date(now);
++  const currentStartDate = new Date(now.getTime() - windowProfile.currentHours * 3600000);
++  const currentEnd = currentEndDate.toISOString();
++  const currentStart = currentStartDate.toISOString();
++  const baselineStart = new Date(currentStartDate.getTime() - windowProfile.baselineDays * 86400000).toISOString();
++  const newDomainLookbackStart = new Date(
++    currentStartDate.getTime() - windowProfile.newDomainLookbackDays * 86400000
++  ).toISOString();
++  const filter = exclusionFilter?.where || "1 = 1";
++  const filterParams = exclusionFilter?.params || [];
++  const outsideSchedule = outsideScheduleExpression(settings);
++  const baselinePeriodFilter = windowProfile.baselineMode === "same-local-period"
++    ? sameLocalPeriodExpression(currentStartDate, currentEndDate)
++    : "";
++  const matchRules = getIntelligenceMatchRules(settings.guardian.customRules);
++  const confirmedRules = rulesCte("confirmed_rules", matchRules.confirmed);
++  const learnedRules = rulesCte("learned_rules", matchRules.learned);
++  const infrastructureRules = rulesCte("infrastructure_rules", matchRules.infrastructure);
++  const confirmedMatch = coverageMatchSql("enriched", "confirmed_rules");
++  const learnedMatch = coverageMatchSql("enriched", "learned_rules");
++  const infrastructureMatch = coverageMatchSql("enriched", "infrastructure_rules");
++  const notesByIp = new Map(notes.map((item) => [String(item.clientIp), item]));
++  const guardianIps = settings.guardian.enabled
++    ? [...notesByIp.values()].filter((item) => item.guardianEnabled).map((item) => String(item.clientIp)).filter(Boolean)
++    : [];
++  const metricSql = (includeOutside = false, extraWhere = "") => `
++    SELECT client_ip,
++      COUNT(*) AS total,
++      COUNT(DISTINCT lower(rtrim(qname, '.'))) AS unique_domains,
++      COUNT(DISTINCT lower(rtrim(qname, '.'))) FILTER (WHERE response_type <> 'Blocked') AS actual_unique_domains,
++      COUNT(DISTINCT CAST(${LOCAL_TIMESTAMP_SQL} AS DATE)) AS active_days,
++      COUNT(DISTINCT CAST(${LOCAL_TIMESTAMP_SQL} AS DATE)) FILTER (WHERE response_type <> 'Blocked') AS actual_active_days,
++      COUNT(*) FILTER (WHERE response_type = 'Blocked') AS blocked,
++      COUNT(*) FILTER (WHERE response_type <> 'Blocked' AND rcode = 'ServerFailure') AS failures,
++      COUNT(*) FILTER (WHERE response_type <> 'Blocked' AND rcode = 'NxDomain') AS nxdomain,
++      COUNT(*) FILTER (WHERE response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500) AS slow,
++      COUNT(*) FILTER (WHERE response_type = 'Cached') AS cached,
++      COUNT(*) FILTER (WHERE response_type IN ('Cached', 'Recursive', 'Forwarded')) AS cache_eligible
++      ${includeOutside ? `,
++        COUNT(*) FILTER (WHERE ${outsideSchedule}) AS outside_schedule,
++        COUNT(*) FILTER (WHERE ${outsideSchedule} AND response_type = 'Blocked') AS outside_schedule_blocked,
++        MIN(timestamp) FILTER (WHERE ${outsideSchedule}) AS first_outside_schedule,
++        MAX(timestamp) FILTER (WHERE ${outsideSchedule}) AS last_outside_schedule,
++        MIN(timestamp) FILTER (WHERE ${outsideSchedule} AND response_type <> 'Blocked') AS first_outside_schedule_actual,
++        MAX(timestamp) FILTER (WHERE ${outsideSchedule} AND response_type <> 'Blocked') AS last_outside_schedule_actual`
++        : ", 0 AS outside_schedule, 0 AS outside_schedule_blocked, NULL AS first_outside_schedule, NULL AS last_outside_schedule, NULL AS first_outside_schedule_actual, NULL AS last_outside_schedule_actual"}
++    FROM all_logs
++    WHERE timestamp >= ? AND timestamp < ? ${extraWhere} AND client_ip <> '' AND ${filter}
++    GROUP BY client_ip
++  `;
++  const guardianDomainClause = guardianIps.length
++    ? ` OR (client_ip IN (${guardianIps.map(() => "?").join(", ")}) AND count >= ?)`
++    : "";
++  const [currentRows, baselineRows, domainRows] = await Promise.all([
++    logs.all(metricSql(true), [currentStart, currentEnd, ...filterParams]),
++    logs.all(metricSql(false, baselinePeriodFilter), [baselineStart, currentStart, ...filterParams]),
++    logs.all(`
++      WITH current_domains AS (
++        SELECT client_ip, lower(rtrim(qname, '.')) AS qname, COUNT(*) AS count,
++          COUNT(*) FILTER (WHERE response_type = 'Blocked') AS blocked,
++          MIN(timestamp) AS first_seen, MAX(timestamp) AS last_seen
++        FROM all_logs
++        WHERE timestamp >= ? AND timestamp < ? AND client_ip <> '' AND qname <> '' AND ${filter}
++        GROUP BY client_ip, lower(rtrim(qname, '.'))
++      ), baseline_domains AS (
++        SELECT DISTINCT client_ip, lower(rtrim(qname, '.')) AS qname
++        FROM all_logs
++        WHERE timestamp >= ? AND timestamp < ? AND client_ip <> '' AND qname <> '' AND ${filter}
++      ), baseline_actual_domains AS (
++        SELECT DISTINCT client_ip, lower(rtrim(qname, '.')) AS qname
++        FROM all_logs
++        WHERE timestamp >= ? AND timestamp < ? AND client_ip <> '' AND qname <> ''
++          AND response_type <> 'Blocked' AND ${filter}
++      ), ${confirmedRules.sql},
++      ${learnedRules.sql},
++      ${infrastructureRules.sql},
++      enriched AS (
++        SELECT current_domains.*, baseline_domains.qname IS NULL AS is_new,
++          current_domains.count > current_domains.blocked AND baseline_actual_domains.qname IS NULL AS is_actual_new
++        FROM current_domains
++        LEFT JOIN baseline_domains USING (client_ip, qname)
++        LEFT JOIN baseline_actual_domains USING (client_ip, qname)
++      ), classified AS (
++        SELECT enriched.*,
++          ${confirmedMatch} AS is_confirmed,
++          NOT (${confirmedMatch}) AND ${learnedMatch} AS is_learned,
++          ${infrastructureMatch} AS is_infrastructure
++        FROM enriched
++      ), ranked AS (
++        SELECT *,
++          COUNT(*) OVER (PARTITION BY client_ip) AS unique_domains,
++          COUNT(*) FILTER (WHERE is_new) OVER (PARTITION BY client_ip) AS new_domains,
++          COUNT(*) FILTER (WHERE count > blocked) OVER (PARTITION BY client_ip) AS actual_unique_domains,
++          COUNT(*) FILTER (WHERE is_actual_new) OVER (PARTITION BY client_ip) AS actual_new_domains,
++          COUNT(*) FILTER (WHERE count > blocked AND NOT is_infrastructure) OVER (PARTITION BY client_ip) AS behavior_actual_unique_domains,
++          COUNT(*) FILTER (WHERE is_actual_new AND NOT is_infrastructure) OVER (PARTITION BY client_ip) AS behavior_actual_new_domains,
++          COUNT(*) FILTER (WHERE is_actual_new AND is_infrastructure) OVER (PARTITION BY client_ip) AS infrastructure_actual_new_domains,
++          SUM(count - blocked) FILTER (WHERE count > blocked) OVER (PARTITION BY client_ip) AS current_actual_queries,
++          SUM(count - blocked) FILTER (WHERE count > blocked AND is_confirmed) OVER (PARTITION BY client_ip) AS confirmed_actual,
++          SUM(count - blocked) FILTER (WHERE count > blocked AND is_learned) OVER (PARTITION BY client_ip) AS learned_actual,
++          ROW_NUMBER() OVER (
++            PARTITION BY client_ip
++            ORDER BY (count > blocked) DESC, (count - blocked) DESC, count DESC, qname ASC
++          ) AS domain_rank,
++          ROW_NUMBER() OVER (
++            PARTITION BY client_ip
++            ORDER BY is_new DESC, count DESC, qname ASC
++          ) AS new_domain_rank,
++          ROW_NUMBER() OVER (
++            PARTITION BY client_ip
++            ORDER BY (blocked > 0) DESC, blocked DESC, count DESC, qname ASC
++          ) AS blocked_domain_rank
++        FROM classified
++      )
++      SELECT * FROM ranked
++      WHERE domain_rank <= 60 OR (is_new AND new_domain_rank <= 20) OR (blocked > 0 AND blocked_domain_rank <= 20)${guardianDomainClause}
++      ORDER BY client_ip, domain_rank
++    `, [
++      currentStart, currentEnd, ...filterParams,
++      newDomainLookbackStart, currentStart, ...filterParams,
++      newDomainLookbackStart, currentStart, ...filterParams,
++      ...confirmedRules.params,
++      ...learnedRules.params,
++      ...infrastructureRules.params,
++      ...guardianIps, ...(guardianIps.length ? [settings.guardian.minimumDomainQueries] : [])
++    ])
++  ]);
++
++  const baselineByIp = new Map(baselineRows.map((row) => [String(row.client_ip), metricRow(row)]));
++  const domainsByIp = new Map();
++  const guardianDomainsByIp = new Map();
++  const guardianIpSet = new Set(guardianIps);
++  for (const row of domainRows) {
++    const key = String(row.client_ip);
++    if (
++      number(row.domain_rank) <= 60
++      || (row.is_new && "new_domain_rank" in row && number(row.new_domain_rank) <= 20)
++      || (number(row.blocked) > 0 && "blocked_domain_rank" in row && number(row.blocked_domain_rank) <= 20)
++    ) {
++      if (!domainsByIp.has(key)) domainsByIp.set(key, []);
++      domainsByIp.get(key).push(row);
++    }
++    if (guardianIpSet.has(key) && number(row.count) >= settings.guardian.minimumDomainQueries) {
++      if (!guardianDomainsByIp.has(key)) guardianDomainsByIp.set(key, []);
++      guardianDomainsByIp.get(key).push(row);
++    }
++  }
++  const clients = currentRows.map((row) => {
++    const clientIp = String(row.client_ip || "");
++    const note = notesByIp.get(clientIp) || {};
++    const current = metricRow(row);
++    const baseline = baselineByIp.get(clientIp) || metricRow(null);
++    const standardWindow = windowProfile.key !== "legacy";
++    const baselineDailyQueries = standardWindow
++      ? windowProfile.baselineMode === "same-local-period"
++        ? baseline.total / windowProfile.baselineDays * 24 / windowProfile.currentHours
++        : baseline.total / windowProfile.baselineDays
++      : baseline.activeDays ? baseline.total / baseline.activeDays : 0;
++    const baselineDailyActualQueries = standardWindow
++      ? windowProfile.baselineMode === "same-local-period"
++        ? baseline.actual / windowProfile.baselineDays * 24 / windowProfile.currentHours
++        : baseline.actual / windowProfile.baselineDays
++      : baseline.actualActiveDays ? baseline.actual / baseline.actualActiveDays : 0;
++    const expectedQueries = standardWindow
++      ? windowProfile.baselineMode === "same-local-period"
++        ? baseline.total / windowProfile.baselineDays
++        : baseline.total / windowProfile.baselineDays * windowProfile.currentHours / 24
++      : baselineDailyQueries * windowProfile.currentHours / 24;
++    const expectedActualQueries = standardWindow
++      ? windowProfile.baselineMode === "same-local-period"
++        ? baseline.actual / windowProfile.baselineDays
++        : baseline.actual / windowProfile.baselineDays * windowProfile.currentHours / 24
++      : baselineDailyActualQueries * windowProfile.currentHours / 24;
++    const volumeRatio = expectedActualQueries > 0 ? current.actual / expectedActualQueries : 0;
++    const totalVolumeRatio = expectedQueries > 0 ? current.total / expectedQueries : 0;
++    const domainSample = domainsByIp.get(clientIp) || [];
++    const exactUnique = number(domainSample[0]?.unique_domains) || current.uniqueDomains;
++    const exactNew = number(domainSample[0]?.new_domains);
++    const exactActualUnique = domainSample[0] && "actual_unique_domains" in domainSample[0]
++      ? number(domainSample[0].actual_unique_domains)
++      : domainSample.filter((item) => number(item.count) > number(item.blocked)).length;
++    const exactActualNew = domainSample[0] && "actual_new_domains" in domainSample[0]
++      ? number(domainSample[0].actual_new_domains)
++      : domainSample.filter((item) => number(item.count) > number(item.blocked) && item.is_new).length;
++    const exactBehaviorActualUnique = domainSample[0] && "behavior_actual_unique_domains" in domainSample[0]
++      ? number(domainSample[0].behavior_actual_unique_domains)
++      : domainSample.filter((item) => number(item.count) > number(item.blocked) && !describeDomain(item.qname, settings.guardian.customRules).infrastructure).length;
++    const exactBehaviorActualNew = domainSample[0] && "behavior_actual_new_domains" in domainSample[0]
++      ? number(domainSample[0].behavior_actual_new_domains)
++      : domainSample.filter((item) => number(item.count) > number(item.blocked) && item.is_new && !describeDomain(item.qname, settings.guardian.customRules).infrastructure).length;
++    const exactInfrastructureActualNew = domainSample[0] && "infrastructure_actual_new_domains" in domainSample[0]
++      ? number(domainSample[0].infrastructure_actual_new_domains)
++      : Math.max(0, exactActualNew - exactBehaviorActualNew);
++    const confirmedActual = Math.min(current.actual, number(domainSample[0]?.confirmed_actual));
++    const learnedActual = Math.min(
++      Math.max(0, current.actual - confirmedActual),
++      number(domainSample[0]?.learned_actual)
++    );
++    const explainableActual = confirmedActual + learnedActual;
++    const newDomainRate = rate(exactBehaviorActualNew, exactBehaviorActualUnique);
++    const failureDelta = current.failureRate - baseline.failureRate;
++    const nxDomainDelta = current.nxDomainRate - baseline.nxDomainRate;
++    const slowDelta = current.slowRate - baseline.slowRate;
++    const learning = current.total < settings.minimumQueries
++      || baseline.total < settings.minimumQueries
++      || baseline.activeDays < 2;
++    const componentScores = {
++      volume: volumeScore(volumeRatio),
++      newDomains: thresholdScore(newDomainRate, [[0.60, 25], [0.40, 18], [0.25, 12], [0.15, 6]]),
++      failures: thresholdScore(Math.max(0, failureDelta), [[0.08, 25], [0.04, 18], [0.02, 10], [0.01, 5]]),
++      nxdomain: thresholdScore(Math.max(0, nxDomainDelta), [[0.15, 15], [0.08, 11], [0.04, 7], [0.02, 3]]),
++      slow: thresholdScore(Math.max(0, slowDelta), [[0.08, 10], [0.04, 7], [0.02, 4], [0.01, 2]])
++    };
++    const score = learning ? null : Math.min(100, Object.values(componentScores).reduce((sum, value) => sum + value, 0));
++    const status = learning ? "learning" : statusFor(score);
++    const guardianEnabled = settings.guardian.enabled && Boolean(note.guardianEnabled);
++    const grouped = groupServices(domainSample, guardianDomainsByIp.get(clientIp) || [], settings, guardianEnabled);
++    const outsideSchedule = guardianEnabled ? current.outsideScheduleQueries : 0;
++    const outsideScheduleActual = guardianEnabled ? current.outsideScheduleActual : 0;
++    const outsideScheduleBlocked = guardianEnabled ? current.outsideScheduleBlocked : 0;
++    const guardianAttention = guardianEnabled && (
++      outsideScheduleActual > 0
++      || grouped.guardianSignals.some((signal) => signal.risk || signal.actual > 0)
++    );
++    const currentResult = {
++      ...current,
++      uniqueDomains: exactUnique,
++      newDomains: exactNew,
++      newDomainRate: rate(exactNew, exactUnique),
++      actualUniqueDomains: exactActualUnique,
++      actualNewDomains: exactActualNew,
++      actualNewDomainRate: rate(exactActualNew, exactActualUnique),
++      behaviorActualUniqueDomains: exactBehaviorActualUnique,
++      behaviorActualNewDomains: exactBehaviorActualNew,
++      behaviorActualNewDomainRate: newDomainRate,
++      behaviorNewDomainRateNumerator: exactBehaviorActualNew,
++      behaviorNewDomainRateDenominator: exactBehaviorActualUnique,
++      infrastructureActualNewDomains: exactInfrastructureActualNew,
++      confirmedActual,
++      learnedActual,
++      explainableActual,
++      actualCoverage: rate(explainableActual, current.actual),
++      confirmedActualCoverage: rate(confirmedActual, current.actual),
++      learnedActualCoverage: rate(learnedActual, current.actual)
++    };
++    const interpretation = buildInterpretation({
++      status,
++      changes: { volumeRatio, failureDelta, nxDomainDelta, slowDelta },
++      current: currentResult,
++      serviceGroups: grouped.serviceGroups,
++      newDomains: grouped.newDomains,
++      newDomainSummary: grouped.newDomainSummary,
++      window: windowProfile
++    });
++    const guardianSummary = buildGuardianSummary({
++      enabled: guardianEnabled,
++      signals: grouped.guardianSignals,
++      outsideScheduleQueries: outsideSchedule,
++      outsideScheduleActual,
++      outsideScheduleBlocked,
++      firstOutsideScheduleActualAt: current.firstOutsideScheduleActualAt,
++      lastOutsideScheduleActualAt: current.lastOutsideScheduleActualAt
++    });
++    return {
++      clientIp,
++      note: String(note.note || ""),
++      guardianEnabled,
++      status,
++      statusLabel: STATUS_LABELS[status],
++      score,
++      scoreBreakdown: learning ? null : componentScores,
++      stability: score === null ? null : 100 - score,
++      current: currentResult,
++      baseline: {
++        ...baseline,
++        dailyQueries: baselineDailyQueries,
++        dailyActualQueries: baselineDailyActualQueries,
++        expectedQueries,
++        expectedActualQueries
++      },
++      changes: { volumeRatio, totalVolumeRatio, failureDelta, nxDomainDelta, slowDelta },
++      reasons: learning
++        ? [`历史样本不足：至少需要 ${settings.minimumQueries} 条查询和 2 个活跃日`]
++        : buildReasons(
++          { volumeRatio, newDomainRate, failureDelta, nxDomainDelta, slowDelta },
++          componentScores,
++          windowProfile
++        ),
++      services: grouped.services,
++      serviceGroups: grouped.serviceGroups,
++      newDomains: grouped.newDomains,
++      newDomainSummary: grouped.newDomainSummary,
++      interpretation,
++      guardian: {
++        enabled: guardianEnabled,
++        attention: guardianAttention,
++        outsideScheduleQueries: outsideSchedule,
++        outsideScheduleActual,
++        outsideScheduleBlocked,
++        firstOutsideScheduleAt: guardianEnabled ? current.firstOutsideScheduleAt : "",
++        lastOutsideScheduleAt: guardianEnabled ? current.lastOutsideScheduleAt : "",
++        firstOutsideScheduleActualAt: guardianEnabled ? current.firstOutsideScheduleActualAt : "",
++        lastOutsideScheduleActualAt: guardianEnabled ? current.lastOutsideScheduleActualAt : "",
++        signals: grouped.guardianSignals,
++        summary: guardianSummary,
++        actualRiskRequests: number(guardianSummary?.actualRisk),
++        blockedRiskRequests: number(guardianSummary?.blockedRisk),
++        allowedStart: settings.guardian.allowedStart,
++        allowedEnd: settings.guardian.allowedEnd
++      }
++    };
++  }).sort((left, right) => {
++    const order = { high: 0, anomalous: 1, observe: 2, stable: 3, learning: 4 };
++    return order[left.status] - order[right.status]
++      || Number(right.guardian.attention) - Number(left.guardian.attention)
++      || (right.score || 0) - (left.score || 0)
++      || right.current.actual - left.current.actual
++      || right.current.total - left.current.total;
++  });
++  const counts = Object.fromEntries(Object.keys(STATUS_LABELS).map((key) => [key, 0]));
++  for (const client of clients) counts[client.status] += 1;
++  const coverageActual = clients.reduce((sum, client) => sum + client.current.actual, 0);
++  const coverageConfirmed = clients.reduce((sum, client) => sum + client.current.confirmedActual, 0);
++  const coverageLearned = clients.reduce((sum, client) => sum + client.current.learnedActual, 0);
++  const intelligenceStatus = { ...getDomainIntelligenceStatus(), ...(intelligence || {}) };
++  return {
++    generatedAt: now.toISOString(),
++    range: {
++      key: windowProfile.key,
++      label: windowProfile.label,
++      currentStart,
++      currentEnd,
++      baselineStart,
++      baselineEnd: currentStart,
++      newDomainLookbackStart,
++      baselineMode: windowProfile.baselineMode,
++      comparisonLabel: windowProfile.comparisonLabel
++    },
++    settings,
++    summary: {
++      totalClients: clients.length,
++      ...counts,
++      guardianDevices: clients.filter((item) => item.guardianEnabled).length,
++      guardianAttention: clients.filter((item) => item.guardian.attention).length,
++      explicitHighRisk: clients.filter((item) => item.guardian.signals.some((signal) => signal.risk)).length,
++      explicitHighRiskActual: clients.filter((item) => item.guardian.actualRiskRequests > 0).length,
++      explicitHighRiskBlocked: clients.filter((item) => item.guardian.blockedRiskRequests > 0).length
++    },
++    clients,
++    coverage: {
++      actual: coverageActual,
++      confirmedActual: coverageConfirmed,
++      learnedActual: coverageLearned,
++      explainableActual: coverageConfirmed + coverageLearned,
++      actualCoverage: rate(coverageConfirmed + coverageLearned, coverageActual),
++      confirmedActualCoverage: rate(coverageConfirmed, coverageActual),
++      learnedActualCoverage: rate(coverageLearned, coverageActual)
++    },
++    intelligence: intelligenceStatus,
++    notes: {
++      baseline: windowProfile.comparisonLabel,
++      risk: "高风险仅来自明确配置的风险分类；未知、新域名或策略拦截不会自动判为恶意",
++      evidence: "DNS 日志只能证明设备查询过相关服务，不能证明用户实际打开了网页或查看了内容",
++      learning: "本机学习只增强服务身份可读性，不会自动学习或提高风险等级"
++    },
++    exclusionRules: Number(exclusionFilter?.ruleCount || 0),
++    performance: { onDemand: true, cacheSeconds: settings.cacheSeconds, queryCount: 3 }
++  };
++}
+diff --git a/tests/helpers/canonical-behavior.mjs b/tests/helpers/canonical-behavior.mjs
+new file mode 100644
+index 0000000..d95546c
+--- /dev/null
++++ b/tests/helpers/canonical-behavior.mjs
+@@ -0,0 +1,7 @@
++// Verification only. Preserve all fields and all non-tied order; never used by runtime.
++export function canonicalBehaviorPayload(value){
++ const result=structuredClone(value);if(result.dqiOverlay)delete result.dqiOverlay.elapsedMs;
++ const clients=result.clients||[],rank=c=>JSON.stringify([c.status,Boolean(c.guardian?.attention),c.score||0,c.current?.actual,c.current?.total]);
++ for(let start=0;start<clients.length;){let end=start+1;while(end<clients.length&&rank(clients[end])===rank(clients[start]))end++;clients.splice(start,end-start,...clients.slice(start,end).sort((a,b)=>a.clientIp.localeCompare(b.clientIp)));start=end;}
++ return result;
++}
+diff --git a/tests/server.test.mjs b/tests/server.test.mjs
+index 208f4a3..f7c14c5 100644
+--- a/tests/server.test.mjs
++++ b/tests/server.test.mjs
+@@ -606,13 +606,13 @@ test("concurrent Behavior refreshes reuse the in-flight calculation instead of q
+   await once(app, "listening");
+   t.after(() => closeApp(app));
+   const base = `http://127.0.0.1:${app.address().port}`;
+-  const originalAll = app.logs.all.bind(app.logs);
++  const originalAll = app.logs.behaviorAll.bind(app.logs);
+   let releaseDomain;
+   let markDomainStarted;
+   const domainGate = new Promise((resolve) => { releaseDomain = resolve; });
+   const domainStarted = new Promise((resolve) => { markDomainStarted = resolve; });
+   let domainScans = 0;
+-  app.logs.all = async (sql, params = []) => {
++  app.logs.behaviorAll = async (sql, params = []) => {
+     if (sql.includes("WITH current_domains")) {
+       domainScans += 1;
+       markDomainStarted();
+diff --git a/tools/dqi-r321-fixture.mjs b/tools/dqi-r321-fixture.mjs
+new file mode 100644
+index 0000000..a33acfb
+--- /dev/null
++++ b/tools/dqi-r321-fixture.mjs
+@@ -0,0 +1,19 @@
++// Wholly synthetic. Reserved client addresses and public/example domains; no NAS reads.
++import {createHash} from 'node:crypto';
++export async function seedPerformanceFixture(app,{count=10000,asOf='2026-11-03T04:00:00.000Z'}={}){
++ if(!Number.isInteger(count)||count<1000||count>100000)throw Error('Synthetic fixture size out of range');
++ const now=Date.parse(asOf);if(!Number.isFinite(now))throw Error('Invalid synthetic cutoff');
++ const domains=['jd.com','API.M.JD.COM.','youtube.com','time.apple.com','pool.ntp.org','img.qpic.cn','qq.com.evil.example','notjd.com','learned.example','api.learned.example','risk.example','news.safe.example','printer.local','1.0.0.127.in-addr.arpa','bad name','...','quote\'domain.example','semi;colon.example','api..jd.com','app.example.org'];
++ const hash=createHash('sha256');
++ for(let offset=0;offset<count;offset+=1000){
++  const entries=Array.from({length:Math.min(1000,count-offset)},(_,n)=>{
++   const i=offset+n,age=i%3===0?1+(i%35):0,name=domains[i%domains.length];
++   const qname=i%4===0?'host-'+(i%157)+'.'+name:name;
++   const denied=i%17===0,rcode=i%29===0?'ServerFailure':i%23===0?'NxDomain':'NoError';
++   return {eventHash:'r321-synthetic-'+i,timestamp:new Date(now-age*86400000-900000-(i%3600)*1000).toISOString(),clientIp:'192.0.2.'+(1+i%5),protocol:'Udp',responseType:denied?'Blocked':i%7===0?'Cached':'Recursive',rcode,responseRtt:20+i%700,qname,qtype:i%7===0?'AAAA':'A',qclass:'IN',answers:'',diagnosticClass:denied?'blocked':rcode==='NxDomain'?'nxdomain':rcode==='ServerFailure'?'upstream_resolution_failure':'normal',rawJson:'{}',createdAt:new Date(now).toISOString()};
++  });
++  hash.update(JSON.stringify(entries)+'\n');await app.logs.ingest(entries);
++ }
++ for(const age of[3,10,20,30])await app.logs.call('archiveDay',new Date(now-age*86400000-3600000).toISOString().slice(0,10));
++ return {synthetic:true,count,asOf:new Date(now).toISOString(),input_sha256:hash.digest('hex'),contains_private_household_data:false};
++}
+diff --git a/tools/dqi-r321-http-benchmark.mjs b/tools/dqi-r321-http-benchmark.mjs
+new file mode 100644
+index 0000000..cf37054
+--- /dev/null
++++ b/tools/dqi-r321-http-benchmark.mjs
+@@ -0,0 +1,23 @@
++// Same harness against an explicitly supplied old/new SOURCE tree; never a NAS/remote endpoint.
++import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';import path from 'node:path';import {pathToFileURL} from 'node:url';import {once} from 'node:events';import {createHash} from 'node:crypto';import {seedPerformanceFixture} from './dqi-r321-fixture.mjs';
++const project=path.resolve(process.argv[2]),output=path.resolve(process.argv[3]),asOf=process.argv[4];if(!asOf)throw Error('Explicit shared synthetic cutoff required');
++const{createAppServer}=await import(pathToFileURL(path.join(project,'server.mjs')));const root=await mkdtemp('/tmp/dqi-isolated-r321-http-');process.env.DQI_ISOLATED_TEST='1';
++const sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,path.join(project,'tests/fixtures/dqi-v041',p)])),app=createAppServer({configPath:path.join(root,'settings.sqlite'),logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,username:'synthetic',password:'local-only',coverageProbe:{enabled:true,candidate:'isolated-v1',token:'t'.repeat(32)},dqi:{sources,storageRoot:path.join(root,'intelligence')}});
++let timer;
++try{
++ await app.logs.ready;const fixture=await seedPerformanceFixture(app,{count:10000,asOf});for(const[type,value]of[['domain','img.qpic.cn'],['raw_qname_exact','bad name'],['client','192.0.2.5'],['qtype','AAAA'],['diagnostic','blocked']])app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,fixture.asOf);
++ app.listen(0,'127.0.0.1');await once(app,'listening');const base='http://127.0.0.1:'+app.address().port,headers={authorization:'Basic '+Buffer.from('synthetic:local-only').toString('base64')},phases={},loads={};let peakRss=0,peakPending=0;
++ timer=setInterval(()=>{peakRss=Math.max(peakRss,process.memoryUsage().rss);peakPending=Math.max(peakPending,app.logs.pending.size);},5);
++ for(const mode of['off','cn-priority','full']){
++  const start=performance.now();await app.dqi.control(mode==='off'?'disable':'enable',mode==='off'?undefined:mode);loads[mode]={elapsed_ms:performance.now()-start,rss_after_load:process.memoryUsage().rss};phases[mode]={};
++  for(const window of['6h','24h','3d','7d']){
++   const requests=[],warmup=[];for(let i=-1;i<15;i++)for(const refresh of[true,false]){
++    const t0=performance.now(),response=await fetch(base+'/api/behavior?window='+window+(refresh?'&refresh=1':''),{headers,signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error('Local HTTP failed');const value=await response.json();if(mode!=='off'&&value.dqiOverlay?.status!=='ok')throw Error('DQI overlay unavailable');
++    (i<0?warmup:requests).push({requested:refresh?'refresh':'reuse',cache:response.headers.get('x-dns-behavior-cache'),elapsed_ms:performance.now()-t0,queryCount:value.performance?.queryCount,overlay_ms:value.dqiOverlay?.elapsedMs??0,clients:value.clients.length,total:value.clients.reduce((n,c)=>n+c.current.total,0),actual:value.clients.reduce((n,c)=>n+c.current.actual,0),blocked:value.clients.reduce((n,c)=>n+c.current.blocked,0)});
++   }
++   if(!requests.some(r=>r.clients>0)||requests.some(r=>r.queryCount!==3||r.actual!==r.total-r.blocked))throw Error('Invalid HTTP fixture/counts');phases[mode][window]={requests,warmup_requests:warmup};
++  }
++ }
++ const measured_files_sha256=Object.fromEntries(await Promise.all(['server.mjs','behavior-analytics.mjs','dqi-manager.mjs','dqi-readonly-adapter.mjs','log-worker.mjs','log-worker-client.mjs','duck-log-store.mjs'].map(async name=>[name,createHash('sha256').update(await readFile(path.join(project,name))).digest('hex')])));
++ await writeFile(output,JSON.stringify({format:'r321-source-http-performance-v1',fixture,measured_files_sha256,phases,loads,rss_peak_sampled:peakRss,worker_pending_peak:peakPending,plan_cache:typeof app.logs.behaviorAll==='function'?await app.logs.call('behaviorPlanStatus'):null,real_qnap:'NOT TESTED',limitations:'Local fresh source process, sequential requests; cache header recorded for EVERY sample. refresh != disk cold start. Reuse MISS must not be reported as a warm HIT.'},null,2)+'\n');console.log(JSON.stringify({ok:true,fixture_sha256:fixture.input_sha256,rss:peakRss,real_qnap:'NOT TESTED'}));
++}finally{clearInterval(timer);if(app.listening)await new Promise(r=>app.close(r));await app.closeStorage();await rm(root,{recursive:true,force:true});delete process.env.DQI_ISOLATED_TEST;}
+diff --git a/tools/dqi-r321-interleaved-http.mjs b/tools/dqi-r321-interleaved-http.mjs
+new file mode 100644
+index 0000000..cb14355
+--- /dev/null
++++ b/tools/dqi-r321-interleaved-http.mjs
+@@ -0,0 +1,34 @@
++// Concurrent LOCAL source instances, SERIAL alternating HTTP pairs. Public synthetic only.
++import{mkdtemp,rm,writeFile,readFile}from'node:fs/promises';import path from'node:path';import{pathToFileURL}from'node:url';import{once}from'node:events';import{createHash}from'node:crypto';import{seedPerformanceFixture}from'./dqi-r321-fixture.mjs';
++const roots={baseline:path.resolve(process.argv[2]),candidate:path.resolve(process.argv[3])},output=path.resolve(process.argv[4]),trial=Number(process.argv[5]||1),iterations=10,asOf=process.argv[6]||new Date(Math.floor(Date.now()/60000)*60000).toISOString();const temp=await mkdtemp('/tmp/dqi-isolated-r321-interleaved-'),apps={},fixtures={};process.env.DQI_ISOLATED_TEST='1';
++try{
++ for(const variant of['baseline','candidate']){
++  const{createAppServer}=await import(pathToFileURL(path.join(roots[variant],'server.mjs'))),home=path.join(temp,variant),sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,path.join(roots[variant],'tests/fixtures/dqi-v041',p)]));
++  const app=createAppServer({configPath:path.join(home,'settings.sqlite'),logDatabasePath:path.join(home,'hot.duckdb'),archiveDirectory:path.join(home,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,username:'synthetic',password:'local-only',coverageProbe:{enabled:true,candidate:'isolated-v1',token:'t'.repeat(32)},dqi:{sources,storageRoot:path.join(home,'intelligence')}});apps[variant]=app;await app.logs.ready;fixtures[variant]=await seedPerformanceFixture(app,{count:10000,asOf});
++  for(const[type,value]of[['domain','img.qpic.cn'],['raw_qname_exact','bad name'],['client','192.0.2.5'],['qtype','AAAA'],['diagnostic','blocked']])app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,asOf);
++  app.listen(0,'127.0.0.1');await once(app,'listening');
++ }
++ if(fixtures.baseline.input_sha256!==fixtures.candidate.input_sha256)throw Error('Fixture mismatch');
++ const headers={authorization:'Basic '+Buffer.from('synthetic:local-only').toString('base64')},phases={};
++ for(const[modeIndex,mode]of['off','cn-priority','full'].entries()){
++  for(const app of Object.values(apps))await app.dqi.control(mode==='off'?'disable':'enable',mode==='off'?undefined:mode);phases[mode]={};
++  for(const[windowIndex,window]of['6h','24h','3d','7d'].entries()){
++   const warmup=[],samples=[];
++   for(let i=-2;i<iterations;i++){
++    const order=(i+trial+modeIndex+windowIndex)%2===0?['baseline','candidate']:['candidate','baseline'],pair={order};
++    for(const variant of order){const app=apps[variant],measurements=[];
++     for(const refresh of[true,false]){const start=performance.now(),response=await fetch('http://127.0.0.1:'+app.address().port+'/api/behavior?window='+window+(refresh?'&refresh=1':''),{headers,signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error('HTTP failed');const body=await response.json();if(mode!=='off'&&body.dqiOverlay?.status!=='ok')throw Error('DQI unavailable');
++      const clients=body.clients.map(c=>({ip:c.clientIp,current:c.current,baseline:c.baseline,score:c.score,guardian:c.guardian,services:c.services,newDomains:c.newDomains}));
++      // Quantities and formal decisions are compared. DQI elapsed and range endpoints differ by request time.
++      const stripDqi=x=>Array.isArray(x)?x.map(stripDqi):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([k])=>!['dqi','dqiOverlay'].includes(k)).map(([k,v])=>[k,stripDqi(v)])):x;
++      const measurement={requested:refresh?'refresh':'reuse',cache:response.headers.get('x-dns-behavior-cache'),elapsed_ms:performance.now()-start,queryCount:body.performance?.queryCount,formal_sha256:createHash('sha256').update(JSON.stringify(stripDqi(clients))).digest('hex'),total:body.clients.reduce((n,c)=>n+c.current.total,0),actual:body.clients.reduce((n,c)=>n+c.current.actual,0),blocked:body.clients.reduce((n,c)=>n+c.current.blocked,0)};
++      if(measurement.queryCount!==3||!body.clients.length||measurement.actual!==measurement.total-measurement.blocked)throw Error('Invalid statistics');measurements.push(measurement);
++     }pair[variant]=measurements;
++    }
++    if(pair.baseline[0].formal_sha256!==pair.candidate[0].formal_sha256)throw Error('Interleaved HTTP formal decisions differ');(i<0?warmup:samples).push(pair);
++   }phases[mode][window]={warmup,samples};
++  }
++ }
++ const code=Object.fromEntries(await Promise.all(Object.entries(roots).map(async([v,root])=>[v,Object.fromEntries(await Promise.all(['server.mjs','behavior-analytics.mjs','duck-log-store.mjs','log-worker-client.mjs'].map(async file=>[file,createHash('sha256').update(await readFile(path.join(root,file))).digest('hex')])))])));
++ await writeFile(output,JSON.stringify({format:'r321-interleaved-local-http-v1',trial,iterations,fixture:fixtures.baseline,code,phases,real_qnap:'NOT TESTED',limitations:'Two local services; serial AB/BA requests; no OS cache flush. Startup/warmup retained separately. Memory is shared and not a per-version comparison.'},null,2)+'\n');console.log(JSON.stringify({ok:true,trial,iterations,formal_decisions_equal:true}));
++}finally{for(const app of Object.values(apps)){if(app.listening)await new Promise(r=>app.close(r));await app.closeStorage();}await rm(temp,{recursive:true,force:true});delete process.env.DQI_ISOLATED_TEST;}
+diff --git a/tools/dqi-r321-paired-benchmark.mjs b/tools/dqi-r321-paired-benchmark.mjs
+new file mode 100644
+index 0000000..489ef84
+--- /dev/null
++++ b/tools/dqi-r321-paired-benchmark.mjs
+@@ -0,0 +1,34 @@
++// R3.2/R3.2 performance fix, paired in the SAME Worker/data/cutoff. Public synthetic only.
++import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';import path from 'node:path';import {createHash} from 'node:crypto';
++import {canonicalBehaviorPayload} from '../tests/helpers/canonical-behavior.mjs';
++import {createAppServer,statisticsExclusionFilter} from '../server.mjs';import {behaviorAnalysis,normalizeBehaviorSettings} from '../behavior-analytics.mjs';import {behaviorAnalysis as reference} from '../tests/fixtures/r32-behavior-reference.mjs';import {seedPerformanceFixture} from './dqi-r321-fixture.mjs';
++const output=path.resolve(process.argv[2]),count=Number(process.argv[3]||10000),iterations=Number(process.argv[4]||20),trial=Number(process.argv[5]||1);if(!Number.isInteger(iterations)||iterations<5||iterations>40)throw Error('Invalid benchmark iterations');
++const root=await mkdtemp('/tmp/dqi-isolated-r321-paired-');process.env.DQI_ISOLATED_TEST='1';
++const sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,new URL('../tests/fixtures/dqi-v041/'+p,import.meta.url).pathname]));
++const app=createAppServer({configPath:path.join(root,'settings.sqlite'),logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,username:'synthetic',password:'local-only',coverageProbe:{enabled:true,candidate:'isolated-v1',token:'t'.repeat(32)},dqi:{sources,storageRoot:path.join(root,'intelligence')}});
++const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex'),stripTiming=canonicalBehaviorPayload;
++let timer;
++try{
++ await app.logs.ready;const fixture=await seedPerformanceFixture(app,{count});for(const[type,value]of[['domain','img.qpic.cn'],['raw_qname_exact','bad name'],['client','192.0.2.5'],['qtype','AAAA'],['diagnostic','blocked']])app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,fixture.asOf);
++ const settings=normalizeBehaviorSettings(),notes=[{clientIp:'192.0.2.1',guardianEnabled:true}],results={},windows=count>10000?['3d','7d']:['6h','24h','3d','7d'],modes=count>10000?['full']:['off','cn-priority','full'];let peakRss=process.memoryUsage().rss,peakPending=0;
++ timer=setInterval(()=>{peakRss=Math.max(peakRss,process.memoryUsage().rss);peakPending=Math.max(peakPending,app.logs.pending.size);},5);
++ for(const[modeIndex,mode]of modes.entries()){
++  await app.dqi.control(mode==='off'?'disable':'enable',mode==='off'?undefined:mode);results[mode]={};
++  for(const[windowIndex,window]of windows.entries()){
++   const samples=[],warmup=[],digests=new Set();
++   for(let i=-2;i<iterations;i++){
++    const order=(i+trial+modeIndex+windowIndex)%2===0?['baseline','candidate']:['candidate','baseline'],pair={};
++    for(const variant of order){let index=0;const queries=[],started=performance.now(),cpuStart=process.cpuUsage();const timed=method=>async(sql,params)=>{const name=['current','baseline','domains'][index++],t0=performance.now();const{result,timing}=await app.logs.queryTimed(method,sql,params);queries.push({name,bound_parameters:params.length,rows:result.length,...timing,wall_ms:performance.now()-t0});return result;};const logs={all:timed('all'),behaviorAll:timed('behaviorAll')};
++     const value=await(variant==='baseline'?reference:behaviorAnalysis)({logs,settings,notes,now:new Date(fixture.asOf),window,exclusionFilter:statisticsExclusionFilter(app.database)}),formalMs=performance.now()-started;
++     const enriched=await app.dqi.enrich(value,'r321-static-rules'),totalMs=performance.now()-started,cpu=process.cpuUsage(cpuStart),normalized=stripTiming(enriched);if(mode!=='off'&&enriched.dqiOverlay?.status!=='ok')throw Error('DQI overlay unavailable');
++     const digest=hash(normalized);digests.add(digest);pair[variant]={formal_ms:formalMs,total_ms:totalMs,cpu_ms:(cpu.user+cpu.system)/1000,overlay_ms:enriched.dqiOverlay?.elapsedMs??0,queries,queryCount:index,business_sha256:digest};if(index!==3)throw Error('Business query count drift');
++    }
++    if(pair.baseline.business_sha256!==pair.candidate.business_sha256)throw Error('Baseline/candidate payload mismatch');(i<0?warmup:samples).push({order,...pair});
++   }
++   if(digests.size!==1)throw Error('Unstable frozen business payload');results[mode][window]={warmup_pairs:warmup,samples,business_sha256:[...digests][0]};
++  }
++ }
++ const project_sha256=createHash('sha256').update(await readFile(new URL('../behavior-analytics.mjs',import.meta.url))).digest('hex');
++ const measured_files_sha256=Object.fromEntries(await Promise.all(['server.mjs','behavior-analytics.mjs','duck-log-store.mjs','log-worker-client.mjs','log-worker.mjs'].map(async name=>[name,createHash('sha256').update(await readFile(new URL('../'+name,import.meta.url))).digest('hex')])));
++ await writeFile(output,JSON.stringify({format:'r321-paired-synthetic-performance-v1',trial,fixture,iterations,warmup_pairs_per_cell:2,project_sha256,measured_files_sha256,results,rss_shared_process_peak:peakRss,worker_pending_peak:peakPending,plan_cache:await app.logs.call('behaviorPlanStatus'),archive_present:(await app.logs.get('SELECT count(*) n FROM all_logs WHERE archived')).n>0,schema:app.database.prepare('PRAGMA user_version').get().user_version,real_qnap:'NOT TESTED',limitations:'Fresh aggregation, same Worker and page cache; no OS cache flush. Alternating AB/BA; full payload equality enforced. RSS is shared across implementations, not an isolated memory delta.'},null,2)+'\n');console.log(JSON.stringify({ok:true,trial,count,iterations,real_qnap:'NOT TESTED'}));
++}finally{clearInterval(timer);await app.closeStorage();await rm(root,{recursive:true,force:true});delete process.env.DQI_ISOLATED_TEST;}

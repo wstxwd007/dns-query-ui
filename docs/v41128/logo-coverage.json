@@ -1,0 +1,342 @@
+{
+  "scope": "47 explicit service IDs, one sample per ID; not DNS weighted coverage",
+  "baseline": "R4 bundled logos only; live prior Release not available",
+  "candidate": "same mapping, pinned 14-brand DQI pack assumed installed; not live NAS",
+  "total": 47,
+  "before": 15,
+  "after": 23,
+  "pack_total": 66,
+  "pack_brand": 14,
+  "pack_symbolic": 52,
+  "samples": [
+    {
+      "serviceId": "youtube",
+      "iconKey": "youtube",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "bilibili",
+      "iconKey": "bilibili",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "wechat",
+      "iconKey": "weixin",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "qq",
+      "iconKey": "qq",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "weibo",
+      "iconKey": "weibo",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "douyin",
+      "iconKey": "douyin",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "tencent-video",
+      "iconKey": "tencent-video",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "iqiyi",
+      "iconKey": "iqiyi",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "youku",
+      "iconKey": "youku",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "kuaishou",
+      "iconKey": "kuaishou",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "netflix",
+      "iconKey": "netflix",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "xiaohongshu",
+      "iconKey": "xiaohongshu",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "taobao-tmall",
+      "iconKey": "taobao",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "jd",
+      "iconKey": "jd",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "pinduoduo",
+      "iconKey": "pinduoduo",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "amap",
+      "iconKey": "amap",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "baidu-maps",
+      "iconKey": "baidu-maps",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "tencent-maps",
+      "iconKey": "tencent-maps",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "netease-music",
+      "iconKey": "netease-music",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "tencent-games",
+      "iconKey": "tencent-games",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "netease-games",
+      "iconKey": "netease-games",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "mihoyo",
+      "iconKey": "mihoyo",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "epic-games",
+      "iconKey": "epic-games",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "baidu",
+      "iconKey": "baidu",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "zhihu",
+      "iconKey": "zhihu",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "toutiao",
+      "iconKey": "toutiao",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "aliyun",
+      "iconKey": "aliyun",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "tencent-cloud",
+      "iconKey": "tencent-cloud",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "baidu-cloud",
+      "iconKey": "baidu-cloud",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "huawei-cloud",
+      "iconKey": "huawei-cloud",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "jd-cloud",
+      "iconKey": "jd-cloud",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "volcengine",
+      "iconKey": "volcengine",
+      "before": false,
+      "after": false,
+      "origin": "category fallback"
+    },
+    {
+      "serviceId": "steam",
+      "iconKey": "steam",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "spotify",
+      "iconKey": "spotify",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "discord",
+      "iconKey": "discord",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "instagram",
+      "iconKey": "instagram",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "telegram",
+      "iconKey": "telegram",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "plex",
+      "iconKey": "plex",
+      "before": false,
+      "after": true,
+      "origin": "pinned DQI logo pack"
+    },
+    {
+      "serviceId": "playstation",
+      "iconKey": "playstation",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "xbox",
+      "iconKey": "xbox",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "google-infra",
+      "iconKey": "google",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "android-device",
+      "iconKey": "android",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "microsoft",
+      "iconKey": "microsoft",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "windows-update",
+      "iconKey": "windows",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "apple-device",
+      "iconKey": "apple",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "cloudflare",
+      "iconKey": "cloudflare",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    },
+    {
+      "serviceId": "aws",
+      "iconKey": "amazon",
+      "before": true,
+      "after": true,
+      "origin": "bundled CC-BY-4.0"
+    }
+  ]
+}

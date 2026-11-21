@@ -1,0 +1,85 @@
+{
+  "build_id": "dqi-646cdf71dafd879c84d7",
+  "candidate_only": true,
+  "classification_id": "dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d",
+  "content_sha256": "646cdf71dafd879c84d7533d18553316b47e4f92b54dbd405215ddb65df2d052",
+  "files": {
+    "candidate-db/SHA256SUMS": {
+      "bytes": 86,
+      "sha256": "3f8d784acf737ee618955b47942e04fa501c20b80e2131d78cfec63c62fea7cd"
+    },
+    "candidate-db/intelligence.sqlite": {
+      "bytes": 1191936,
+      "sha256": "d495675eec1920cd30f55268885e9a853fdbf505042e0fc3a5644bf2140cdb72"
+    },
+    "candidate-db/manifest.json": {
+      "bytes": 797,
+      "sha256": "16b6de644b8304280b1c4b763c81596c76fa32fc629063505655c4d8f0e1be59"
+    },
+    "candidate-input/import-policy.json": {
+      "bytes": 1304,
+      "sha256": "e9b855bd8a258260c9fd6199633ec8a0ed7d8028ef7dbf23e5d777d0805e4b67"
+    },
+    "candidate-input/import-report.json": {
+      "bytes": 10816,
+      "sha256": "cee9cdd363a50b3f0dc257170abce0d6f6847cb4b43b4878bb958d1806e94629"
+    },
+    "candidate-input/quality-report.json": {
+      "bytes": 3818,
+      "sha256": "7f9a7229914ba4917d250d8779e0fa25c69d47d2714d9af31515fba74e7bc1cb"
+    },
+    "candidate-input/records.jsonl": {
+      "bytes": 937453,
+      "sha256": "59b423b064d4e9c75b25b974379144062d512ae672e05cfe4ec44e836db56cd9"
+    },
+    "candidate-input/sources.json": {
+      "bytes": 262,
+      "sha256": "e15938e87b09ad22aa0b389027186200facca6a4c96645d819dd2b11462c5211"
+    },
+    "profile/import-policy.json": {
+      "bytes": 1304,
+      "sha256": "3b1a022ce61e0f1bb52a05fcebf9222ecb5bd5bbd5ee77fd8fec90a1893bd6a6"
+    },
+    "profile/mapping.json": {
+      "bytes": 2229,
+      "sha256": "92504b7c6f0008f85010ef65c3d5c44f112a8d70033930750f4c274a572afb2f"
+    },
+    "profile/profile-report.json": {
+      "bytes": 844,
+      "sha256": "58fa7fca6845f53848ed5023e2a9dbb78c5c3813031064788d08daa6fe969ba8"
+    },
+    "profile/purposes.json": {
+      "bytes": 92,
+      "sha256": "25bfeea1fe442fc7f769e0b5e1f7d3c3436bfd1edb1c97ebbe830039234f2625"
+    },
+    "profile/service-hierarchy.json": {
+      "bytes": 285,
+      "sha256": "aec7ead89eb83e7f96a586adf699cb7234bd873aff0eb061fed6c26a82b8a6d7"
+    },
+    "upstream/PSL-SHA256SUMS": {
+      "bytes": 89,
+      "sha256": "2bace457460e48a6eb76ad0662796255ab08073e9a950e61fa4613fe20d047eb"
+    },
+    "upstream/V2FLY-COMMIT": {
+      "bytes": 41,
+      "sha256": "a5d8206628e52327b7835df35baca6de123332d2ce85273aff739a3979894b01"
+    },
+    "upstream/V2FLY-LICENSE": {
+      "bytes": 1067,
+      "sha256": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2"
+    },
+    "upstream/public_suffix_list.dat": {
+      "bytes": 338012,
+      "sha256": "1f96bae40adfc22ca2474d7c0099bbcfcb25aefd3e2547b5c2147c0dd2e3ebd9"
+    }
+  },
+  "format": "dqi-candidate-bundle-v2",
+  "import_policy_sha256": "095f429c24420d196266c469f81c9a1c8f37bf6c399bf8c6117823cc124c98a4",
+  "profile": "full",
+  "profile_sha256": "c6459de3d1ab4d7be9b069de375455d2be861105c85556db310287064bec4e4f",
+  "record_count": 4286,
+  "signed": false,
+  "source_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+  "taxonomy_sha256": "737538cc8bc24d03bab6fc57b45576acf9afa14f794529b9a6a01628dfce2718",
+  "warning": "SHA256 is an integrity check only. No signature or release trust established."
+}

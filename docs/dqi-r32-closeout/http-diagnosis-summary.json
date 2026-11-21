@@ -1,0 +1,156 @@
+{
+  "format": "r32-http-diagnosis-summary-v1",
+  "trials": 3,
+  "fixture": {
+    "synthetic": true,
+    "count": 10000,
+    "asOf": "2026-11-03T22:23:00.000Z",
+    "input_sha256": "45101c6bc9bffbeb83ad76ad62353a9b3e8b9d0b04735e143d907476d304c8d3",
+    "contains_private_household_data": false
+  },
+  "rows": [
+    {
+      "mode": "off",
+      "window": "6h",
+      "samples_per_variant": 36,
+      "baseline_p50": 90.93879100000004,
+      "baseline_p95": 101.58090899999934,
+      "candidate_p50": 67.36994000000004,
+      "candidate_p95": 75.43764399999964,
+      "p95_change_pct": -25.73639599937019,
+      "paired_change_median_pct": -25.183024828984806
+    },
+    {
+      "mode": "off",
+      "window": "24h",
+      "samples_per_variant": 36,
+      "baseline_p50": 89.98546149999993,
+      "baseline_p95": 112.2364150000003,
+      "candidate_p50": 66.7354365000001,
+      "candidate_p95": 79.78245600000082,
+      "p95_change_pct": -28.915712427200567,
+      "paired_change_median_pct": -25.534039649232348
+    },
+    {
+      "mode": "off",
+      "window": "3d",
+      "samples_per_variant": 36,
+      "baseline_p50": 92.4190365000004,
+      "baseline_p95": 119.22158800000034,
+      "candidate_p50": 70.33419200000026,
+      "candidate_p95": 110.14276900000004,
+      "p95_change_pct": -7.615079745457065,
+      "paired_change_median_pct": -23.536929433092887
+    },
+    {
+      "mode": "off",
+      "window": "7d",
+      "samples_per_variant": 36,
+      "baseline_p50": 99.15338849999989,
+      "baseline_p95": 125.55661599999985,
+      "candidate_p50": 72.29565199999979,
+      "candidate_p95": 101.06831799999964,
+      "p95_change_pct": -19.50378942994151,
+      "paired_change_median_pct": -26.421146516423512
+    },
+    {
+      "mode": "cn-priority",
+      "window": "6h",
+      "samples_per_variant": 36,
+      "baseline_p50": 102.9263135000001,
+      "baseline_p95": 135.22781699999905,
+      "candidate_p50": 74.92272649999995,
+      "candidate_p95": 103.59963000000062,
+      "p95_change_pct": -23.388817257915694,
+      "paired_change_median_pct": -25.876160174122084
+    },
+    {
+      "mode": "cn-priority",
+      "window": "24h",
+      "samples_per_variant": 36,
+      "baseline_p50": 99.78690850000021,
+      "baseline_p95": 158.99395100000038,
+      "candidate_p50": 74.85165399999823,
+      "candidate_p95": 93.91203099999984,
+      "p95_change_pct": -40.93358243547289,
+      "paired_change_median_pct": -26.067308545924625
+    },
+    {
+      "mode": "cn-priority",
+      "window": "3d",
+      "samples_per_variant": 36,
+      "baseline_p50": 102.52096200000233,
+      "baseline_p95": 130.71784099999786,
+      "candidate_p50": 75.4165395,
+      "candidate_p95": 96.10502799999813,
+      "p95_change_pct": -26.479027449665647,
+      "paired_change_median_pct": -26.566907299158544
+    },
+    {
+      "mode": "cn-priority",
+      "window": "7d",
+      "samples_per_variant": 36,
+      "baseline_p50": 101.68576150000081,
+      "baseline_p95": 133.31467399999747,
+      "candidate_p50": 77.25842299999931,
+      "candidate_p95": 87.54520099999718,
+      "p95_change_pct": -34.331909329051925,
+      "paired_change_median_pct": -25.167618582487258
+    },
+    {
+      "mode": "full",
+      "window": "6h",
+      "samples_per_variant": 36,
+      "baseline_p50": 102.85590050000064,
+      "baseline_p95": 141.58037200000035,
+      "candidate_p50": 77.74754099999882,
+      "candidate_p95": 117.70287800000006,
+      "p95_change_pct": -16.864974757941898,
+      "paired_change_median_pct": -24.107517898235713
+    },
+    {
+      "mode": "full",
+      "window": "24h",
+      "samples_per_variant": 36,
+      "baseline_p50": 107.07140399999844,
+      "baseline_p95": 138.8763889999973,
+      "candidate_p50": 82.1788149999993,
+      "candidate_p95": 118.60968000000139,
+      "p95_change_pct": -14.593343869270893,
+      "paired_change_median_pct": -22.455613227187616
+    },
+    {
+      "mode": "full",
+      "window": "3d",
+      "samples_per_variant": 36,
+      "baseline_p50": 103.98590500000137,
+      "baseline_p95": 161.61635299999762,
+      "candidate_p50": 77.88932600000044,
+      "candidate_p95": 141.76825799999642,
+      "p95_change_pct": -12.280994238251052,
+      "paired_change_median_pct": -25.92197554088642
+    },
+    {
+      "mode": "full",
+      "window": "7d",
+      "samples_per_variant": 36,
+      "baseline_p50": 104.22186400000282,
+      "baseline_p95": 138.8522860000012,
+      "candidate_p50": 76.40251450000142,
+      "candidate_p95": 90.89024599999539,
+      "p95_change_pct": -34.541771966221276,
+      "paired_change_median_pct": -28.15449250686323
+    }
+  ],
+  "diagnostics": {
+    "max_request_ms": 265.7083719999973,
+    "max_event_loop_ms": 135.921663,
+    "outliers_over_600ms": [],
+    "cgroup_nr_throttled": 0,
+    "max_queue_ms": 133
+  },
+  "formal_decisions_equal": true,
+  "previous_performance_gate": "WARN",
+  "real_qnap": "NOT TESTED",
+  "limitations": "Profiling instrumentation changes costs. Current host and startup differ from archived runs; do not replace archived WARN or claim old outlier root cause proven."
+}

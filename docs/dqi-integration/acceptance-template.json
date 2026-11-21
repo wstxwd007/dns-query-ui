@@ -1,0 +1,31 @@
+{
+  "format": "dqi-v41127-isolated-acceptance-v1",
+  "contains_household_domains_ips_notes_rules_or_secrets": false,
+  "candidate_version": "4.11.27-dqi-integration-r1-candidate",
+  "operator": "LOCAL_ONLY_DO_NOT_SHARE_IDENTITY",
+  "test_date": null,
+  "source_sha256_verified": null,
+  "platform": {"qnap_model": "TVS-675", "node_version": null, "docker_version": null},
+  "isolation": {"production_unchanged": null, "shared_production_data": false, "network": null, "private_paths_verified": null},
+  "build": {"npm_test_pass_total": null, "python_tests_pass_total": null, "oracle_sample_count": null, "release_verified": null, "docker_build": "NOT_RUN", "warnings_reviewed": null},
+  "lifecycle": {"first_start": "NOT_RUN", "default_dqi_off": null, "restart_default_off": null, "old_4111_settings": "NOT_RUN", "cn_enable": "NOT_RUN", "full_switch": "NOT_RUN", "evidence_rollback": "NOT_RUN", "disable_restores_base_json": null, "disconnect_fallback": "NOT_RUN", "old_ui_still_available": null},
+  "business": {"actual_equals_total_minus_blocked": null, "scores_guardian_unchanged": null, "three_queries_all_windows": null, "stat_exclusions_unchanged": null, "snapshot_not_rebuilt": null},
+  "ui": {"desktop_click_details": "NOT_RUN", "mobile_390px": "NOT_RUN", "privacy": "NOT_RUN", "neutral_unknown_ambiguous": "NOT_RUN", "browser_asset_load_ms": null, "browser_render_ms": null},
+  "real_archive_performance": {
+    "status": "NOT_RUN",
+    "same_machine_original_v41126_and_candidate": false,
+    "cold_warm_separated": null,
+    "windows": {
+      "6h": {"original_p50_ms": null, "original_p95_ms": null, "candidate_p50_ms": null, "candidate_p95_ms": null},
+      "24h": {"original_p50_ms": null, "original_p95_ms": null, "candidate_p50_ms": null, "candidate_p95_ms": null},
+      "3d": {"original_p50_ms": null, "original_p95_ms": null, "candidate_p50_ms": null, "candidate_p95_ms": null},
+      "7d": {"original_p50_ms": null, "original_p95_ms": null, "candidate_p50_ms": null, "candidate_p95_ms": null}
+    },
+    "worker_pending_peak_sampled": null,
+    "rss_peak_bytes_sampled": null,
+    "concurrency": null
+  },
+  "security": {"full_audit_issues": 8, "production_only_audit_issues": 0, "docker_env_token_warning": "INHERITED_UNRESOLVED", "production_dqi_enable_allowed": false},
+  "decision": "ISOLATED_PREVIEW_ONLY_NO_PRODUCTION_APPROVAL",
+  "notes": "Only share aggregate numbers/status. Keep raw DNS, IPs, notes, exclusions, env, CSVs and private logs on QNAP. Synthetic metrics do not replace real archive acceptance."
+}

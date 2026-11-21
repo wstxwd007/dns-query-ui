@@ -1,0 +1,39 @@
+{
+  "behavior-analytics.mjs": {
+    "unchanged": true,
+    "sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0"
+  },
+  "domain-intelligence.mjs": {
+    "unchanged": true,
+    "sha256": "3ae325eaac285360a45b9bb1d85e37cb9e809513484143b25d41cc20ee87eb8f"
+  },
+  "domain-learning.mjs": {
+    "unchanged": true,
+    "sha256": "f00bc0e624910d682db67162c34f08a435e9ba8edda5ed05e931514c8e4ccb92"
+  },
+  "duck-log-store.mjs": {
+    "unchanged": true,
+    "sha256": "4b2c95c6931a87ebdd6d66e063704beb1ae37d7e90f72b2c1f1759ef7d8bab8c"
+  },
+  "log-worker.mjs": {
+    "unchanged": true,
+    "sha256": "1e488d5d3e22ee05bf035e8a9440ade28118fa6bacc1d41cd2cd25633841b335"
+  },
+  "log-worker-client.mjs": {
+    "unchanged": true,
+    "sha256": "7b949af9cf59f567d21f708232507e85c6f7f8a92a9736e739a4c11e1ba0cd70"
+  },
+  "dashboard-trend-query.mjs": {
+    "unchanged": true,
+    "sha256": "f97b30c21072201b931bd9df67b17c52ed7081e2ba2c537e14c688c00044e026"
+  },
+  "dashboard-snapshot-query.mjs": {
+    "unchanged": true,
+    "sha256": "dcb6a16a5f9fb3f22e30e8e02a68f74c64a14885249abf26877b9ffc9a8ad09a"
+  },
+  "src/components/Dashboard.svelte": {
+    "unchanged": true,
+    "sha256": "0c5acd71154ed06edb9614175a648ca941d2e08cd0caba548f8e3557f2162edf"
+  },
+  "locked_dependency_tree_identical": true
+}

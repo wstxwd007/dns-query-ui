@@ -1,0 +1,201 @@
+import { once } from "node:events";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { performance } from "node:perf_hooks";
+import { DuckLogStore } from "../duck-log-store.mjs";
+if (!process.env.INGEST_TOKEN) throw new Error("请通过环境变量 INGEST_TOKEN 提供采集 Token");
+const { createAppServer } = await import(process.env.DASHBOARD_BENCH_SERVER
+  ? pathToFileURL(path.resolve(process.env.DASHBOARD_BENCH_SERVER)).href : "../server.mjs");
+
+// Isolated fixture only. Never point this script at a live /data directory.
+if (process.env.DASHBOARD_BENCH_NOW) {
+  const fixed = Date.parse(process.env.DASHBOARD_BENCH_NOW);
+  if (!Number.isFinite(fixed)) throw new Error("Invalid DASHBOARD_BENCH_NOW");
+  const NativeDate = Date;
+  globalThis.Date = class extends NativeDate {
+    constructor(...args) { super(...(args.length ? args : [fixed])); }
+    static now() { return fixed; }
+  };
+}
+const root = path.resolve(process.argv[2] || "./.dashboard-benchmark");
+const databasePath = path.join(root, "hot.duckdb");
+const archiveDirectory = path.join(root, "archive");
+const mode = process.argv[3] || "measure";
+if (mode === "seed" || mode === "seed-hot") {
+  if (existsSync(databasePath)) throw new Error("Fixture already exists; choose a fresh directory");
+  mkdirSync(root, { recursive: true });
+  const store = new DuckLogStore({ databasePath, archiveDirectory });
+  await store.init();
+  const day = new Date();
+  day.setUTCHours(0, 0, 0, 0);
+  const rowsPerDay = Number(process.env.DASHBOARD_BENCH_ROWS_PER_DAY || 20000);
+  if (!Number.isInteger(rowsPerDay) || rowsPerDay < 1 || rowsPerDay > 1000000) throw new Error("Invalid benchmark rows/day");
+  for (const age of [350, 200, 29, 7, 2, 0]) {
+    const start = new Date(day.getTime() - age * 86400000).toISOString().slice(0, 10);
+    await store.connection.run(`
+      INSERT INTO dns_logs
+      SELECT md5(CAST(i AS VARCHAR) || '-' || ?),
+        strftime(CAST(? AS TIMESTAMP) + (i % 86400) * INTERVAL 1 SECOND, '%Y-%m-%dT%H:%M:%S')
+          || '.' || lpad(CAST(floor(i / 86400) AS INTEGER)::VARCHAR, 3, '0') || 'Z',
+        '10.0.0.' || CAST(i % 80 AS VARCHAR), 'Udp',
+        CASE WHEN i % 13 = 0 THEN 'Blocked' WHEN i % 3 = 0 THEN 'Cached' ELSE 'Recursive' END,
+        CAST(i % 2500 AS DOUBLE), CASE WHEN i % 37 = 0 THEN 'ServerFailure' ELSE 'NoError' END,
+        'host' || CAST(i % 3000 AS VARCHAR) || '.example.test', 'A', 'IN', '', 'normal', '{}',
+        strftime(now(), '%Y-%m-%dT%H:%M:%S.000Z')
+      FROM range(${rowsPerDay}) t(i)
+    `, [start, start]);
+    if (age >= 7 && mode === "seed") await store.archiveDay(start);
+  }
+  await store.close();
+  console.log(JSON.stringify({ seeded: root, rows: rowsPerDay * 6, archives: mode === "seed" ? 4 : 0 }));
+} else {
+  const app = createAppServer({ configPath: ":memory:", logDatabasePath: databasePath, archiveDirectory, learningEnabled: false });
+  app.listen(0, "127.0.0.1");
+  await once(app, "listening");
+  const phases = [];
+  let sqlIndex = 0;
+  let activeRange = "";
+  const explainRead = app.logs.all.bind(app.logs);
+  const classify = (sql) => /WITH (?:buckets\(|events AS \()/.test(sql) ? "trend" : /WITH enriched/.test(sql) ? "incidents" : /GROUP BY value/.test(sql) ? /client_ip AS value/.test(sql) ? "topClients" : /AND response_type = 'Blocked'/.test(sql) ? "topBlocked" : "topDomains" : /GROUP BY response_type/.test(sql) ? "responseTypes" : /GROUP BY minute/.test(sql) ? "slowPeak" : /ORDER BY timestamp DESC/.test(sql) ? "recent" : /COUNT\(\*\) AS total/.test(sql) ? "summary" : "other";
+  const explain = async (sql, params, scope, phase) => {
+    if (mode !== "explain" || phase.stage === "other") return;
+    const rows = await explainRead(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, params, scope);
+    const plan = JSON.parse(rows[0].explain_value);
+    const scans = [];
+    const visit = (node) => {
+      if (node.operator_type === "TABLE_SCAN") scans.push({ ...node.extra_info,
+        reportedRowsScanned: node.operator_rows_scanned, outputRows: node.operator_cardinality });
+      for (const child of node.children || []) visit(child);
+    };
+    visit(plan);
+    phase.scan = { reportedRowsScanned: plan.cumulative_rows_scanned, scans };
+    writeFileSync(path.join(root, `explain-${activeRange}-${phase.stage}.json`), JSON.stringify(plan, null, 2));
+  };
+  for (const method of ["get", "all"]) {
+    const original = app.logs[method].bind(app.logs);
+    app.logs[method] = async (sql, params, scope) => {
+      const index = ++sqlIndex;
+      const start = performance.now();
+      try {
+        const result = await original(sql, params, scope);
+        phases.push({ index, ms: +(performance.now() - start).toFixed(1), rows: Array.isArray(result) ? result.length : result ? 1 : 0,
+          stage: classify(sql) });
+        await explain(sql, params, scope, phases.at(-1));
+        return result;
+      } catch (error) { phases.push({ index, error: error.message }); throw error; }
+    };
+  }
+  const originalTimed = app.logs.queryTimed.bind(app.logs);
+  app.logs.queryTimed = async (method, sql, params, scope) => {
+    const index = ++sqlIndex;
+    const start = performance.now();
+    const result = await originalTimed(method, sql, params, scope);
+    phases.push({ index, ms: +(performance.now() - start).toFixed(1), ...result.timing,
+      rows: Array.isArray(result.result) ? result.result.length : result.result ? 1 : 0, stage: classify(sql) });
+    await explain(sql, params, scope, phases.at(-1));
+    return result;
+  };
+  const base = `http://127.0.0.1:${app.address().port}`;
+  for (let attempt = 0; attempt < 3000; attempt += 1) {
+    const state = await (await fetch(`${base}/api/settings`)).json();
+    if (!["pending", "running"].includes(state.maintenance?.status)) break;
+    if (attempt === 2999) throw new Error("Startup maintenance did not complete");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  if (mode === "fairness") {
+    const beforeRows = Number((await app.logs.get("SELECT COUNT(*) AS total FROM all_logs")).total);
+    const ingestTimings = [];
+    app.logs.ingest = async (entries) => {
+      await app.logs.ready;
+      const id = app.logs.nextId++;
+      const { result, timing } = await new Promise((resolve, reject) => {
+        app.logs.pending.set(id, { resolve, reject, timed: true });
+        app.logs.worker.postMessage({ id, method: "ingest", args: [entries], timed: true });
+      });
+      ingestTimings.push(timing);
+      return result;
+    };
+    let peakRss = process.memoryUsage().rss;
+    const sampleMemory = setInterval(() => { peakRss = Math.max(peakRss, process.memoryUsage().rss); }, 25);
+    const cpuBefore = process.cpuUsage();
+    const dashboard = fetch(`${base}/api/dashboard?range=1y`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const healthzStart = performance.now();
+    const healthzDuring = await (await fetch(`${base}/healthz`)).json();
+    const healthzDuringMs = +(performance.now() - healthzStart).toFixed(1);
+    const latencies = [];
+    let accepted = 0;
+    let duplicates = 0;
+    let firstTimestamp = "";
+    for (let index = 0; index < 21; index += 1) {
+      const timestamp = new Date().toISOString();
+      const value = { timestamp, clientIp: "10.0.0.8", protocol: "Udp", responseType: "Recursive",
+        responseCode: "NoError", responseRtt: 18,
+        question: { questionName: `fairness-${index === 20 ? 0 : index}.example.test`, questionType: "A", questionClass: "IN" }, answers: [] };
+      if (index === 20) value.timestamp = firstTimestamp;
+      if (index === 0) firstTimestamp = timestamp;
+      const start = performance.now();
+      const response = await fetch(`${base}/api/ingest`, { method: "POST", headers: {
+        "content-type": "application/json", authorization: `Bearer ${process.env.INGEST_TOKEN || ""}`
+      }, body: JSON.stringify({ events: [{ Timestamp: value.timestamp, RenderedMessage: JSON.stringify(value), Properties: {} }] }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(body));
+      latencies.push(performance.now() - start);
+      accepted += body.accepted;
+      duplicates += body.duplicates;
+    }
+    const dashboardResponse = await dashboard;
+    if (!dashboardResponse.ok) throw new Error(`Dashboard HTTP ${dashboardResponse.status}`);
+    clearInterval(sampleMemory);
+    const afterRows = Number((await app.logs.get("SELECT COUNT(*) AS total FROM all_logs")).total);
+    if (afterRows - beforeRows !== accepted) throw new Error("Persisted ingest count mismatch");
+    const healthResponse = await fetch(`${base}/api/health`);
+    const health = await healthResponse.json();
+    const healthz = await (await fetch(`${base}/healthz`)).json();
+    const cpu = process.cpuUsage(cpuBefore);
+    latencies.sort((a, b) => a - b);
+    console.log(JSON.stringify({ kind: "fairness", ingestP95Ms: +latencies[Math.ceil(latencies.length * .95) - 1].toFixed(1),
+      maxMs: +latencies.at(-1).toFixed(1), accepted, duplicates, dropped: 21 - accepted - duplicates,
+      sent: 21, maxWorkerQueueMs: Math.max(...ingestTimings.map((item) => item.queueMs)),
+      maxReadQueueMs: Math.max(0, ...phases.map((item) => item.queueMs || 0)), persistedIncrease: afterRows - beforeRows,
+      maxWorkerExecutionMs: Math.max(...ingestTimings.map((item) => item.executionMs)),
+      health: health.status, healthz: healthz.status, healthzDuring: healthzDuring.status, healthzDuringMs,
+      archive: health.archive, dashboardStatus: dashboardResponse.status,
+      cpuMs: Math.round((cpu.user + cpu.system) / 1000), peakRssBytes: peakRss }));
+    await new Promise((resolve) => app.close(resolve));
+    await app.closeStorage();
+    process.exit(0);
+  }
+  const output = {};
+  if (mode === "exclusion") {
+    for (const [type, value] of [["domain", "host17.example.test"], ["raw_qname_exact", "host18.example.test"], ["client", "10.0.0.2"], ["qtype", "AAAA"], ["diagnostic", "blocked"]]) {
+      const response = await fetch(`${base}/api/stat-exclusions`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type, value }) });
+      if (!response.ok) throw new Error(`Exclusion rejected: ${type} ${response.status}`);
+    }
+  }
+  for (const range of ["1h", "1h", "24h", "24h", "7d", "7d", "30d", "30d", "1y", "1y", "custom", "custom"]) {
+    activeRange = range;
+    phases.length = 0;
+    const cpuBefore = process.cpuUsage();
+    let peakRssBytes = process.memoryUsage().rss;
+    const sampleMemory = setInterval(() => { peakRssBytes = Math.max(peakRssBytes, process.memoryUsage().rss); }, 25);
+    const start = performance.now();
+    const query = range === "custom"
+      ? "range=custom&from=2026-09-08T15%3A57%3A13.000Z&to=2026-10-13T02%3A47%3A41.000Z"
+      : `range=${range}`;
+    const response = await fetch(`${base}/api/dashboard?${query}`);
+    const data = await response.json();
+    clearInterval(sampleMemory);
+    const cpu = process.cpuUsage(cpuBefore);
+    if (!response.ok) throw new Error(JSON.stringify(data));
+    const result = { ms: +(performance.now() - start).toFixed(1), cache: response.headers.get("x-dns-cache"), phases: [...phases],
+      cpuMs: Math.round((cpu.user + cpu.system) / 1000), peakRssBytes, data };
+    output[output[range] ? `${range}-warm` : range] = result;
+    console.log(JSON.stringify({ range, ms: result.ms, cache: result.cache, phases: result.phases }));
+  }
+  writeFileSync(path.join(root, `results-${mode}.json`), JSON.stringify(output));
+  await new Promise((resolve) => app.close(resolve));
+  await app.closeStorage();
+}

@@ -1,0 +1,31 @@
+# Dependencies and package-manager state
+node_modules/
+.npm/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Runtime databases, logs, archives and local data
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.duckdb
+# Keep checked-in synthetic test fixtures; ignore only local runtime databases.
+!tests/fixtures/**/*.sqlite
+!tests/fixtures/**/*.sqlite-*
+!tests/fixtures/**/*.db
+!tests/fixtures/**/*.duckdb
+/data/
+/archive/
+
+# Local QA and temporary work
+.browser-qa/
+work/
+*.zip

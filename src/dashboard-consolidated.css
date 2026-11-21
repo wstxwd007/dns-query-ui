@@ -1,0 +1,195 @@
+/* R3.2 Dashboard consolidation: one request overview, one ranked hotspot section,
+   and trend cards sharing design tokens. Uses existing API and query semantics. */
+.dashboard-page { --dash-blue: #36a9f5; --dash-purple: #9672e8; }
+.dashboard-unified-overview,
+.dashboard-page .dashboard-hotspots-panel,
+.dashboard-page .dashboard-trend-unified {
+  min-width:0;
+  border:1px solid var(--co-stroke, var(--border));
+  border-radius:var(--co-radius, 18px);
+  background:linear-gradient(150deg,color-mix(in srgb,var(--surface) 93%,var(--primary)),var(--surface) 74%);
+  box-shadow:var(--co-elev, var(--panel-shadow));
+}
+.dashboard-unified-overview {
+  display:grid;
+  gap:16px;
+  padding:clamp(14px,1.7vw,22px);
+  margin-bottom:16px;
+  container-type:inline-size;
+}
+.dashboard-page .dashboard-unified-overview .dashboard-status-overview {
+  display:grid;
+  grid-template-columns:minmax(200px,1fr) minmax(0,1.65fr);
+  gap:clamp(16px,2vw,26px);
+  align-items:stretch;
+  min-height:0;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.dashboard-unified-overview .dashboard-status-copy {
+  align-self:center;
+  min-width:0;
+  padding:8px 0;
+  text-align:left;
+}
+.dashboard-unified-overview .dashboard-core-metrics {
+  min-width:0;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+  overflow:visible;
+  align-self:stretch;
+  border:0;
+  background:transparent;
+}
+.dashboard-unified-overview .dashboard-core-metrics .ui-metric {
+  min-width:0;
+  min-height:106px;
+  padding:13px 12px;
+  border:1px solid var(--border);
+  border-top:3px solid var(--dash-blue);
+  border-radius:12px;
+  background:var(--surface-2);
+}
+.dashboard-unified-overview .dashboard-core-metrics .ui-metric:nth-child(3) { border-top-color:var(--dash-purple); }
+.dashboard-unified-overview .dashboard-core-metrics .ui-metric:nth-child(4) { border-top-color:var(--green); }
+.dashboard-unified-overview .dashboard-pulse {
+  min-width:0;
+  margin:0;
+  padding:16px 0 0;
+  border:0;
+  border-top:1px solid var(--border);
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.dashboard-unified-overview .dashboard-pulse-heading {margin-bottom:12px}
+.dashboard-unified-overview .dashboard-pulse-heading h2 {font-size:clamp(15px,1.4vw,19px)}
+.dashboard-unified-overview .dashboard-pulse-flow {
+  height:clamp(70px,7vw,98px);
+  border-color:var(--border-strong);
+  border-radius:12px;
+}
+.dashboard-unified-overview .dashboard-pulse-legend {
+  gap:6px 16px;
+  padding-top:9px;
+}
+.dashboard-unified-overview .dashboard-pulse-legend small{margin-left:auto;max-width:64ch}
+.dashboard-page .dashboard-hotspots-panel {padding:0; margin:0 0 16px; overflow:hidden; container-type:inline-size;}
+.dashboard-module-heading,
+.dashboard-page .dashboard-trend-unified .panel-title {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:18px clamp(14px,1.7vw,22px);
+  border-bottom:1px solid var(--border);
+  background:transparent;
+}
+.dashboard-module-heading h2,
+.dashboard-page .dashboard-trend-unified .panel-title h2 {font-size:clamp(17px,1.5vw,21px);margin:3px 0 6px;color:var(--text)}
+.dashboard-module-heading p,
+.dashboard-page .dashboard-trend-unified .panel-title p {margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
+.dashboard-module-eyebrow {color:var(--primary);font-size:10px;font-weight:800;letter-spacing:.13em}
+.dashboard-module-window {flex:0 0 auto;padding:7px 11px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--text-soft);font-size:11px}
+.dashboard-page .dashboard-hotspot-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px}
+.dashboard-page .dashboard-hotspot-card {
+  min-width:0;
+  align-self:start;
+  overflow:hidden;
+  border:1px solid var(--border);
+  border-radius:13px;
+  background:var(--surface-2);
+  box-shadow:none;
+}
+.hotspot-card-heading {display:flex;gap:9px;align-items:center;justify-content:space-between;padding:13px 13px 10px;border-bottom:1px solid var(--border)}
+.hotspot-card-heading h3 {font-size:14px;color:var(--text);margin:0 0 5px;}
+.hotspot-card-heading small{font-size:10px;color:var(--muted)}
+.hotspot-viewall {white-space:nowrap;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);padding:7px 9px;font-size:11px;color:var(--primary);cursor:pointer;}
+.hotspot-list {display:grid;gap:1px;padding:4px 10px 8px}
+.hotspot-item {
+  display:grid;
+  width:100%;
+  min-width:0;
+  grid-template-columns:22px minmax(0,1fr) auto;
+  grid-template-rows:auto 5px;
+  align-items:center;
+  gap:7px 8px;
+  padding:10px 5px;
+  border:0;
+  border-bottom:1px solid var(--border);
+  background:transparent;
+  color:var(--text);
+  text-align:left;
+  cursor:pointer;
+}
+.hotspot-list .hotspot-item:last-child {border-bottom:0}
+.hotspot-item:hover,.hotspot-item:focus-visible {background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.hotspot-item:focus-visible {outline:2px solid var(--primary);outline-offset:-2px}
+.hotspot-item .hotspot-position {display:grid;place-items:center;width:21px;height:23px;border-radius:6px;background:var(--surface-3);color:var(--muted);font-size:10px}
+.hotspot-item .hotspot-item-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.hotspot-item strong {display:grid;justify-items:end;color:var(--primary);font-size:12px;font-variant-numeric:tabular-nums;line-height:1.3}
+.hotspot-item strong small {font-size:9px;font-weight:500;color:var(--muted)}
+.hotspot-bar {display:block;grid-column:1/-1;width:100%;height:5px;overflow:hidden;border-radius:99px;background:var(--surface-3)}
+.hotspot-bar em {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--primary),#69c9f6)}
+.dashboard-hotspot-card:nth-child(2) .hotspot-bar em{background:linear-gradient(90deg,#8b6ce0,#ba9cf1)}
+.dashboard-hotspot-card:nth-child(3) .hotspot-bar em{background:linear-gradient(90deg,#1b9fae,#74cfcf)}
+.hotspot-expand {display:block;width:100%;padding:11px;border:0;border-top:1px solid var(--border);color:var(--primary);background:transparent;font-size:11px;cursor:pointer;text-align:center}
+.hotspot-expand:hover{background:var(--surface-3)}
+.dashboard-page .dashboard-trend-unified {margin:0 0 16px;overflow:hidden;padding:0}
+.dashboard-trend-glance {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px clamp(14px,1.7vw,22px) 0}
+.dashboard-trend-glance>div{min-width:0;display:grid;gap:5px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.dashboard-trend-glance span{font-size:10px;color:var(--muted)}
+.dashboard-trend-glance strong{font-size:clamp(15px,1.5vw,21px);font-weight:750;color:var(--text);font-variant-numeric:tabular-nums}
+.dashboard-trend-glance strong small{font-size:10px;font-weight:400;color:var(--muted)}
+.dashboard-trend-unified .chart-legend{padding-inline:clamp(14px,1.7vw,22px)}
+.dashboard-trend-unified .trend-scroll {margin:0 12px 12px}
+@container (max-width:1100px){
+  .dashboard-page .dashboard-hotspot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-page .dashboard-hotspot-card:last-child{grid-column:1/-1}
+}
+@container (max-width:960px){
+  .dashboard-page .dashboard-unified-overview .dashboard-status-overview{grid-template-columns:1fr}
+  .dashboard-unified-overview .dashboard-core-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:700px){
+  .dashboard-page .dashboard-hotspot-grid{grid-template-columns:1fr;padding:12px}
+  .dashboard-page .dashboard-hotspot-card:last-child{grid-column:auto}
+}
+@container (max-width:600px){
+  .dashboard-unified-overview .dashboard-core-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-unified-overview .dashboard-pulse-legend small{margin-left:0;max-width:none;width:100%}
+}
+@media(max-width:700px){
+  .dashboard-hotspots-panel .mobile-ranking-tabs{margin:12px 12px 0}
+  .dashboard-trend-glance{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px 12px 0}
+  .dashboard-unified-overview{padding:14px}
+  .dashboard-unified-overview .dashboard-status-copy h1{font-size:20px}
+}
+@media(pointer:coarse){
+  .dashboard-pulse-legend button,.hotspot-viewall,.hotspot-expand,.hotspot-item{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.hotspot-item,.hotspot-expand{transition:none}}
+/* Legacy .ranking > button targets used to capture the new expand footer.
+   Give the footer its own layout so Chinese labels never wrap vertically. */
+.dashboard-page .dashboard-hotspot-card > .hotspot-expand {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  grid-template-columns:none;
+  width:100%;
+  min-height:40px;
+  padding:10px;
+  border:0;
+  border-top:1px solid var(--border);
+  background:transparent;
+  color:var(--primary);
+  text-align:center;
+  white-space:nowrap;
+}
+.dashboard-page .dashboard-hotspot-card > .hotspot-expand:hover {background:var(--surface-3)}

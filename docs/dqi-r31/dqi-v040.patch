@@ -1,0 +1,1516 @@
+diff --git a/.github/workflows/candidate.yml b/.github/workflows/candidate.yml
+index 2eb3712..ed9fdcc 100644
+--- a/.github/workflows/candidate.yml
++++ b/.github/workflows/candidate.yml
+@@ -48,15 +48,10 @@ jobs:
+       - name: Unit tests
+         run: python -m unittest discover -s tests -v
+ 
+-      - name: Download official complete Public Suffix List
++      - name: Use reviewed pinned Public Suffix List
+         run: |
+           mkdir -p upstream
+-          curl --fail --show-error --silent --location --retry 3 --max-time 60 \
+-            'https://publicsuffix.org/list/public_suffix_list.dat' \
+-            --output upstream/public_suffix_list.dat
+-          test "$(wc -l < upstream/public_suffix_list.dat)" -gt 1000
+-          grep -q '^// ===BEGIN ICANN DOMAINS===' upstream/public_suffix_list.dat
+-          grep -q 'Mozilla Public' upstream/public_suffix_list.dat
++          cp vendor/public_suffix_list.dat upstream/public_suffix_list.dat
+           sha256sum upstream/public_suffix_list.dat > upstream/PSL-SHA256SUMS
+ 
+       - name: Build both policy-bound evidence and candidate archive
+@@ -70,6 +65,6 @@ jobs:
+       - name: Upload private candidate artifact (not a Release)
+         uses: actions/upload-artifact@v4
+         with:
+-          name: dqi-v033-${{ inputs.profile }}-candidate-not-for-production
++          name: dqi-v040-${{ inputs.profile }}-candidate-not-for-production
+           retention-days: 7
+           path: candidate-artifact/
+diff --git a/README.md b/README.md
+index 6415caa..c25b549 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,5 @@
++> 本包为 v0.4.0-candidate / R3.1，最新离线重建及限制见 [README-R31.zh-CN.md](README-R31.zh-CN.md)。以下保留原版本说明。
++
+ > 当前候选版本：v0.3.3。请先阅读 [中文开发与使用说明](docs/V033.zh-CN.md)。Schema 2，未签名，禁止生产使用；历史说明仅作背景。
+ 
+ # DNS Query Intelligence v0.3.2 (candidate only)
+diff --git a/dqi/__init__.py b/dqi/__init__.py
+index c221357..d21d74e 100644
+--- a/dqi/__init__.py
++++ b/dqi/__init__.py
+@@ -1 +1 @@
+-"""DNS Query Intelligence v0.3.3. Standalone SQLite Schema 2; candidate-only."""
++"""DNS Query Intelligence v0.4.0-candidate. Standalone Schema 3 with Schema 2 compatibility; candidate-only."""
+diff --git a/dqi/builder.py b/dqi/builder.py
+index dfc90e5..b6b90e3 100644
+--- a/dqi/builder.py
++++ b/dqi/builder.py
+@@ -16,7 +16,8 @@ ALLOWED_PURPOSES = frozenset(('unknown', 'speed-test', 'corporate', 'software-up
+ def semantic_identity(conn, psl_hash):
+     """Streaming semantic identity; independent of timestamps and SQLite layout."""
+     digest = hashlib.sha256()
+-    digest.update(b'DQI-SEMANTIC-IDENTITY-V2\n')
++    v3=conn.execute("SELECT value FROM metadata WHERE key='schema_version'").fetchone()[0]=='3'
++    digest.update(b'DQI-SEMANTIC-IDENTITY-V3\n' if v3 else b'DQI-SEMANTIC-IDENTITY-V2\n')
+     digest.update((psl_hash + '\n').encode('ascii'))
+     sources = conn.execute('''SELECT source_id,upstream_url,license_id,redistributable,upstream_version
+                               FROM sources ORDER BY source_id''')
+@@ -32,6 +33,9 @@ def semantic_identity(conn, psl_hash):
+         digest.update(b'R')
+         digest.update(json.dumps(row, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+         digest.update(b'\n')
++    if v3:
++        for row in conn.execute('''SELECT i.domain,i.match_mode,i.service,i.upstream_ref,p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON p.indicator_id=i.id ORDER BY i.domain,i.match_mode,i.evidence_kind,i.category,i.service,i.purpose,i.source_id,i.upstream_ref'''):
++            digest.update(b'P'+json.dumps(row,ensure_ascii=False,separators=(',',':')).encode()+b'\n')
+     content_sha256 = digest.hexdigest()
+     return content_sha256, 'dqi-' + content_sha256[:20]
+ 
+@@ -94,9 +98,11 @@ def build(records: Path, sources_file: Path, psl_file: Path, output: Path,
+             (sid, src['upstream_url'], src['license_id'], int(src['redistributable']),
+              src['retrieved_at'], src['upstream_version']) for sid, src in sorted(sources.items())
+         ])
++        v3=version.startswith('0.4.')
++        if v3:conn.executescript('CREATE TABLE indicator_provenance(indicator_id INTEGER PRIMARY KEY REFERENCES indicators(id),origin_group TEXT NOT NULL,entity_type TEXT NOT NULL,provider TEXT NOT NULL,reviewed_at TEXT NOT NULL,review_note TEXT NOT NULL,rule_sha256 TEXT NOT NULL,source_sha256 TEXT NOT NULL);')
+         created = datetime.now(timezone.utc).isoformat(timespec='seconds')
+         conn.executemany('INSERT INTO metadata(key,value) VALUES (?,?)', [
+-            ('schema_version', str(SCHEMA_VERSION)),
++            ('schema_version', '3' if v3 else str(SCHEMA_VERSION)),
+             ('database_version', version),
+             ('sample_data_only', 'true' if sample else 'false'),
+             ('created_at', created),
+@@ -139,6 +145,12 @@ def build(records: Path, sources_file: Path, psl_file: Path, output: Path,
+                         (domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref)
+                         VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
+                         (domain, mode, kind, category, service, purpose, source_id, confidence, first_seen, expires, upstream_ref))
++                    if v3:
++                        from .reviewed_import import ROLES
++                        fields=['origin_group','entity_type','provider','reviewed_at','review_note','rule_sha256','source_sha256']
++                        if any(k not in row or not isinstance(row[k],str)for k in fields)or row['entity_type']not in ROLES:raise ValueError('invalid reviewed provenance')
++                        identifier=conn.execute('SELECT id FROM indicators WHERE domain=? AND match_mode=? AND evidence_kind=? AND category=? AND service=? AND purpose=? AND source_id=? AND upstream_ref=?',(domain,mode,kind,category,service,purpose,source_id,upstream_ref)).fetchone()[0]
++                        conn.execute('INSERT OR IGNORE INTO indicator_provenance VALUES(?,?,?,?,?,?,?,?)',(identifier,*[row[k]for k in fields]))
+                     total += 1
+                 except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+                     raise ValueError(f'line {lineno}: {exc}') from exc
+@@ -160,7 +172,7 @@ def build(records: Path, sources_file: Path, psl_file: Path, output: Path,
+     conn.close()
+     staging.rename(final_db)
+     manifest = {
+-        'format': 'dns-query-intelligence', 'schema_version': SCHEMA_VERSION,
++        'format': 'dns-query-intelligence', 'schema_version': 3 if v3 else SCHEMA_VERSION,
+         'version': version, 'created_at': created, 'sample_data_only': sample,
+         'build_id': build_id, 'content_sha256': content_sha256,
+         'record_count': count, 'input_row_count': total,
+diff --git a/dqi/bundle.py b/dqi/bundle.py
+index ea148c2..ac98aa6 100644
+--- a/dqi/bundle.py
++++ b/dqi/bundle.py
+@@ -17,6 +17,8 @@ FILES = ('candidate-db/intelligence.sqlite','candidate-db/manifest.json',
+          'upstream/public_suffix_list.dat','upstream/V2FLY-LICENSE')
+ 
+ 
++V3_FILES=FILES+('profile/include-overrides.json','profile/service-roles.json','candidate-input/license-manifest.json','upstream/SOURCE-FILES.json')
++
+ def _sha(file):
+     h=hashlib.sha256()
+     with file.open('rb') as f:
+@@ -43,11 +45,29 @@ def _payload(root:Path):
+     if policy != json.loads((root/'profile/import-policy.json').read_text(encoding='utf-8')) or policy != imp.get('import_policy') or any(sources[s['source_id']]['upstream_version'] != s['upstream_version'] for s in manifest['sources']):
+         raise ValueError('source or policy mismatch')
+     identity={'profile':profile['profile'],'groups':mapping,'purpose_overrides':purposes,'import_policy':policy}
++    reviewed=profile.get('format')=='dqi-profile-v3'
++    if reviewed:
++        identity['include_overrides']=json.loads((root/'profile/include-overrides.json').read_text())
++        identity['service_roles']=json.loads((root/'profile/service-roles.json').read_text())
++        license=json.loads((root/'candidate-input/license-manifest.json').read_text())
++        inventory=json.loads((root/'upstream/SOURCE-FILES.json').read_text())
++        if license.get('candidate_only')is not True or license.get('new_external_sources_imported')is not False or license.get('sources')!=[{'source_id':'v2fly','license_id':'MIT','redistributable':False,'upstream_version':imp['source_commit'],'notice_sha256':_sha(root/'upstream/V2FLY-LICENSE')}]:raise ValueError('license identity mismatch')
++        if inventory.get('format')!='dqi-upstream-files-v1':raise ValueError('upstream inventory schema')
++        reviews=identity['include_overrides']
++        for key,review in [*reviews['groups'].items(),*reviews['domain_rules'].items()]:
++            if inventory['files'].get('data/'+key.split('|')[0],{}).get('sha256')!=review['source_sha256']:raise ValueError('reviewed source inventory mismatch')
++        import sqlite3
++        from contextlib import closing
++        from .reviewed_import import ROLES
++        registry=identity['service_roles']['services']
++        with closing(sqlite3.connect((root/'candidate-db/intelligence.sqlite').resolve().as_uri()+'?mode=ro&immutable=1',uri=True))as conn:
++            for service,origin,role,provider,source_hash in conn.execute('SELECT i.service,p.origin_group,p.entity_type,p.provider,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON i.id=p.indicator_id'):
++                if registry.get(service)!={'entity_type':role,'provider':provider}or role not in ROLES or inventory['files'].get('data/'+origin,{}).get('sha256')!=source_hash:raise ValueError('provenance/role/source mismatch')
+     canonical=lambda obj: json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
+     if hashlib.sha256(canonical(policy)).hexdigest()!=imp['import_policy_sha256']:
+         raise ValueError('import policy identity mismatch')
+     if (hashlib.sha256(canonical(identity)).hexdigest()!=profile['profile_sha256'] or
+-        profile.get('format')!='dqi-profile-v2' or profile.get('taxonomy_sha256')!=taxonomy['taxonomy_sha256'] or
++        profile.get('format')not in ('dqi-profile-v2','dqi-profile-v3') or profile.get('taxonomy_sha256')!=taxonomy['taxonomy_sha256'] or
+         sorted(mapping)!=profile['selected_groups'] or len(mapping)!=profile['selected_group_count'] or
+         set(imp['groups'])!=set(mapping)):
+         raise ValueError('profile identity mismatch')
+@@ -57,10 +77,10 @@ def _payload(root:Path):
+         imp['records'] != manifest['record_count'] or quality['database_records'] != manifest['record_count'] or
+         quality['resolution_on_rule_domains']['taxonomy_sha256'] != taxonomy['taxonomy_sha256']):
+         raise ValueError('inconsistent component identities')
+-    files={name:{'sha256':_sha(root/name),'bytes':(root/name).stat().st_size} for name in FILES}
++    files={name:{'sha256':_sha(root/name),'bytes':(root/name).stat().st_size} for name in (V3_FILES if reviewed else FILES)}
+     if files['candidate-db/intelligence.sqlite']['sha256']!=manifest['assets'][0]['sha256']:
+         raise ValueError('SQLite does not match database manifest')
+-    binding={'format':'dqi-candidate-bundle-v2','candidate_only':True,
++    binding={'format':'dqi-candidate-bundle-v3'if reviewed else'dqi-candidate-bundle-v2','candidate_only':True,
+              'profile':profile['profile'],'profile_sha256':profile['profile_sha256'],
+              'build_id':manifest['build_id'],'content_sha256':manifest['content_sha256'],
+              'taxonomy_sha256':taxonomy['taxonomy_sha256'],
+@@ -81,9 +101,10 @@ def bind(root:Path, output:Path):
+ 
+ def verify(root:Path, binding_path:Path):
+     binding=json.loads(Path(binding_path).read_text(encoding='utf-8'))
+-    if binding.get('format')!='dqi-candidate-bundle-v2' or binding.get('signed') is not False or set(binding.get('files',{}))!=set(FILES):
++    inventory=V3_FILES if binding.get('format')=='dqi-candidate-bundle-v3'else FILES
++    if binding.get('format')not in ('dqi-candidate-bundle-v2','dqi-candidate-bundle-v3') or binding.get('signed') is not False or set(binding.get('files',{}))!=set(inventory):
+         raise ValueError('invalid bundle manifest')
+-    for name in FILES:
++    for name in inventory:
+         entry=binding['files'][name]
+         file=Path(root)/name
+         if file.stat().st_size!=entry['bytes'] or _sha(file)!=entry['sha256']:
+diff --git a/dqi/candidate.py b/dqi/candidate.py
+index c504a9e..3c309ab 100644
+--- a/dqi/candidate.py
++++ b/dqi/candidate.py
+@@ -12,19 +12,24 @@ from .quality import audit
+ from .bundle import bind, verify
+ 
+ 
+-def candidate(data_root, psl, output, profile, repo=Path('.')):
++def candidate(data_root, psl, output, profile, repo=Path('.'), series='040', snapshot_tree=None, snapshot_commit=None):
+     data_root, psl, output, repo = map(Path,(data_root,psl,output,repo))
+-    commit=subprocess.check_output(['git','-C',str(data_root),'rev-parse','HEAD'],text=True).strip()
+-    if subprocess.check_output(['git','-C',str(data_root),'status','--porcelain'],text=True).strip():
++    if snapshot_tree:
++        from .snapshot import verify_snapshot
++        commit=verify_snapshot(data_root,snapshot_tree,snapshot_commit)
++    else:
++        commit=subprocess.check_output(['git','-C',str(data_root),'rev-parse','HEAD'],text=True).strip()
++    if not snapshot_tree and subprocess.check_output(['git','-C',str(data_root),'status','--porcelain'],text=True).strip():
+         raise ValueError('upstream must be clean at pinned commit')
+     if output.exists() and any(output.iterdir()):
+         raise FileExistsError('choose absent or empty output')
+-    select(repo/'inputs/v2fly-groups.json',repo/'inputs/profiles.json',repo/'inputs/purpose-overrides.json',
+-           output/'profile',profile,repo/'inputs/service-hierarchy.json')
++    inputs=repo/('inputs/v040'if series=='040'else'inputs')
++    select(inputs/'v2fly-groups.json',inputs/'profiles.json',inputs/'purpose-overrides.json',
++           output/'profile',profile,inputs/'service-hierarchy.json')
+     convert(data_root/'data',output/'profile/mapping.json',psl,output/'candidate-input',commit,
+             output/'profile/purposes.json',output/'profile/import-policy.json')
+     build(output/'candidate-input/records.jsonl',output/'candidate-input/sources.json',psl,
+-          output/'candidate-db','0.3.3-candidate',True,False)
++          output/'candidate-db','0.4.0-candidate' if series=='040'else'0.3.3-candidate',True,False)
+     quality=audit(output/'candidate-db/intelligence.sqlite',output/'candidate-input/import-report.json',
+                   min_groups=1,min_records=100,hierarchy_path=output/'profile/service-hierarchy.json',
+                   mapping_path=output/'profile/mapping.json')
+@@ -34,6 +39,10 @@ def candidate(data_root, psl, output, profile, repo=Path('.')):
+     (output/'upstream/PSL-SHA256SUMS').write_text(sha256_file(psl)+'  public_suffix_list.dat\n')
+     shutil.copyfile(data_root/'LICENSE',output/'upstream/V2FLY-LICENSE')
+     shutil.copyfile(psl,output/'upstream/public_suffix_list.dat')
++    if series=='040':
++        from .snapshot import source_inventory
++        (output/'upstream/SOURCE-FILES.json').write_text(json.dumps(source_inventory(data_root),sort_keys=True,indent=2)+'\n')
++        (output/'candidate-input/license-manifest.json').write_text(json.dumps({'schema_version':1,'candidate_only':True,'sources':[{'source_id':'v2fly','license_id':'MIT','redistributable':False,'upstream_version':commit,'notice_sha256':sha256_file(data_root/'LICENSE')}],'new_external_sources_imported':False,'review_policy':'2026-11-01; source grouping is weak association, not activity or safety. Re-review on upstream/profile changes.'},sort_keys=True,indent=2)+'\n')
+     binding=bind(output,output/'candidate-bundle.json')
+     verify(output,output/'candidate-bundle.json')
+     return binding
+@@ -45,8 +54,11 @@ def main():
+     p.add_argument('--psl',type=Path,required=True)
+     p.add_argument('--output',type=Path,required=True)
+     p.add_argument('--profile',choices=['cn-priority','full'],required=True)
++    p.add_argument('--series',choices=['033','040'],default='040')
++    p.add_argument('--snapshot-tree',type=Path)
++    p.add_argument('--snapshot-commit')
+     a=p.parse_args()
+-    result=candidate(a.upstream,a.psl,a.output,a.profile)
++    result=candidate(a.upstream,a.psl,a.output,a.profile,series=a.series,snapshot_tree=a.snapshot_tree,snapshot_commit=a.snapshot_commit)
+     print(json.dumps({k:result[k] for k in ('profile','record_count','build_id','classification_id')}))
+ 
+ if __name__=='__main__':
+diff --git a/dqi/match.py b/dqi/match.py
+index beb450a..8d23be2 100644
+--- a/dqi/match.py
++++ b/dqi/match.py
+@@ -12,9 +12,12 @@ def _match_on_connection(conn, hostname: str, today: str | None = None):
+     domain = normalize_domain(hostname)
+     suffixes = ['.'.join(domain.split('.')[i:]) for i in range(len(domain.split('.')) - 1)]
+     parameters = list(suffixes) + [domain, today or datetime.now(timezone.utc).date().isoformat()]
++    v3=conn.execute("SELECT value FROM metadata WHERE key='schema_version'").fetchone()[0]=='3'
++    provenance=',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256'if v3 else''
++    join=' JOIN indicator_provenance p ON p.indicator_id=indicators.id'if v3 else''
+     sql = f'''SELECT domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,
+-                     first_seen,expires_at,upstream_ref
+-              FROM indicators
++                     first_seen,expires_at,upstream_ref{provenance}
++              FROM indicators{join}
+               WHERE domain IN ({','.join('?' for _ in suffixes)})
+                 AND (match_mode='suffix' OR (match_mode='exact' AND domain=?))
+                 AND (expires_at IS NULL OR expires_at >= ?)
+diff --git a/dqi/profile.py b/dqi/profile.py
+index b9db9bc..f961f67 100644
+--- a/dqi/profile.py
++++ b/dqi/profile.py
+@@ -14,7 +14,8 @@ def _canonical(obj):
+ 
+ def select(mapping_file: Path, profiles_file: Path, purposes_file: Path,
+            output: Path, profile: str = 'cn-priority', hierarchy_file: Path | None = None):
+-    mapping = validate_mapping(json.loads(Path(mapping_file).read_text(encoding='utf-8')))
++    reviewed=Path(mapping_file).with_name('include-overrides.json').exists()
++    mapping = validate_mapping(json.loads(Path(mapping_file).read_text(encoding='utf-8')),128 if reviewed else 30)
+     spec = json.loads(Path(profiles_file).read_text(encoding='utf-8'))
+     if not isinstance(spec, dict) or set(spec) != {'schema_version', 'default_profile', 'profiles', 'notes'} or spec['schema_version'] != 1:
+         raise SourceError('invalid profile manifest')
+@@ -42,6 +43,7 @@ def select(mapping_file: Path, profiles_file: Path, purposes_file: Path,
+     load_hierarchy(hierarchy_file, mapping_file)
+     full_hierarchy = json.loads(hierarchy_file.read_text(encoding='utf-8'))
+     names = {v['service'] for v in selected.values()}
++    if reviewed:names.update(json.loads(Path(mapping_file).with_name('service-roles.json').read_text())['services'])
+     hierarchy = {'schema_version': 1, 'parents': {c:p for c,p in full_hierarchy['parents'].items()
+                                                   if c in names and p in names}}
+     policy_file = Path(mapping_file).with_name('import-policy.json')
+@@ -50,14 +52,20 @@ def select(mapping_file: Path, profiles_file: Path, purposes_file: Path,
+         raise SourceError('invalid import policy')
+     policy = {**policy,'restricted_groups':{g:v for g,v in policy['restricted_groups'].items() if g in selected}}
+     identity={'profile':profile,'groups':selected,'purpose_overrides':filtered_purposes,'import_policy':policy}
++    if reviewed:
++        identity['include_overrides']=json.loads(Path(mapping_file).with_name('include-overrides.json').read_text())
++        identity['service_roles']=json.loads(Path(mapping_file).with_name('service-roles.json').read_text())
+     identity_hash=hashlib.sha256(_canonical(identity)).hexdigest()
+     output.mkdir(parents=True, exist_ok=True)
+     (output/'mapping.json').write_text(json.dumps(selected,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+     (output/'import-policy.json').write_text(json.dumps(policy,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+     (output/'purposes.json').write_text(json.dumps(filtered_purposes,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+     (output/'service-hierarchy.json').write_text(json.dumps(hierarchy,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
++    if reviewed:
++        for name in ['include-overrides.json','service-roles.json']:
++            (output/name).write_bytes(Path(mapping_file).with_name(name).read_bytes())
+     taxonomy = load_hierarchy(output/'service-hierarchy.json', output/'mapping.json')
+-    result={'format': 'dqi-profile-v2', 'taxonomy_sha256': taxonomy['taxonomy_sha256'], 'candidate_only':True,'profile':profile,'profile_sha256':identity_hash,
++    result={'format': 'dqi-profile-v3' if reviewed else 'dqi-profile-v2', 'taxonomy_sha256': taxonomy['taxonomy_sha256'], 'candidate_only':True,'profile':profile,'profile_sha256':identity_hash,
+             'selected_groups':selected_names,'selected_group_count':len(selected_names),
+             'excluded_groups': sorted(set(mapping)-set(selected_names)),
+             'note':'Selection reflects reviewed relevance, not geographic attribution, safety or activity.'}
+diff --git a/dqi/resolve.py b/dqi/resolve.py
+index fc0baa2..a9a5d75 100644
+--- a/dqi/resolve.py
++++ b/dqi/resolve.py
+@@ -35,6 +35,8 @@ def load_hierarchy(path: Path, mapping_path: Path | None = None):
+     if mapping_path is not None:
+         mapping = json.loads(Path(mapping_path).read_text(encoding='utf-8'))
+         names = {item['service'] for item in mapping.values()}
++        roles=Path(mapping_path).with_name('service-roles.json')
++        if roles.exists():names.update(json.loads(roles.read_text())['services'])
+         for child, parent in parents.items():
+             if child not in names or parent not in names:
+                 raise HierarchyError(f'unknown service in hierarchy: {child} -> {parent}')
+@@ -110,7 +112,14 @@ def resolve_evidence(hostname: str, evidence: list[dict], taxonomy: dict):
+                     if e['domain'] == hostname and e['purpose'] != 'unknown'}
+         if len(purposes) == 1:
+             purpose = next(iter(purposes))
++    layers={}
++    if any('entity_type'in e for e in evidence):
++        selected=[e for e in by_service.get(primary,[])if _strength(e)==strongest]
++        roles={e.get('entity_type','unknown')for e in selected}
++        providers={e.get('provider','')for e in selected if e.get('provider')}
++        layers={'primary_entity_type':next(iter(roles))if len(roles)==1 else'unknown','provider':next(iter(providers))if len(providers)==1 else None,'origin_groups':sorted({e.get('origin_group')for e in evidence if e.get('origin_group')})}
+     return {
++        **layers,
+         'domain': hostname, 'status': 'resolved' if primary else 'ambiguous',
+         'primary_service': primary, 'primary_category': category, 'purpose': purpose,
+         'associated_services': all_services, 'strongest_services': leaves,
+diff --git a/dqi/v2fly_import.py b/dqi/v2fly_import.py
+index bbe8704..8978729 100644
+--- a/dqi/v2fly_import.py
++++ b/dqi/v2fly_import.py
+@@ -32,8 +32,8 @@ def safe_group(value):
+     return value
+ 
+ 
+-def validate_mapping(mapping):
+-    if not isinstance(mapping, dict) or not mapping or len(mapping) > 30:
++def validate_mapping(mapping, max_groups=30):
++    if not isinstance(mapping, dict) or not mapping or len(mapping) > max_groups:
+         raise SourceError('group map must be a non-empty object with at most 30 groups')
+     for group, info in mapping.items():
+         safe_group(group)
+@@ -146,10 +146,14 @@ def load_purposes(path, groups):
+ 
+ 
+ def convert(data_dir: Path, mapping_file: Path, psl_file: Path, out_dir: Path, commit: str,
+-            purposes_file: Path | None = None, policy_file: Path | None = None):
++            purposes_file: Path | None = None, policy_file: Path | None = None, _legacy=False):
+     if not _SHA.fullmatch(commit):
+         raise SourceError('--commit must be a 40-digit lowercase Git commit SHA')
+-    mapping = validate_mapping(json.loads(mapping_file.read_text(encoding='utf-8')))
++    reviewed=Path(mapping_file).with_name('include-overrides.json').exists()
++    if reviewed and not _legacy:
++        from .reviewed_import import convert_reviewed
++        return convert_reviewed(data_dir,mapping_file,psl_file,out_dir,commit,purposes_file,policy_file)
++    mapping = validate_mapping(json.loads(mapping_file.read_text(encoding='utf-8')),128 if reviewed else 30)
+     overrides = load_purposes(purposes_file, mapping)
+     if policy_file is not None and not Path(policy_file).is_file():
+         raise SourceError('explicit import policy missing')
+diff --git a/dqi/verify.py b/dqi/verify.py
+index 1942a0c..6b64f71 100644
+--- a/dqi/verify.py
++++ b/dqi/verify.py
+@@ -9,7 +9,7 @@ from .builder import sha256_file, semantic_identity
+ 
+ def verify(directory: Path, allow_sample=False):
+     manifest = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
+-    if manifest.get('format') != 'dns-query-intelligence' or manifest.get('schema_version') != 2:
++    if manifest.get('format') != 'dns-query-intelligence' or manifest.get('schema_version') not in (2,3):
+         raise ValueError('unsupported manifest format/schema')
+     if manifest.get('sample_data_only') and not allow_sample:
+         raise ValueError('sample database is not allowed in production')
+@@ -26,7 +26,7 @@ def verify(directory: Path, allow_sample=False):
+         if conn.execute('PRAGMA foreign_key_check').fetchone() is not None:
+             raise ValueError('foreign key check failed')
+         metadata = dict(conn.execute('SELECT key,value FROM metadata'))
+-        if int(metadata['schema_version']) != 2 or metadata['database_version'] != manifest['version']:
++        if int(metadata['schema_version']) != manifest['schema_version'] or metadata['database_version'] != manifest['version']:
+             raise ValueError('incompatible database metadata')
+         content_sha256, build_id = semantic_identity(conn, manifest['psl_sha256'])
+         if any((manifest.get('content_sha256') != content_sha256,
+@@ -40,6 +40,11 @@ def verify(directory: Path, allow_sample=False):
+         count = conn.execute('SELECT COUNT(*) FROM indicators').fetchone()[0]
+         if count != manifest['record_count'] or count == 0:
+             raise ValueError('record count mismatch')
++        if manifest['schema_version']==3:
++            from .reviewed_import import ROLES
++            provenance=conn.execute('SELECT origin_group,entity_type,provider,reviewed_at,review_note,rule_sha256,source_sha256 FROM indicator_provenance').fetchall()
++            import re
++            if len(provenance)!=count or any(not p[0]or p[1]not in ROLES or not p[3]or not p[4]or not re.fullmatch('[a-f0-9]{64}',p[5])or not re.fullmatch('[a-f0-9]{64}',p[6])for p in provenance):raise ValueError('incomplete reviewed provenance')
+         source_count = conn.execute('SELECT COUNT(*) FROM sources').fetchone()[0]
+         if source_count != len(manifest['sources']):
+             raise ValueError('source count mismatch')
+diff --git a/dqi/reviewed_import.py b/dqi/reviewed_import.py
+new file mode 100644
+--- /dev/null
++++ b/dqi/reviewed_import.py
+@@ -0,0 +1,44 @@
++"""v0.4 explicit origin-group reviews. No keyword/ASN/country inference."""
++import hashlib
++import json
++from pathlib import Path
++from .domain import normalize_domain
++from .psl import PublicSuffixList
++from .v2fly_import import V2FlyParser, SourceError, safe_group
++ROLES=frozenset(('app','service','provider','cloud','cdn','dns','system-update','advertising','analytics','telemetry'))
++def canonical(value):return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
++def load_reviews(path,data_dir=None):
++    value=json.loads(Path(path).read_text())
++    if value.get('schema_version')!=1 or not isinstance(value.get('groups'),dict) or not isinstance(value.get('domain_rules',{}),dict):raise SourceError('invalid explicit review schema')
++    for key,review in [*value['groups'].items(),*value.get('domain_rules',{}).items()]:
++        origin=key.split('|')[0];safe_group(origin)
++        if review.get('entity_type')not in ROLES or not all(review.get(k)for k in ['service','category','reviewed_at','review_note','source_sha256','upstream_url']):raise SourceError('incomplete origin review')
++        if data_dir and hashlib.sha256((Path(data_dir)/origin).read_bytes()).hexdigest()!=review['source_sha256']:raise SourceError('review source hash changed')
++    return value
++
++def convert_reviewed(data_dir,mapping_file,psl_file,out_dir,commit,purposes_file,policy_file):
++    from .v2fly_import import convert
++    mapping=json.loads(Path(mapping_file).read_text());reviews=load_reviews(Path(mapping_file).with_name('include-overrides.json'),data_dir)
++    roles=json.loads(Path(mapping_file).with_name('service-roles.json').read_text())['services']
++    # The legacy converter provides the same normalized/PSL/restriction boundary first.
++    report=convert(data_dir,mapping_file,psl_file,out_dir,commit,purposes_file,policy_file,_legacy=True)
++    records=[json.loads(line)for line in (Path(out_dir)/'records.jsonl').read_text().splitlines()]
++    output={};reviewed=0
++    for row in records:
++        origin=row['upstream_ref'].split('/')[1].split(':')[0];line=int(row['upstream_ref'].rsplit(':',1)[1]);file=Path(data_dir)/origin
++        text=file.read_text(encoding='utf-8-sig').splitlines()[line-1]
++        role=roles[row['service']]
++        base={**row,'origin_group':origin,'entity_type':role['entity_type'],'provider':role['provider'],
++              'reviewed_at':'2026-11-01','review_note':'Pinned route-group association only; purpose unknown unless separately reviewed.',
++              'source_sha256':hashlib.sha256(file.read_bytes()).hexdigest(),'rule_sha256':hashlib.sha256(text.encode()).hexdigest()}
++        review=reviews.get('domain_rules',{}).get(origin+'|'+row['domain'])or reviews['groups'].get(origin)
++        if review:
++            child={**base,**{k:review[k]for k in ['service','category','entity_type','provider','reviewed_at','review_note']},'purpose':'unknown'}
++            # Parent evidence is preserved as association; the reviewed child is separate.
++            if review['service']!=row['service']and base['entity_type']=='provider':output[tuple(base[k]for k in ['domain','match_mode','category','service','upstream_ref'])]=base
++            output[tuple(child[k]for k in ['domain','match_mode','category','service','upstream_ref'])]=child;reviewed+=1
++        else:output[tuple(base[k]for k in ['domain','match_mode','category','service','upstream_ref'])]=base
++    rows=sorted(output.values(),key=lambda r:(r['domain'],r['match_mode'],r['service'],r['upstream_ref']))
++    out=Path(out_dir);(out/'records.jsonl').write_text(''.join(json.dumps(r,sort_keys=True,ensure_ascii=False)+'\n'for r in rows))
++    report.update(records=len(rows),origin_reviews_applied=reviewed,classification_semantics='explicit product subgroup plus provider membership; entity_type distinct from purpose; no activity/safety verdict')
++    (out/'import-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');return report
+diff --git a/dqi/snapshot.py b/dqi/snapshot.py
+new file mode 100644
+--- /dev/null
++++ b/dqi/snapshot.py
+@@ -0,0 +1,20 @@
++"""Verify an offline official pinned GitHub archive against its Git tree inventory."""
++import hashlib,json,re
++from pathlib import Path
++from .builder import sha256_file
++
++def verify_snapshot(root,tree_file,commit):
++    if not re.fullmatch('[a-f0-9]{40}',commit or''):raise ValueError('pinned snapshot commit required')
++    tree=json.loads(Path(tree_file).read_text())
++    if tree.get('truncated')or not isinstance(tree.get('tree'),list):raise ValueError('incomplete upstream tree')
++    expected={e['path']:e['sha']for e in tree['tree']if e['type']=='blob'}
++    actual={str(p.relative_to(root)):p for p in Path(root).rglob('*')if p.is_file()}
++    if set(expected)!=set(actual):raise ValueError('snapshot inventory differs')
++    for name,file in actual.items():
++        if file.is_symlink():raise ValueError('snapshot symlink')
++        b=file.read_bytes()
++        if hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()!=expected[name]:raise ValueError('snapshot blob differs')
++    return commit
++
++def source_inventory(root):
++    return {'format':'dqi-upstream-files-v1','files':{str(p.relative_to(root)):{'sha256':sha256_file(p),'bytes':p.stat().st_size}for p in sorted(Path(root).rglob('*'))if p.is_file()and'.git'not in p.parts}}
+diff --git a/inputs/v040/import-policy.json b/inputs/v040/import-policy.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/import-policy.json
+@@ -0,0 +1,41 @@
++{
++  "schema_version": 1,
++  "restricted_groups": {
++    "jd": {
++      "domains": [
++        "jd.com"
++      ],
++      "output_mode": "exact",
++      "reviewed_at": "2026-10-30",
++      "official_url": "https://www.jd.com/",
++      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
++    },
++    "meituan": {
++      "domains": [
++        "meituan.com"
++      ],
++      "output_mode": "exact",
++      "reviewed_at": "2026-10-30",
++      "official_url": "https://www.meituan.com/",
++      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
++    },
++    "iqiyi": {
++      "domains": [
++        "iqiyi.com"
++      ],
++      "output_mode": "exact",
++      "reviewed_at": "2026-10-30",
++      "official_url": "https://m.iqiyi.com/",
++      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
++    },
++    "netease": {
++      "domains": [
++        "netease.com"
++      ],
++      "output_mode": "exact",
++      "reviewed_at": "2026-10-30",
++      "official_url": "https://www.netease.com/",
++      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
++    }
++  }
++}
+diff --git a/inputs/v040/include-overrides.json b/inputs/v040/include-overrides.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/include-overrides.json
+@@ -0,0 +1,360 @@
++{
++  "schema_version": 1,
++  "reviewed_at": "2026-11-01",
++  "groups": {
++    "amap": {
++      "service": "Amap",
++      "category": "maps",
++      "entity_type": "app",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "01495f44167284b3401a8a87f931d2fe08b2ccf8ba82b2e453dd92366e762791",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/amap",
++      "include_directives": []
++    },
++    "youku": {
++      "service": "Youku",
++      "category": "video",
++      "entity_type": "app",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "d8b151ffeea153d2d17996052a764e26770241c4af3436d258c45a0b3585dcf6",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/youku",
++      "include_directives": []
++    },
++    "dingtalk": {
++      "service": "DingTalk",
++      "category": "collaboration",
++      "entity_type": "app",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "3e067a02023add491519aa6d0d6714b74e073c01e6572de42e01cca69582da45",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/dingtalk",
++      "include_directives": []
++    },
++    "eleme": {
++      "service": "Ele.me",
++      "category": "food-delivery",
++      "entity_type": "app",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "76d1bcd9b375a6314c3c187c19f601cd2397972f61ebc116d0ba652a75cf393c",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/eleme",
++      "include_directives": []
++    },
++    "cainiao": {
++      "service": "Cainiao",
++      "category": "logistics",
++      "entity_type": "service",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "4d016fd68d6ce234fb78ab626ea8dc42019541cb1b2a4d29695967e91d65c09b",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/cainiao",
++      "include_directives": []
++    },
++    "aliyun-drive": {
++      "service": "Aliyun Drive",
++      "category": "cloud-storage",
++      "entity_type": "app",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "afaf7e01daf74c8d773dc944c7c073cdd18d8fc2730403333aafc8921bdd00c4",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/aliyun-drive",
++      "include_directives": []
++    },
++    "uc": {
++      "service": "UC Browser",
++      "category": "browser",
++      "entity_type": "app",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "e78c4bdd1ecceaa4d3a88724799666545537eab02806df8fc604dae5cd30bfff",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/uc",
++      "include_directives": []
++    },
++    "umeng": {
++      "service": "Umeng",
++      "category": "analytics",
++      "entity_type": "analytics",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "950cbae7918e1e1569e496227542c32af2000ea8f8c5a92a289ba0da7349becd",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/umeng",
++      "include_directives": []
++    },
++    "kugou": {
++      "service": "Kugou",
++      "category": "music",
++      "entity_type": "app",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "5e62419673a2c2989e9a8fdbf61c72b98f0fe5659fad5576ab014becf47026a8",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/kugou",
++      "include_directives": []
++    },
++    "kuwo": {
++      "service": "Kuwo",
++      "category": "music",
++      "entity_type": "app",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "ce24cdd3c4f01f5d6a3f010fb667d36d6188a1e5d9033cc96e99743fe19d0caa",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/kuwo",
++      "include_directives": []
++    },
++    "sogou": {
++      "service": "Sogou",
++      "category": "search",
++      "entity_type": "service",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "fe0b530a520f73c4e99f5d313820edc49c1808d968723ba9622688e7b4dc30d1",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/sogou",
++      "include_directives": []
++    },
++    "ximalaya": {
++      "service": "Ximalaya",
++      "category": "audio",
++      "entity_type": "app",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "5050e8e11daaadbb117590abaf5dfa55be3103fed8820a2abb67778dfcab20b3",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/ximalaya",
++      "include_directives": []
++    },
++    "tencent-tme": {
++      "service": "Tencent Music",
++      "category": "music",
++      "entity_type": "service",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "171b2d11edf43722426ffbfcaefba339a63a48a46a50f12a949c5bef924c59ab",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent-tme",
++      "include_directives": [
++        {
++          "line": 2,
++          "include": "include:kugou"
++        },
++        {
++          "line": 3,
++          "include": "include:kuwo"
++        },
++        {
++          "line": 4,
++          "include": "include:ximalaya"
++        }
++      ]
++    },
++    "dnspod": {
++      "service": "DNSPod",
++      "category": "dns",
++      "entity_type": "dns",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "b6a8c430eceb4f228cfe7fc184b1a5c98472f0bb49a5a9de6fec07967711419d",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/dnspod",
++      "include_directives": []
++    },
++    "xiaohongshu": {
++      "service": "Xiaohongshu",
++      "category": "social",
++      "entity_type": "app",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "c02829a3660e6ddcc24e53a86b33735accf42613d493757564b59d217a06065d",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/xiaohongshu",
++      "include_directives": [
++        {
++          "line": 1,
++          "include": "include:askdiandian"
++        }
++      ]
++    },
++    "pinduoduo": {
++      "service": "Pinduoduo",
++      "category": "shopping",
++      "entity_type": "app",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "34a408854534aecbe62286522b70be5cc6f630bfbaa7023890a2ab2c89f275df",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/pinduoduo",
++      "include_directives": []
++    },
++    "baidu": {
++      "service": "Baidu",
++      "category": "technology-provider",
++      "entity_type": "provider",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "013199f456d620e9da5a77681a29f2be37168676633ae0030b074fe9a607b7be",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/baidu",
++      "include_directives": []
++    },
++    "xiaomi": {
++      "service": "Xiaomi",
++      "category": "device-services",
++      "entity_type": "provider",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "b4770fb1dddbc688067f962a05453ddd418e5233ed19b34a8ebb14ed933d2315",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/xiaomi",
++      "include_directives": [
++        {
++          "line": 1,
++          "include": "include:xiaomi-ai"
++        },
++        {
++          "line": 2,
++          "include": "include:xiaomi-iot"
++        }
++      ]
++    },
++    "huawei": {
++      "service": "Huawei",
++      "category": "device-services",
++      "entity_type": "provider",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "5e2aa1cc680fea6594c17cf9e26111fe35be8283332e4dc2c3c1917aca335080",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/huawei",
++      "include_directives": [
++        {
++          "line": 1,
++          "include": "include:huawei-dev"
++        },
++        {
++          "line": 2,
++          "include": "include:huaweicloud"
++        }
++      ]
++    },
++    "oppo": {
++      "service": "OPPO",
++      "category": "device-services",
++      "entity_type": "provider",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "a55b81d786d0679aac242ab55ac9f8b203adb0f712dc0316fde4b6b41f746265",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/oppo",
++      "include_directives": [
++        {
++          "line": 1,
++          "include": "include:oneplus"
++        }
++      ]
++    },
++    "vivo": {
++      "service": "vivo",
++      "category": "device-services",
++      "entity_type": "provider",
++      "provider": "",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
++      "source_sha256": "4e73fe271a21896d1dbe37cb0d515ccbcd9df3add4bb982d34c22f04cc470578",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/vivo",
++      "include_directives": []
++    },
++    "bilibili-cdn": {
++      "service": "Bilibili CDN",
++      "category": "infrastructure",
++      "entity_type": "cdn",
++      "provider": "Bilibili",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit pinned subgroup membership; not activity evidence.",
++      "source_sha256": "13f3606396902e6b405afb3c8741ef3a1b574845f366a9181645acb57e60565d",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/bilibili-cdn"
++    },
++    "bilibili-game": {
++      "service": "Bilibili Games",
++      "category": "games",
++      "entity_type": "service",
++      "provider": "Bilibili",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit pinned subgroup membership; not activity evidence.",
++      "source_sha256": "938c52a281731fde2d74020d6d5dc4a69cae004a0bac53705fc5dac4a093dd0b",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/bilibili-game"
++    }
++  },
++  "domain_rules": {
++    "aliyun|alicdn.com": {
++      "service": "Alibaba CDN",
++      "category": "infrastructure",
++      "entity_type": "cdn",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
++      "source_sha256": "d01109fb8cd401f8ae80d37ddbfe72e9bb6dd5e717853fdf8d1871c5878fb863",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/aliyun#L2"
++    },
++    "tencent|qpic.cn": {
++      "service": "Tencent CDN",
++      "category": "infrastructure",
++      "entity_type": "cdn",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
++      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L24"
++    },
++    "tencent|qlogo.cn": {
++      "service": "Tencent CDN",
++      "category": "infrastructure",
++      "entity_type": "cdn",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
++      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L23"
++    },
++    "tencent|gtimg.com": {
++      "service": "Tencent CDN",
++      "category": "infrastructure",
++      "entity_type": "cdn",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
++      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L16"
++    },
++    "tencent|ad.qq.com": {
++      "service": "Tencent Advertising",
++      "category": "advertising",
++      "entity_type": "advertising",
++      "provider": "Tencent",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
++      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L106"
++    },
++    "amap|logs.amap.com": {
++      "service": "Amap Telemetry",
++      "category": "telemetry",
++      "entity_type": "telemetry",
++      "provider": "Alibaba",
++      "reviewed_at": "2026-11-01",
++      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
++      "source_sha256": "01495f44167284b3401a8a87f931d2fe08b2ccf8ba82b2e453dd92366e762791",
++      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/amap#L16"
++    }
++  }
++}
+diff --git a/inputs/v040/profiles.json b/inputs/v040/profiles.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/profiles.json
+@@ -0,0 +1,104 @@
++{
++  "schema_version": 1,
++  "default_profile": "cn-priority",
++  "profiles": {
++    "cn-priority": [
++      "alibaba",
++      "aliyun",
++      "aliyun-drive",
++      "amap",
++      "apple-update",
++      "baidu",
++      "bilibili",
++      "bilibili-cdn",
++      "bilibili-game",
++      "cainiao",
++      "dingtalk",
++      "dnspod",
++      "douyin",
++      "eleme",
++      "epicgames",
++      "huawei",
++      "iqiyi",
++      "jd",
++      "kugou",
++      "kuwo",
++      "meituan",
++      "microsoft",
++      "netease",
++      "onedrive",
++      "oppo",
++      "pinduoduo",
++      "qcloud",
++      "sogou",
++      "steam",
++      "tencent",
++      "tencent-games",
++      "tencent-tme",
++      "uc",
++      "umeng",
++      "vivo",
++      "xbox",
++      "xiaohongshu",
++      "xiaomi",
++      "ximalaya",
++      "youku"
++    ],
++    "full": [
++      "alibaba",
++      "aliyun",
++      "aliyun-drive",
++      "amap",
++      "apple-update",
++      "azure",
++      "baidu",
++      "bilibili",
++      "bilibili-cdn",
++      "bilibili-game",
++      "cainiao",
++      "dingtalk",
++      "discord",
++      "dnspod",
++      "douyin",
++      "eleme",
++      "epicgames",
++      "google",
++      "google-play",
++      "huawei",
++      "iqiyi",
++      "jd",
++      "kugou",
++      "kuwo",
++      "meituan",
++      "microsoft",
++      "netease",
++      "netflix",
++      "onedrive",
++      "oppo",
++      "pinduoduo",
++      "qcloud",
++      "sogou",
++      "spotify",
++      "steam",
++      "telegram",
++      "tencent",
++      "tencent-games",
++      "tencent-tme",
++      "tiktok",
++      "uc",
++      "umeng",
++      "vivo",
++      "xbox",
++      "xiaohongshu",
++      "xiaomi",
++      "ximalaya",
++      "youku",
++      "youtube",
++      "zoom"
++    ]
++  },
++  "notes": {
++    "cn-priority": "Curated domestic-first service selection plus common cross-border device and gaming services; geographic labels are not safety labels.",
++    "full": "All reviewed groups, including narrowly scoped mainland additions; candidate comparison only."
++  }
++}
+diff --git a/inputs/v040/purpose-overrides.json b/inputs/v040/purpose-overrides.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/purpose-overrides.json
+@@ -0,0 +1,6 @@
++{
++  "netflix": {
++    "fast.com": "speed-test",
++    "netflixinvestor.com": "corporate"
++  }
++}
+diff --git a/inputs/v040/service-hierarchy.json b/inputs/v040/service-hierarchy.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/service-hierarchy.json
+@@ -0,0 +1,33 @@
++{
++  "schema_version": 1,
++  "parents": {
++    "Alibaba Cloud": "Alibaba",
++    "Google Play": "Google",
++    "Microsoft Azure": "Microsoft",
++    "OneDrive": "Microsoft",
++    "Tencent Cloud": "Tencent",
++    "Tencent Games": "Tencent",
++    "Xbox": "Microsoft",
++    "YouTube": "Google",
++    "Amap": "Alibaba",
++    "Youku": "Alibaba",
++    "DingTalk": "Alibaba",
++    "Ele.me": "Alibaba",
++    "Cainiao": "Alibaba",
++    "Aliyun Drive": "Alibaba",
++    "UC Browser": "Alibaba",
++    "Umeng": "Alibaba",
++    "Kugou": "Tencent",
++    "Kuwo": "Tencent",
++    "Sogou": "Tencent",
++    "Ximalaya": "Tencent",
++    "Tencent Music": "Tencent",
++    "DNSPod": "Tencent",
++    "Bilibili CDN": "Bilibili",
++    "Bilibili Games": "Bilibili",
++    "Alibaba CDN": "Alibaba Cloud",
++    "Tencent CDN": "Tencent",
++    "Tencent Advertising": "Tencent",
++    "Amap Telemetry": "Amap"
++  }
++}
+diff --git a/inputs/v040/service-roles.json b/inputs/v040/service-roles.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/service-roles.json
+@@ -0,0 +1,221 @@
++{
++  "schema_version": 1,
++  "services": {
++    "Alibaba": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Alibaba Cloud": {
++      "entity_type": "cloud",
++      "provider": "Alibaba"
++    },
++    "Apple": {
++      "entity_type": "system-update",
++      "provider": ""
++    },
++    "Microsoft Azure": {
++      "entity_type": "cloud",
++      "provider": "Microsoft"
++    },
++    "Bilibili": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Discord": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Douyin": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Epic Games": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Google": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Google Play": {
++      "entity_type": "app",
++      "provider": "Google"
++    },
++    "iQIYI": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "JD": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Meituan": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Microsoft": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "NetEase": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Netflix": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "OneDrive": {
++      "entity_type": "app",
++      "provider": "Microsoft"
++    },
++    "Tencent Cloud": {
++      "entity_type": "cloud",
++      "provider": "Tencent"
++    },
++    "Spotify": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Steam": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Telegram": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Tencent": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Tencent Games": {
++      "entity_type": "provider",
++      "provider": "Tencent"
++    },
++    "TikTok": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Xbox": {
++      "entity_type": "app",
++      "provider": "Microsoft"
++    },
++    "YouTube": {
++      "entity_type": "app",
++      "provider": "Google"
++    },
++    "Zoom": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Amap": {
++      "entity_type": "app",
++      "provider": "Alibaba"
++    },
++    "Youku": {
++      "entity_type": "app",
++      "provider": "Alibaba"
++    },
++    "DingTalk": {
++      "entity_type": "app",
++      "provider": "Alibaba"
++    },
++    "Ele.me": {
++      "entity_type": "app",
++      "provider": "Alibaba"
++    },
++    "Cainiao": {
++      "entity_type": "service",
++      "provider": "Alibaba"
++    },
++    "Aliyun Drive": {
++      "entity_type": "app",
++      "provider": "Alibaba"
++    },
++    "UC Browser": {
++      "entity_type": "app",
++      "provider": "Alibaba"
++    },
++    "Umeng": {
++      "entity_type": "analytics",
++      "provider": "Alibaba"
++    },
++    "Kugou": {
++      "entity_type": "app",
++      "provider": "Tencent"
++    },
++    "Kuwo": {
++      "entity_type": "app",
++      "provider": "Tencent"
++    },
++    "Sogou": {
++      "entity_type": "service",
++      "provider": "Tencent"
++    },
++    "Ximalaya": {
++      "entity_type": "app",
++      "provider": "Tencent"
++    },
++    "Tencent Music": {
++      "entity_type": "service",
++      "provider": "Tencent"
++    },
++    "DNSPod": {
++      "entity_type": "dns",
++      "provider": "Tencent"
++    },
++    "Xiaohongshu": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Pinduoduo": {
++      "entity_type": "app",
++      "provider": ""
++    },
++    "Baidu": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Xiaomi": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Huawei": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "OPPO": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "vivo": {
++      "entity_type": "provider",
++      "provider": ""
++    },
++    "Bilibili CDN": {
++      "entity_type": "cdn",
++      "provider": "Bilibili"
++    },
++    "Bilibili Games": {
++      "entity_type": "service",
++      "provider": "Bilibili"
++    },
++    "Alibaba CDN": {
++      "entity_type": "cdn",
++      "provider": "Alibaba"
++    },
++    "Tencent CDN": {
++      "entity_type": "cdn",
++      "provider": "Tencent"
++    },
++    "Tencent Advertising": {
++      "entity_type": "advertising",
++      "provider": "Tencent"
++    },
++    "Amap Telemetry": {
++      "entity_type": "telemetry",
++      "provider": "Alibaba"
++    }
++  }
++}
+diff --git a/inputs/v040/v2fly-groups.json b/inputs/v040/v2fly-groups.json
+new file mode 100644
+--- /dev/null
++++ b/inputs/v040/v2fly-groups.json
+@@ -0,0 +1,202 @@
++{
++  "alibaba": {
++    "category": "technology-provider",
++    "service": "Alibaba"
++  },
++  "aliyun": {
++    "category": "cloud-platform",
++    "service": "Alibaba Cloud"
++  },
++  "apple-update": {
++    "category": "technology-provider",
++    "service": "Apple"
++  },
++  "azure": {
++    "category": "cloud-platform",
++    "service": "Microsoft Azure"
++  },
++  "bilibili": {
++    "category": "streaming-service",
++    "service": "Bilibili"
++  },
++  "discord": {
++    "category": "communications-service",
++    "service": "Discord"
++  },
++  "douyin": {
++    "category": "short-video-service",
++    "service": "Douyin"
++  },
++  "epicgames": {
++    "category": "gaming-service",
++    "service": "Epic Games"
++  },
++  "google": {
++    "category": "technology-provider",
++    "service": "Google"
++  },
++  "google-play": {
++    "category": "software-distribution",
++    "service": "Google Play"
++  },
++  "iqiyi": {
++    "category": "streaming-service",
++    "service": "iQIYI"
++  },
++  "jd": {
++    "category": "commerce-service",
++    "service": "JD"
++  },
++  "meituan": {
++    "category": "local-services",
++    "service": "Meituan"
++  },
++  "microsoft": {
++    "category": "technology-provider",
++    "service": "Microsoft"
++  },
++  "netease": {
++    "category": "technology-provider",
++    "service": "NetEase"
++  },
++  "netflix": {
++    "category": "streaming-service",
++    "service": "Netflix"
++  },
++  "onedrive": {
++    "category": "cloud-storage",
++    "service": "OneDrive"
++  },
++  "qcloud": {
++    "category": "cloud-platform",
++    "service": "Tencent Cloud"
++  },
++  "spotify": {
++    "category": "music-service",
++    "service": "Spotify"
++  },
++  "steam": {
++    "category": "gaming-service",
++    "service": "Steam"
++  },
++  "telegram": {
++    "category": "communications-service",
++    "service": "Telegram"
++  },
++  "tencent": {
++    "category": "technology-provider",
++    "service": "Tencent"
++  },
++  "tencent-games": {
++    "category": "gaming-service",
++    "service": "Tencent Games"
++  },
++  "tiktok": {
++    "category": "short-video-service",
++    "service": "TikTok"
++  },
++  "xbox": {
++    "category": "gaming-service",
++    "service": "Xbox"
++  },
++  "youtube": {
++    "category": "streaming-service",
++    "service": "YouTube"
++  },
++  "zoom": {
++    "category": "online-meeting",
++    "service": "Zoom"
++  },
++  "amap": {
++    "service": "Amap",
++    "category": "maps"
++  },
++  "youku": {
++    "service": "Youku",
++    "category": "video"
++  },
++  "dingtalk": {
++    "service": "DingTalk",
++    "category": "collaboration"
++  },
++  "eleme": {
++    "service": "Ele.me",
++    "category": "food-delivery"
++  },
++  "cainiao": {
++    "service": "Cainiao",
++    "category": "logistics"
++  },
++  "aliyun-drive": {
++    "service": "Aliyun Drive",
++    "category": "cloud-storage"
++  },
++  "uc": {
++    "service": "UC Browser",
++    "category": "browser"
++  },
++  "umeng": {
++    "service": "Umeng",
++    "category": "analytics"
++  },
++  "kugou": {
++    "service": "Kugou",
++    "category": "music"
++  },
++  "kuwo": {
++    "service": "Kuwo",
++    "category": "music"
++  },
++  "sogou": {
++    "service": "Sogou",
++    "category": "search"
++  },
++  "ximalaya": {
++    "service": "Ximalaya",
++    "category": "audio"
++  },
++  "tencent-tme": {
++    "service": "Tencent Music",
++    "category": "music"
++  },
++  "dnspod": {
++    "service": "DNSPod",
++    "category": "dns"
++  },
++  "xiaohongshu": {
++    "service": "Xiaohongshu",
++    "category": "social"
++  },
++  "pinduoduo": {
++    "service": "Pinduoduo",
++    "category": "shopping"
++  },
++  "baidu": {
++    "service": "Baidu",
++    "category": "technology-provider"
++  },
++  "xiaomi": {
++    "service": "Xiaomi",
++    "category": "device-services"
++  },
++  "huawei": {
++    "service": "Huawei",
++    "category": "device-services"
++  },
++  "oppo": {
++    "service": "OPPO",
++    "category": "device-services"
++  },
++  "vivo": {
++    "service": "vivo",
++    "category": "device-services"
++  },
++  "bilibili-cdn": {
++    "service": "Bilibili CDN",
++    "category": "infrastructure"
++  },
++  "bilibili-game": {
++    "service": "Bilibili Games",
++    "category": "games"
++  }
++}
+diff --git a/tests/test_r31.py b/tests/test_r31.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_r31.py
+@@ -0,0 +1,43 @@
++import unittest,json,tempfile,shutil
++from pathlib import Path
++from dqi.bundle import verify
++from dqi.match import match
++from dqi.resolve import resolve_evidence,load_hierarchy
++from dqi.reviewed_import import load_reviews
++ROOT=Path(__file__).parent/'fixtures'
++class R31(unittest.TestCase):
++ def test_both_new_bundles(self):
++  for p in ['full','cn-priority']:
++   root=ROOT/'dqi-v040'/p;self.assertTrue(verify(root,root/'candidate-bundle.json')['ok'])
++ def test_golden_frozen_contract(self):
++  v=json.loads((ROOT/'golden-r31.json').read_text());self.assertGreaterEqual(v['positive_count'],100);self.assertGreaterEqual(v['negative_count'],50)
++  self.assertEqual(set(r['split']for r in v['rows']),{'dev','holdout'})
++  root=ROOT/'dqi-v040/full';taxonomy=load_hierarchy(root/'profile/service-hierarchy.json',root/'profile/mapping.json')
++  for row in v['rows']:
++   with self.subTest(domain=row['domain']):
++    try:r=resolve_evidence(row['domain'],match(root/'candidate-db/intelligence.sqlite',row['domain'],'2026-11-01'),taxonomy)
++    except ValueError:r={'status':'invalid','primary_service':None}
++    self.assertEqual(r['status'],row['status']);self.assertEqual(r['primary_service'],row['service'])
++    if row['status']=='resolved':self.assertEqual(r['primary_entity_type'],row['entity_type'])
++ def test_include_origin_parent_and_reviewed_child(self):
++  root=ROOT/'dqi-v040/full';rows=match(root/'candidate-db/intelligence.sqlite','amap.com','2026-11-01');services={r['service']for r in rows}
++  self.assertIn('Amap',services);self.assertIn('Alibaba',services);self.assertTrue(all(r['origin_group']=='amap'and len(r['rule_sha256'])==64 for r in rows))
++ def test_source_inventory_and_license_tampering_rejected(self):
++  for name in ['candidate-input/license-manifest.json','upstream/SOURCE-FILES.json','profile/include-overrides.json']:
++   with tempfile.TemporaryDirectory()as tmp:
++    root=Path(tmp)/'bundle';shutil.copytree(ROOT/'dqi-v040/full',root);(root/name).write_text('{}')
++    with self.assertRaises(ValueError):verify(root,root/'candidate-bundle.json')
++ def test_review_source_hash_change_rejected(self):
++  with tempfile.TemporaryDirectory()as tmp:
++   p=Path(tmp);(p/'amap').write_text('changed source');r=json.loads((ROOT/'dqi-v040/full/profile/include-overrides.json').read_text());r['groups']={'amap':r['groups']['amap']};r['domain_rules']={};(p/'review.json').write_text(json.dumps(r))
++   with self.assertRaises(ValueError):load_reviews(p/'review.json',p)
++ def test_every_rule_hash_and_origin_matches_offline_pinned_source(self):
++  import hashlib,sqlite3
++  vendor=Path(__file__).parents[1]/'vendor/v2fly/data';cache={}
++  for profile in ['cn-priority','full']:
++   with sqlite3.connect(ROOT/'dqi-v040'/profile/'candidate-db/intelligence.sqlite')as db:
++    for ref,origin,rule_hash,source_hash in db.execute('SELECT i.upstream_ref,p.origin_group,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON i.id=p.indicator_id'):
++     if origin not in cache:
++      content=(vendor/origin).read_bytes();cache[origin]=(hashlib.sha256(content).hexdigest(),content.decode('utf-8-sig').splitlines())
++     sha,lines=cache[origin];self.assertEqual(sha,source_hash);self.assertEqual(ref.split('/')[1].split(':')[0],origin)
++     self.assertEqual(hashlib.sha256(lines[int(ref.rsplit(':',1)[1])-1].encode()).hexdigest(),rule_hash)

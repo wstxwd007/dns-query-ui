@@ -1,0 +1,585 @@
+{
+  "format": "dqi-r32-golden-v1",
+  "review_date": "2026-11-02",
+  "source_assisted": true,
+  "independent_human_precision": "NOT TESTED",
+  "old_v040_golden_unchanged": 229,
+  "rows": [
+    {
+      "domain": "alipay.com",
+      "status": "resolved",
+      "service": "Alipay",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "taobao.com",
+      "status": "resolved",
+      "service": "Taobao",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "tmall.com",
+      "status": "resolved",
+      "service": "Tmall",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "imqq.com",
+      "status": "resolved",
+      "service": "QQ",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "wechat.com",
+      "status": "resolved",
+      "service": "WeChat",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "servicewechat.com",
+      "status": "resolved",
+      "service": "WeChat Platform",
+      "entity_type": "service",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "adash-c.m.taobao.com",
+      "status": "resolved",
+      "service": "Taobao Telemetry",
+      "entity_type": "telemetry",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "ad.weixin.qq.com",
+      "status": "resolved",
+      "service": "WeChat Advertising",
+      "entity_type": "advertising",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "kuaishou.com",
+      "status": "resolved",
+      "service": "Kuaishou",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "kuaishou.cn",
+      "status": "resolved",
+      "service": "Kuaishou",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "10086.cn",
+      "status": "resolved",
+      "service": "China Mobile",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "chinamobile.com",
+      "status": "resolved",
+      "service": "China Mobile",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "10010.com",
+      "status": "resolved",
+      "service": "China Unicom",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "chinaunicom.cn",
+      "status": "resolved",
+      "service": "China Unicom",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "189.cn",
+      "status": "resolved",
+      "service": "China Telecom",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "chinatelecom.com.cn",
+      "status": "resolved",
+      "service": "China Telecom",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "ALIPAY.COM.",
+      "status": "resolved",
+      "service": "Alipay",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "ＡＬＩＰＡＹ.com",
+      "status": "resolved",
+      "service": "Alipay",
+      "entity_type": "app",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.alipay.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "sub.taobao.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.tmall.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.wechat.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "sub.imqq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "mini.servicewechat.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "x.ad.weixin.qq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "x.adash-c.m.taobao.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "weixin.qq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "map.qq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "qq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "alicdn.com",
+      "status": "resolved",
+      "service": "Alibaba CDN",
+      "entity_type": "cdn",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "qpic.cn",
+      "status": "resolved",
+      "service": "Tencent CDN",
+      "entity_type": "cdn",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "logs.amap.com",
+      "status": "resolved",
+      "service": "Amap Telemetry",
+      "entity_type": "telemetry",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "cloud.tencent.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "api.m.jd.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "m.jd.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "music.163.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.kuaishou.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.kuaishou.cn",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "push.chinamobile.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "api.10086.cn",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.189.cn",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "sub.10010.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "evilalipay.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "taobaocommerce.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "notwechat.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "notkuaishou.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "127.0.0.1",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "bad name",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "https://taobao.com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "*.qq.com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "_dns._udp.example.org",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "alipay.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-alipay.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "taobao.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-taobao.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "tmall.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-tmall.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "wechat.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-wechat.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "servicewechat.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-servicewechat.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "kuaishou.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-kuaishou.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "10086.cn.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "fake-10086.cn.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "189.cn.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-189.cn.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "qq.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-qq.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "holdout"
+    },
+    {
+      "domain": "music.163.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    },
+    {
+      "domain": "fake-music.163.com.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "review_basis": "Explicit reviewed boundary/role contract",
+      "split": "dev"
+    }
+  ]
+}

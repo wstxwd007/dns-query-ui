@@ -1,0 +1,40 @@
+{
+  "format": "dqi-profile-v2",
+  "taxonomy_sha256": "8a58327c18eb407c4bf076c254778051a888a08f96902088fe97d93e67caea5e",
+  "candidate_only": true,
+  "profile": "cn-priority",
+  "profile_sha256": "cc7407d0b3ee6a864f833fb289309f64b1c902b4154cae18e531411c385bf7c5",
+  "selected_groups": [
+    "alibaba",
+    "aliyun",
+    "apple-update",
+    "bilibili",
+    "douyin",
+    "epicgames",
+    "iqiyi",
+    "jd",
+    "meituan",
+    "microsoft",
+    "netease",
+    "onedrive",
+    "qcloud",
+    "steam",
+    "tencent",
+    "tencent-games",
+    "xbox"
+  ],
+  "selected_group_count": 17,
+  "excluded_groups": [
+    "azure",
+    "discord",
+    "google",
+    "google-play",
+    "netflix",
+    "spotify",
+    "telegram",
+    "tiktok",
+    "youtube",
+    "zoom"
+  ],
+  "note": "Selection reflects reviewed relevance, not geographic attribution, safety or activity."
+}

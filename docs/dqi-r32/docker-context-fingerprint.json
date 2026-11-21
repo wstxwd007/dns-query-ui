@@ -1,0 +1,7 @@
+{
+  "ok": true,
+  "scope": "static COPY input equivalence only; not Docker build",
+  "buildRevision": "r32-08f2720aef6f",
+  "uiRevision": "08f2720aef6f",
+  "docker_build": "NOT TESTED"
+}

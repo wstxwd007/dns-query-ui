@@ -1,0 +1,105 @@
+{
+  "version": "4.11.27-dqi-integration-r1-candidate",
+  "baseline_complete_source_sha256": "9698f2742e82a65d2c7ef6fd198a580cd3a3af6ae2c7c0eb174893565fd9d9af",
+  "node": "v24.22.1",
+  "python": "3.12.14",
+  "results": {
+    "baseline_npm_test": {
+      "status": "PASS",
+      "passed": 119,
+      "failed": 0
+    },
+    "candidate_npm_test": {
+      "status": "PASS",
+      "passed": 152,
+      "failed": 0,
+      "skipped": 0,
+      "includes_vite_build_and_release_asset_validation": true
+    },
+    "python_regression": {
+      "status": "PASS",
+      "passed": 6,
+      "failed": 0
+    },
+    "python_oracle_recreation": {
+      "status": "PASS",
+      "sample_count": 1861
+    },
+    "original_python_vs_node_oracle": {
+      "status": "PASS",
+      "sample_count": 1861,
+      "scope": "stratified public rules plus synthetic hierarchy, exact/suffix conflicts, IDNA and invalid names; not full Unicode proof"
+    },
+    "reference_adapter_tests": {
+      "status": "PASS",
+      "passed": 12
+    },
+    "hardening_tests": {
+      "status": "PASS",
+      "passed": 6
+    },
+    "manager_http_business_lifecycle_tests": {
+      "status": "PASS",
+      "passed": 12
+    },
+    "new_component_dom_tests": {
+      "status": "PASS",
+      "passed": 2
+    },
+    "business_modules_dependency_tree": {
+      "status": "PASS",
+      "details": "compatibility-check.json"
+    },
+    "local_synthetic_archive_benchmark": {
+      "status": "PASS",
+      "details": "local-benchmark.json",
+      "synthetic_rows": 10000,
+      "production_evidence": false
+    },
+    "ui_example_build": {
+      "status": "PASS",
+      "actual_svelte_components": true,
+      "external_requests": false
+    },
+    "shell_syntax_and_node_syntax": {
+      "status": "PASS"
+    },
+    "full_npm_audit": {
+      "status": "FAIL_INHERITED",
+      "total": 8,
+      "high": 4,
+      "moderate": 1,
+      "low": 3,
+      "critical": 0
+    },
+    "production_dependency_audit": {
+      "status": "PASS",
+      "total": 0
+    },
+    "docker_build": {
+      "status": "NOT_RUN",
+      "reason": "Docker executable unavailable"
+    },
+    "qnap_first_start_upgrade_old_data": {
+      "status": "NOT_RUN"
+    },
+    "real_archive_original_candidate_comparison": {
+      "status": "NOT_RUN"
+    },
+    "browser_visual_and_render_performance": {
+      "status": "NOT_RUN",
+      "scope_completed": "real Svelte fake-DOM interactions at desktop/mobile widths; responsive CSS source/build validated"
+    },
+    "final_targeted_lifecycle_after_status_fix": {
+      "status": "PASS",
+      "passed": 12,
+      "failed": 0
+    },
+    "source_whitespace_check": {
+      "status": "PASS",
+      "note": "Generated Svelte JS/template literals have explicit .gitattributes blank-at-eol exception"
+    }
+  },
+  "production_dqi_enable_allowed": false,
+  "decision": "LOCAL_DEVELOPMENT_REGRESSION_PASSED_PENDING_DOCKER_QNAP_ACCEPTANCE"
+}

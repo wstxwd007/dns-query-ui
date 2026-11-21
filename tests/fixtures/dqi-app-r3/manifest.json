@@ -1,0 +1,19 @@
+{
+  "format": "dqi-dns-app-catalog-v1",
+  "schema_version": 1,
+  "candidate_only": true,
+  "created_at": "2026-11-05T11:31:54+00:00",
+  "content_sha256": "cb099a9dc4697b68de3cf6db1f93412d933c0674a681be3ec2762787f62acd94",
+  "build_id": "dqi-app-cb099a9dc4697b68de3c",
+  "sources": 3,
+  "apps": 49,
+  "dns_evidence": 15,
+  "reviewed_evidence": 0,
+  "input_sha256": "fc70bd03f729c26b3228936d3e0367e1daa699e4f8d310bd22df343017c9d707",
+  "psl_sha256": "7b5686eab0b042ce7d92a047d278df9a75ef323a9827e315c719e80fcb09293a",
+  "asset": {
+    "name": "dns-app-catalog.sqlite",
+    "bytes": 32768,
+    "sha256": "cbf334ede2f56dc24dde57a35bc7c52dbd175a0f24b73f12fa01961b2afdf6fa"
+  }
+}

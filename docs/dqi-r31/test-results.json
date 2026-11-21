@@ -1,0 +1,74 @@
+{
+  "format": "dqi-r31-validation-results-v1",
+  "application": {
+    "command": "npm test",
+    "passed": 174,
+    "failed": 0,
+    "skipped": 0,
+    "includes": [
+      "production build",
+      "release-assets verification",
+      "existing behavior/Guardian/statistics/Worker/Parquet regressions",
+      "new UI DOM and CSS contracts at 9 widths",
+      "v033 compatibility and v040 oracle",
+      "GitHub fault injection/cache retention",
+      "local export gates and weighted synthetic comparison"
+    ]
+  },
+  "dqi": {
+    "command": "python3 -B -m unittest discover -s tests",
+    "passed": 66,
+    "failed": 0,
+    "skipped": 0
+  },
+  "golden": {
+    "positive": 158,
+    "negative_or_invalid": 71,
+    "total": 229,
+    "independent_human_precision": "NOT TESTED",
+    "review": "source-assisted developer preflight with 12 expectation corrections; fixed dev/holdout regression, not blind accuracy"
+  },
+  "python_node_v040_oracle": 1231,
+  "python_node_v033_oracle": 1861,
+  "independent_verification": {
+    "ok": true,
+    "bundles": 4,
+    "golden_contracts": 229,
+    "python_node_oracle": 1231,
+    "real_qnap": "NOT TESTED",
+    "independent_precision": "NOT TESTED"
+  },
+  "release_assets": {
+    "ok": true,
+    "repeated_build_identical": true,
+    "version": "4.11.27",
+    "revision": "7dc28f1a48a8",
+    "files": {
+      "dns-query.svg": "0641f9856ba8d059a766d3537ae326b9d20bd9eed42fbade297c8c5e93d0c4b0",
+      "index.html": "d61185cd66e63d478cab04b722d8334e1a8707f7c1310fdeab6a4e5b961f1aa7",
+      "assets/app-v4.11.27.js": "cef1869154c88c4639709366a2d5756fba2727418ebcda72319ee2ac0d09429c",
+      "assets/app-v4.11.27.css": "5ff5820ef4f0b837896a1371e48a73a8c7b8af46b699b4675d4fa2239d03d0c9"
+    }
+  },
+  "offline_semantic_rebuild": {
+    "ok": true,
+    "profile": "full",
+    "classification_id": "dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d",
+    "content_sha256": "4280ab080719354195680ab637b316e1f062d55a46393b0f5acd864e0fed0fea",
+    "semantic_reproducibility": true,
+    "byte_for_byte": false,
+    "reason": "timestamps vary; semantic identity excludes retrieval/creation time"
+  },
+  "baseline_application_passed": 162,
+  "baseline_dqi_passed": 60,
+  "NOT_TESTED": [
+    "real QNAP upgrade/rollback",
+    "real 24h/7d DNS aggregation and weighted coverage",
+    "independent human holdout precision/false-positive",
+    "actual browser rendering/screenshots/device video comparison",
+    "Docker image build and NAS CPU architecture",
+    "private GitHub online artifact sync and remote main comparison"
+  ],
+  "production_connected": false,
+  "images_or_releases_published": false
+}

@@ -1,0 +1,11 @@
+{
+  "version": "v4.11.27",
+  "candidate": "R3.2-candidate",
+  "buildRevision": "r32-08f2720aef6f",
+  "uiRevision": "08f2720aef6f",
+  "assets": {
+    "index.html": "b6d4ba43b718b0ec1b01752c4468247c89c1a346f764acb773d69e33d33e836e",
+    "assets/app-v4.11.27.js": "ef52fba423bb449606ebb43d5246914e97553cfe721bfb77884ce0d50b13b333",
+    "assets/app-v4.11.27.css": "04321a0e24f75828a21844df3dee6f64c1baa53a8bb728731af12939290e2b74"
+  }
+}

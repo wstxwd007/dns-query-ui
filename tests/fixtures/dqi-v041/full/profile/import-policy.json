@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "restricted_groups": {
+    "jd": {
+      "domains": [
+        "jd.com"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-10-30",
+      "official_url": "https://www.jd.com/",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+    },
+    "meituan": {
+      "domains": [
+        "meituan.com"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-10-30",
+      "official_url": "https://www.meituan.com/",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+    },
+    "iqiyi": {
+      "domains": [
+        "iqiyi.com"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-10-30",
+      "official_url": "https://m.iqiyi.com/",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+    },
+    "netease": {
+      "domains": [
+        "netease.com"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-10-30",
+      "official_url": "https://www.netease.com/",
+      "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+    },
+    "kuaishou": {
+      "domains": [
+        "kuaishou.com",
+        "kuaishou.cn"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-11-02",
+      "official_url": "https://kuaishou.cn/",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership."
+    },
+    "chinamobile": {
+      "domains": [
+        "10086.cn",
+        "chinamobile.com"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-11-02",
+      "official_url": "https://chinamobile.com/",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership."
+    },
+    "chinaunicom": {
+      "domains": [
+        "10010.com",
+        "chinaunicom.cn"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-11-02",
+      "official_url": "https://chinaunicom.cn/",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership."
+    },
+    "chinatelecom": {
+      "domains": [
+        "189.cn",
+        "chinatelecom.com.cn"
+      ],
+      "output_mode": "exact",
+      "reviewed_at": "2026-11-02",
+      "official_url": "https://chinatelecom.com.cn/",
+      "review": "Pinned source apex only; narrow exact allow-list. Do not import shared CDN, cloud, subsidiary or subdomain membership."
+    }
+  }
+}

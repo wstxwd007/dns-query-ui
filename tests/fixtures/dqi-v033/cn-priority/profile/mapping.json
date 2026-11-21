@@ -1,0 +1,70 @@
+{
+  "alibaba": {
+    "category": "technology-provider",
+    "service": "Alibaba"
+  },
+  "aliyun": {
+    "category": "cloud-platform",
+    "service": "Alibaba Cloud"
+  },
+  "apple-update": {
+    "category": "technology-provider",
+    "service": "Apple"
+  },
+  "bilibili": {
+    "category": "streaming-service",
+    "service": "Bilibili"
+  },
+  "douyin": {
+    "category": "short-video-service",
+    "service": "Douyin"
+  },
+  "epicgames": {
+    "category": "gaming-service",
+    "service": "Epic Games"
+  },
+  "iqiyi": {
+    "category": "streaming-service",
+    "service": "iQIYI"
+  },
+  "jd": {
+    "category": "commerce-service",
+    "service": "JD"
+  },
+  "meituan": {
+    "category": "local-services",
+    "service": "Meituan"
+  },
+  "microsoft": {
+    "category": "technology-provider",
+    "service": "Microsoft"
+  },
+  "netease": {
+    "category": "technology-provider",
+    "service": "NetEase"
+  },
+  "onedrive": {
+    "category": "cloud-storage",
+    "service": "OneDrive"
+  },
+  "qcloud": {
+    "category": "cloud-platform",
+    "service": "Tencent Cloud"
+  },
+  "steam": {
+    "category": "gaming-service",
+    "service": "Steam"
+  },
+  "tencent": {
+    "category": "technology-provider",
+    "service": "Tencent"
+  },
+  "tencent-games": {
+    "category": "gaming-service",
+    "service": "Tencent Games"
+  },
+  "xbox": {
+    "category": "gaming-service",
+    "service": "Xbox"
+  }
+}

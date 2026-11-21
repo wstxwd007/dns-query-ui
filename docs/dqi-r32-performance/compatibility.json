@@ -1,0 +1,124 @@
+{
+  "ok": true,
+  "baseline_commit": "88a4e67",
+  "baseline_build": "r32-08f2720aef6f",
+  "build": {
+    "version": "v4.11.27",
+    "candidate": "R3.2-candidate",
+    "buildRevision": "r32-ad5196e1adf1",
+    "uiRevision": "ad5196e1adf1",
+    "assets": {
+      "index.html": "e0726ffb072450f776c75e231359f9e919993774961506a01036cc80a5741bb2",
+      "assets/app-v4.11.27.js": "a130e69f6df50e523dc1c402955d273e605ce0fe66e6016501f7c809651179dc",
+      "assets/app-v4.11.27.css": "04321a0e24f75828a21844df3dee6f64c1baa53a8bb728731af12939290e2b74"
+    }
+  },
+  "main_schema": 4111,
+  "dqi_candidate_data_unchanged": true,
+  "all_src_ui_bytes_unchanged": true,
+  "dependency_changes": false,
+  "main_server_byte_unchanged": true,
+  "runtime_changes": [
+    "behavior-analytics.mjs",
+    "duck-log-store.mjs",
+    "log-worker-client.mjs"
+  ],
+  "unchanged_files": [
+    {
+      "file": "server.mjs",
+      "unchanged": true,
+      "sha256": "3de72af7523660e4a5155f7354c010a19798812c499af9902ab89b60d19b4f7a"
+    },
+    {
+      "file": "dqi-manager.mjs",
+      "unchanged": true,
+      "sha256": "6853baa4c0eed9974d4ecf8b55df834e4826528168686d3235f95e5435f80763"
+    },
+    {
+      "file": "dqi-github-source.mjs",
+      "unchanged": true,
+      "sha256": "0454a4bda0714d326e76c83091bd6a84022221be92d4a72ef1aea5f5b2ad01f0"
+    },
+    {
+      "file": "dqi-readonly-adapter.mjs",
+      "unchanged": true,
+      "sha256": "d9cb9b199db6175fa7dc87a5448b8746b4c4bde2760ab0709a44fae51b61ce3a"
+    },
+    {
+      "file": "dqi-behavior-overlay.mjs",
+      "unchanged": true,
+      "sha256": "b399ff723348170a89a4afd8976b88ec065fa290386d2b56bc5df9dd481c4a4f"
+    },
+    {
+      "file": "dqi-local-validation.mjs",
+      "unchanged": true,
+      "sha256": "7617b7fcf81ec5db039bd1ba8c7fa5607b3d4b369e997193606aff2a66cf808d"
+    },
+    {
+      "file": "dqi-coverage-export.mjs",
+      "unchanged": true,
+      "sha256": "21777456f84e0a6b93eae3e891ce368157bd8b4372fb48f731ebe07f3bfcdc41"
+    },
+    {
+      "file": "dqi-trust.mjs",
+      "unchanged": true,
+      "sha256": "7af0ffd029f657604e6d3f022910afa8748ebc3446cb46f5f145a6c20c0f8dea"
+    },
+    {
+      "file": "diagnostic-rules.mjs",
+      "unchanged": true,
+      "sha256": "6a0644672afa23ee225dbc34e8f4bbfc5450538a0f395afba1d6c9ca1598bbf1"
+    },
+    {
+      "file": "domain-intelligence.mjs",
+      "unchanged": true,
+      "sha256": "3ae325eaac285360a45b9bb1d85e37cb9e809513484143b25d41cc20ee87eb8f"
+    },
+    {
+      "file": "domain-learning.mjs",
+      "unchanged": true,
+      "sha256": "f00bc0e624910d682db67162c34f08a435e9ba8edda5ed05e931514c8e4ccb92"
+    },
+    {
+      "file": "telegram-notifier.mjs",
+      "unchanged": true,
+      "sha256": "8be0d5991fbad37233c72f7643710519bacc46c2759d2444896f1b83ff1928e2"
+    },
+    {
+      "file": "dashboard-trend-query.mjs",
+      "unchanged": true,
+      "sha256": "f97b30c21072201b931bd9df67b17c52ed7081e2ba2c537e14c688c00044e026"
+    },
+    {
+      "file": "dashboard-snapshot-query.mjs",
+      "unchanged": true,
+      "sha256": "dcb6a16a5f9fb3f22e30e8e02a68f74c64a14885249abf26877b9ffc9a8ad09a"
+    },
+    {
+      "file": "package.json",
+      "unchanged": true,
+      "sha256": "65f06a07f262d5bb9530d72c12239423b1e620ed3ef44a6519e579aa045fc652"
+    },
+    {
+      "file": "package-lock.json",
+      "unchanged": true,
+      "sha256": "6e0e5c09a9479beec92118639d4a876aad4fb86d36028acded39b8b9915920c9"
+    },
+    {
+      "file": "Dockerfile",
+      "unchanged": true,
+      "sha256": "f22a994601ca66d1e385441da194ffcae20cec09d68263d94d0c57177a663ee6"
+    },
+    {
+      "file": "src/lib/api.ts",
+      "unchanged": true,
+      "sha256": "6b2afc2513f1ff81ec38f1ee166c96dcedc96be26a0265687f5719c93735399a"
+    },
+    {
+      "file": "src/lib/privacy.ts",
+      "unchanged": true,
+      "sha256": "79a8de6bc75d2c44990e7981b66eca33635d3a70235f90860cf1502e2ba0f76b"
+    }
+  ],
+  "real_qnap": "NOT TESTED"
+}

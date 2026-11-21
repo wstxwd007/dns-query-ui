@@ -1,0 +1,109 @@
+{
+  "ok": true,
+  "public_synthetic": true,
+  "fresh_parameter_values": true,
+  "measurements": [
+    {
+      "unprepared": 68.04528200000004,
+      "prepared": 55.55369299999984
+    },
+    {
+      "prepared": 56.260080000000016,
+      "unprepared": 80.45237799999995
+    },
+    {
+      "unprepared": 70.54368299999987,
+      "prepared": 50.78042600000026
+    },
+    {
+      "prepared": 46.01971400000002,
+      "unprepared": 53.99980400000004
+    },
+    {
+      "unprepared": 63.5159020000001,
+      "prepared": 57.84881799999948
+    },
+    {
+      "prepared": 45.48935299999994,
+      "unprepared": 53.03694499999983
+    },
+    {
+      "unprepared": 52.92710800000077,
+      "prepared": 52.88251499999933
+    },
+    {
+      "prepared": 44.16407900000013,
+      "unprepared": 59.60652399999981
+    },
+    {
+      "unprepared": 42.450409000000036,
+      "prepared": 51.3253650000006
+    },
+    {
+      "prepared": 44.02238600000055,
+      "unprepared": 75.28742299999976
+    },
+    {
+      "unprepared": 45.53756599999997,
+      "prepared": 73.44666899999993
+    },
+    {
+      "prepared": 82.52115500000036,
+      "unprepared": 58.03164000000015
+    },
+    {
+      "unprepared": 68.80066100000022,
+      "prepared": 57.153285000000324
+    },
+    {
+      "prepared": 36.43225700000039,
+      "unprepared": 94.7435059999998
+    },
+    {
+      "unprepared": 50.440097000000605,
+      "prepared": 48.09299900000042
+    },
+    {
+      "prepared": 48.15308499999992,
+      "unprepared": 57.24441400000069
+    },
+    {
+      "unprepared": 54.26992900000005,
+      "prepared": 39.61968700000034
+    },
+    {
+      "prepared": 46.29976100000022,
+      "unprepared": 58.206693999999516
+    },
+    {
+      "unprepared": 53.94530300000042,
+      "prepared": 42.62582099999963
+    },
+    {
+      "prepared": 58.85856899999999,
+      "unprepared": 58.805843000000095
+    },
+    {
+      "unprepared": 72.34763399999974,
+      "prepared": 49.41399799999999
+    },
+    {
+      "prepared": 40.64098000000013,
+      "unprepared": 65.6474819999994
+    },
+    {
+      "unprepared": 45.22373399999924,
+      "prepared": 56.01806899999974
+    },
+    {
+      "prepared": 39.8714659999996,
+      "unprepared": 69.78781100000015
+    }
+  ],
+  "p50_ms": {
+    "unprepared": 58.206693999999516,
+    "prepared": 48.15308499999992
+  },
+  "result_equal": true,
+  "real_qnap": "NOT TESTED"
+}

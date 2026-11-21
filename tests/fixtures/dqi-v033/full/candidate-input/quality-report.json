@@ -1,0 +1,182 @@
+{
+  "candidate_only": true,
+  "group_count": 27,
+  "database_records": 4286,
+  "distinct_domains": 3349,
+  "categories": {
+    "cloud-platform": 591,
+    "cloud-storage": 11,
+    "commerce-service": 1,
+    "communications-service": 48,
+    "gaming-service": 216,
+    "local-services": 1,
+    "music-service": 28,
+    "online-meeting": 3,
+    "short-video-service": 108,
+    "software-distribution": 8,
+    "streaming-service": 254,
+    "technology-provider": 3017
+  },
+  "purposes": {
+    "corporate": 1,
+    "speed-test": 1,
+    "unknown": 4284
+  },
+  "match_modes": {
+    "exact": 410,
+    "suffix": 3876
+  },
+  "evidence_kinds": {
+    "service": 4286
+  },
+  "overlap_domains_count": 911,
+  "overlap_examples": [
+    {
+      "domain": "17roco.com",
+      "service_count": 2
+    },
+    {
+      "domain": "1drv.com",
+      "service_count": 2
+    },
+    {
+      "domain": "1drv.ms",
+      "service_count": 2
+    },
+    {
+      "domain": "21vbc.com",
+      "service_count": 2
+    },
+    {
+      "domain": "21vbluecloud.com",
+      "service_count": 2
+    },
+    {
+      "domain": "21vbluecloud.net",
+      "service_count": 2
+    },
+    {
+      "domain": "aadrm.cn",
+      "service_count": 2
+    },
+    {
+      "domain": "aadrm.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acctdns.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acctdns.net",
+      "service_count": 2
+    },
+    {
+      "domain": "acjs.aliyun.com",
+      "service_count": 2
+    },
+    {
+      "domain": "adash-emas.cn-hangzhou.aliyuncs.com",
+      "service_count": 2
+    },
+    {
+      "domain": "adash.man.aliyuncs.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ads.youtube.com",
+      "service_count": 2
+    },
+    {
+      "domain": "aegis.qq.com",
+      "service_count": 2
+    },
+    {
+      "domain": "aggresmart.com",
+      "service_count": 2
+    },
+    {
+      "domain": "aitransfy.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alibabadns.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alicdn.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alicloudapi.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alidayu.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alidns.com",
+      "service_count": 2
+    },
+    {
+      "domain": "aligfwaf.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alikunlun.com",
+      "service_count": 2
+    },
+    {
+      "domain": "alikunlun.net",
+      "service_count": 2
+    }
+  ],
+  "imported_by_group": {
+    "alibaba": 460,
+    "aliyun": 88,
+    "apple-update": 21,
+    "azure": 146,
+    "bilibili": 53,
+    "discord": 27,
+    "douyin": 71,
+    "epicgames": 30,
+    "google": 1097,
+    "google-play": 8,
+    "iqiyi": 1,
+    "jd": 1,
+    "meituan": 1,
+    "microsoft": 739,
+    "netease": 1,
+    "netflix": 24,
+    "onedrive": 11,
+    "qcloud": 357,
+    "spotify": 28,
+    "steam": 61,
+    "telegram": 21,
+    "tencent": 699,
+    "tencent-games": 84,
+    "tiktok": 37,
+    "xbox": 41,
+    "youtube": 176,
+    "zoom": 3
+  },
+  "limitations": [
+    "No real DNS data supplied: this is NOT real-device coverage.",
+    "Rules are service associations; categories are NOT observed activities.",
+    "Overlapping classifications are retained, NOT silently overwritten.",
+    "No safety inference from unknown/unmatched domains."
+  ],
+  "resolution_on_rule_domains": {
+    "taxonomy_sha256": "737538cc8bc24d03bab6fc57b45576acf9afa14f794529b9a6a01628dfce2718",
+    "checked_domain_count": 3349,
+    "total_rule_domain_count": 3349,
+    "all_rule_domains_checked": true,
+    "resolved": 3349,
+    "ambiguous": 0,
+    "unmatched": 0,
+    "multi_association_resolved": 918,
+    "ambiguous_examples": [],
+    "scope_note": "Only indicator hostnames, not real device DNS volume or classification accuracy."
+  }
+}

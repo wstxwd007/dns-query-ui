@@ -1,0 +1,32 @@
+{
+  "033-cn-priority.zip": {
+    "sha256": "c4ae1be561905a14f88f9767f1b27b219e1c404d0536661647e4f9e34fc6c534",
+    "classification_id": "dqi-class-30ced861406251cf2047932bcdf938dbee7309526bd7a0cb9846079004fb0a86",
+    "profile": "cn-priority"
+  },
+  "033-full.zip": {
+    "sha256": "6f3cd93eb4691c5c9ce28d80dd9a8b8350daf55d8b0672e3525441a0229c6e35",
+    "classification_id": "dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d",
+    "profile": "full"
+  },
+  "040-cn-priority.zip": {
+    "sha256": "ae05a76120dd3c9a1c464bd7936211ae7be1978a8b6fc6ba913d397b734c0d45",
+    "classification_id": "dqi-class-93926f4e33d674fd81e10f00b5e3d13062e36d7142077707174056962e5396e3",
+    "profile": "cn-priority"
+  },
+  "040-full.zip": {
+    "sha256": "2f106a4d5d1e0fdad1303c4fa1b52ecc954d0e7f85646ab72608ad309d64b4dc",
+    "classification_id": "dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d",
+    "profile": "full"
+  },
+  "041-cn-priority.zip": {
+    "sha256": "e2ccc24743c3f0c526fb9ac815d0213e0ba226be57878fcc9f75de359c7724e8",
+    "classification_id": "dqi-class-b6889859ffdf67a7b487c6fbc7725faf60a5bf2ccd24094681dde2b7d6105e26",
+    "profile": "cn-priority"
+  },
+  "041-full.zip": {
+    "sha256": "74a1fb591d428e5066bb36ee2f168826c6e7a07a2b34730e93da435961982b3e",
+    "classification_id": "dqi-class-0b5f0d5476ae2773a5fc9b7f3aff17533fd3316404e15310987accae5e19cb51",
+    "profile": "full"
+  }
+}

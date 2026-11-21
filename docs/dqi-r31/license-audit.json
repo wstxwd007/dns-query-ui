@@ -1,0 +1,199 @@
+{
+  "format": "dqi-r31-license-audit-v1",
+  "reviewed_at": "2026-11-01",
+  "new_external_sources_imported": false,
+  "used_source": "v2fly",
+  "used_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+  "used_license_sha256": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
+  "sources": [
+    {
+      "repo": "MetaCubeX/meta-rules-dat",
+      "retrieved_at": "2026-11-01T06:27:48.639411+00:00",
+      "adopted": false,
+      "default_branch": "master",
+      "github_license": {
+        "key": "gpl-3.0",
+        "name": "GNU General Public License v3.0",
+        "spdx_id": "GPL-3.0",
+        "url": "https://api.github.com/licenses/gpl-3.0",
+        "node_id": "MDc6TGljZW5zZTk="
+      },
+      "files": {
+        "README.md": {
+          "sha256": "f8331ea1270bab8df1be58c6bd36064eacb80b4c98d1a243266617d5b544dd4a",
+          "url": "https://github.com/MetaCubeX/meta-rules-dat/blob/4178770badecb1b349fbcd62c737e0d7a2079729/README.md",
+          "bytes": 11360
+        },
+        "LICENSE": {
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+          "url": "https://github.com/MetaCubeX/meta-rules-dat/blob/4178770badecb1b349fbcd62c737e0d7a2079729/LICENSE",
+          "bytes": 35149
+        }
+      },
+      "observed_commit": "4178770badecb1b349fbcd62c737e0d7a2079729",
+      "actual_used_commit": null
+    },
+    {
+      "repo": "blackmatrix7/ios_rule_script",
+      "retrieved_at": "2026-11-01T06:27:48.640031+00:00",
+      "adopted": false,
+      "default_branch": "master",
+      "github_license": {
+        "key": "gpl-2.0",
+        "name": "GNU General Public License v2.0",
+        "spdx_id": "GPL-2.0",
+        "url": "https://api.github.com/licenses/gpl-2.0",
+        "node_id": "MDc6TGljZW5zZTg="
+      },
+      "files": {
+        "README.md": {
+          "sha256": "22cf4c930b6341d747a5de1896367091421e64b43cc6ef4585075dd9a86e8ba7",
+          "url": "https://github.com/blackmatrix7/ios_rule_script/blob/0b6897dc17e0c513d25449c935a9694818e32f0c/README.md",
+          "bytes": 5183
+        },
+        "LICENSE": {
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+          "url": "https://github.com/blackmatrix7/ios_rule_script/blob/0b6897dc17e0c513d25449c935a9694818e32f0c/LICENSE",
+          "bytes": 18092
+        }
+      },
+      "observed_commit": "0b6897dc17e0c513d25449c935a9694818e32f0c",
+      "actual_used_commit": null
+    },
+    {
+      "repo": "privacy-protection-tools/anti-AD",
+      "retrieved_at": "2026-11-01T06:27:48.640577+00:00",
+      "adopted": false,
+      "default_branch": "master",
+      "github_license": {
+        "key": "mit",
+        "name": "MIT License",
+        "spdx_id": "MIT",
+        "url": "https://api.github.com/licenses/mit",
+        "node_id": "MDc6TGljZW5zZTEz"
+      },
+      "files": {
+        "README.md": {
+          "sha256": "4318df65cfdbb539f16f7c67d77a0e793539305d3deacec24e0dc4c934114345",
+          "url": "https://github.com/privacy-protection-tools/anti-AD/blob/86b500b98c7a5f982e7da9ce13aa1bb0ed5b73bc/README.md",
+          "bytes": 8251
+        },
+        "LICENSE": {
+          "sha256": "e38459549a64f11ecf1477053768ef89eb2939a9aa5573f51a31461086357a34",
+          "url": "https://github.com/privacy-protection-tools/anti-AD/blob/86b500b98c7a5f982e7da9ce13aa1bb0ed5b73bc/LICENSE",
+          "bytes": 1068
+        }
+      },
+      "observed_commit": "86b500b98c7a5f982e7da9ce13aa1bb0ed5b73bc",
+      "actual_used_commit": null
+    },
+    {
+      "repo": "felixonmars/dnsmasq-china-list",
+      "retrieved_at": "2026-11-01T06:27:48.641465+00:00",
+      "adopted": false,
+      "default_branch": "master",
+      "github_license": {
+        "key": "other",
+        "name": "Other",
+        "spdx_id": "NOASSERTION",
+        "url": null,
+        "node_id": "MDc6TGljZW5zZTA="
+      },
+      "files": {
+        "README.md": {
+          "sha256": "c4728a0a3dbb4cc2892820b9f3ca921ee52f2d79dbd74a8857dfc58c31a6af60",
+          "url": "https://github.com/felixonmars/dnsmasq-china-list/blob/a8942d3ac6ebd8dcfc582d4e97fbb443a2176cb2/README.md",
+          "bytes": 3385
+        },
+        "LICENSE": {
+          "sha256": "f9e00539c44942d94e3c6d20f0c90e63e810ea181b10f16a252c93e4ea5cefd7",
+          "url": "https://github.com/felixonmars/dnsmasq-china-list/blob/a8942d3ac6ebd8dcfc582d4e97fbb443a2176cb2/LICENSE",
+          "bytes": 736
+        }
+      },
+      "observed_commit": "a8942d3ac6ebd8dcfc582d4e97fbb443a2176cb2",
+      "actual_used_commit": null
+    },
+    {
+      "repo": "duckduckgo/tracker-radar",
+      "retrieved_at": "2026-11-01T06:28:03.273059+00:00",
+      "adopted": false,
+      "default_branch": "main",
+      "github_license": {
+        "key": "other",
+        "name": "Other",
+        "spdx_id": "NOASSERTION",
+        "url": null,
+        "node_id": "MDc6TGljZW5zZTA="
+      },
+      "files": {
+        "README.md": {
+          "sha256": "29bc32fff28c4998217b29ea0bd7f9b22fd158830da11fb27f63619777ed55ab",
+          "url": "https://github.com/duckduckgo/tracker-radar/blob/7af9c164daa1406ab1b0a7f49afdbf73694d9e1f/README.md",
+          "bytes": 1483
+        },
+        "LICENSE": {
+          "sha256": "1b33cd959b253a39df16e99e650e736798b5e8b505e4de10e818b3fd675a1b68",
+          "url": "https://github.com/duckduckgo/tracker-radar/blob/7af9c164daa1406ab1b0a7f49afdbf73694d9e1f/LICENSE",
+          "bytes": 251
+        }
+      },
+      "observed_commit": "7af9c164daa1406ab1b0a7f49afdbf73694d9e1f",
+      "actual_used_commit": null
+    },
+    {
+      "repo": "Loyalsoldier/v2ray-rules-dat",
+      "retrieved_at": "2026-11-01T06:28:03.276731+00:00",
+      "adopted": false,
+      "default_branch": "master",
+      "github_license": {
+        "key": "gpl-3.0",
+        "name": "GNU General Public License v3.0",
+        "spdx_id": "GPL-3.0",
+        "url": "https://api.github.com/licenses/gpl-3.0",
+        "node_id": "MDc6TGljZW5zZTk="
+      },
+      "files": {
+        "README.md": {
+          "sha256": "3430521ecd4a2993368cc4fc1108f4dc56e44f15fe502f4c4a65e225f707c59d",
+          "url": "https://github.com/Loyalsoldier/v2ray-rules-dat/blob/b8ee45341f4995e9bcfd5babe667412841a43ffa/README.md",
+          "bytes": 24986
+        },
+        "LICENSE": {
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+          "url": "https://github.com/Loyalsoldier/v2ray-rules-dat/blob/b8ee45341f4995e9bcfd5babe667412841a43ffa/LICENSE",
+          "bytes": 35149
+        }
+      },
+      "observed_commit": "b8ee45341f4995e9bcfd5babe667412841a43ffa",
+      "actual_used_commit": null
+    },
+    {
+      "repo": "v2fly/domain-list-community",
+      "retrieved_at": "2026-11-01T06:28:03.277896+00:00",
+      "adopted": true,
+      "default_branch": "master",
+      "github_license": {
+        "key": "mit",
+        "name": "MIT License",
+        "spdx_id": "MIT",
+        "url": "https://api.github.com/licenses/mit",
+        "node_id": "MDc6TGljZW5zZTEz"
+      },
+      "files": {
+        "README.md": {
+          "sha256": "fa5828bb946f23742bff971ed44057f9556eb0437fd38277e19314ff7d155197",
+          "url": "https://github.com/v2fly/domain-list-community/blob/1daade8c4bb957d21d1f5c09c2b050d699e8e96c/README.md",
+          "bytes": 8421
+        },
+        "LICENSE": {
+          "sha256": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
+          "url": "https://github.com/v2fly/domain-list-community/blob/1daade8c4bb957d21d1f5c09c2b050d699e8e96c/LICENSE",
+          "bytes": 1067
+        }
+      },
+      "observed_commit": "1daade8c4bb957d21d1f5c09c2b050d699e8e96c",
+      "actual_used_commit": "333d8a1810d04600bcb00870155a369954ed37f5"
+    }
+  ]
+}

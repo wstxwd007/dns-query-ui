@@ -1,0 +1,386 @@
+/* R3.2 UI-R8-R1 visual fidelity correction.
+ * Keep the R8 layout and live data. Color is semantic and theme-aware.
+ * Import this last; earlier unified CSS deliberately remains untouched.
+ */
+:root {
+  --r8c-page:#eef5fd;
+  --r8c-base:#ffffff;
+  --r8c-panel:linear-gradient(130deg,#f8fcff 0%,#f2f8ff 100%);
+  --r8c-border:#b7d8f5;
+  --r8c-soft-border:#d4e5f5;
+  --r8c-elev:0 9px 23px rgba(28,78,129,.065);
+  --r8c-ink:#122c4e;
+  --r8c-muted:#527598;
+  --r8c-hero:linear-gradient(128deg,#eefaff,#fafdff 64%,#f5f8ff);
+  --r8c-hero-border:#84cafa;
+  --r8c-hero-shadow:inset 0 1px rgba(255,255,255,.9),0 10px 30px rgba(31,105,179,.085);
+  --r8c-blue:linear-gradient(150deg,#d9efff,#f4faff 78%);
+  --r8c-blue-border:#72c1fb;
+  --r8c-purple:linear-gradient(150deg,#f0e5ff,#faf6ff 78%);
+  --r8c-purple-border:#aa84ea;
+  --r8c-green:linear-gradient(150deg,#d8f8ed,#f1fdf7 78%);
+  --r8c-green-border:#42c995;
+  --r8c-amber:linear-gradient(150deg,#fff1d1,#fffaf1 78%);
+  --r8c-amber-border:#e7b659;
+  --r8c-red:linear-gradient(150deg,#ffe3eb,#fff6f8 78%);
+  --r8c-red-border:#e67e95;
+  --r8c-emblem-blue:linear-gradient(145deg,#21b6ff,#0874d5);
+  --r8c-emblem-purple:linear-gradient(145deg,#bb7eff,#7844c9);
+  --r8c-emblem-green:linear-gradient(145deg,#23dda4,#08936a);
+  --r8c-blue-text:#0872bd;
+  --r8c-purple-text:#7b43b2;
+  --r8c-green-text:#087c5b;
+  --r8c-amber-text:#915a08;
+  --r8c-red-text:#bb4058;
+  --r8c-track:#d8e6f4;
+}
+:root[data-theme="dark"] {
+  --r8c-page:#050f22;
+  --r8c-base:#081c36;
+  --r8c-panel:linear-gradient(140deg,#0d2848 0%,#071d37 58%,#08172e 100%);
+  --r8c-border:#255a8a;
+  --r8c-soft-border:#234361;
+  --r8c-elev:0 12px 28px rgba(0,5,20,.32);
+  --r8c-ink:#eef7ff;
+  --r8c-muted:#a6bfd9;
+  --r8c-hero:linear-gradient(115deg,#0b2647 0%,#071a34 65%,#0b1635 100%);
+  --r8c-hero-border:#079ae9;
+  --r8c-hero-shadow:inset 0 1px rgba(99,201,255,.20),0 0 0 1px rgba(42,157,244,.16),0 12px 33px rgba(0,9,30,.40);
+  --r8c-blue:linear-gradient(145deg,#0e4575 0%,#0a2d54 38%,#081f3b 100%);
+  --r8c-blue-border:#109ff7;
+  --r8c-purple:linear-gradient(145deg,#362b66 0%,#25244e 44%,#151c3a 100%);
+  --r8c-purple-border:#a264ed;
+  --r8c-green:linear-gradient(145deg,#0c5a50 0%,#074237 40%,#092d32 100%);
+  --r8c-green-border:#08c88c;
+  --r8c-amber:linear-gradient(145deg,#493819,#312a22 45%,#172536 100%);
+  --r8c-amber-border:#dc9c31;
+  --r8c-red:linear-gradient(145deg,#5b2a48,#322641 45%,#19253b 100%);
+  --r8c-red-border:#e36c89;
+  --r8c-emblem-blue:linear-gradient(145deg,#12b3ff,#035fd1);
+  --r8c-emblem-purple:linear-gradient(145deg,#c17aff,#7138c9);
+  --r8c-emblem-green:linear-gradient(145deg,#09d69c,#007c66);
+  --r8c-blue-text:#48bdff;
+  --r8c-purple-text:#c093ff;
+  --r8c-green-text:#35edaf;
+  --r8c-amber-text:#ffcd65;
+  --r8c-red-text:#ff8fa3;
+  --r8c-track:#234365;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="dark"]):not([data-theme="light"]){
+    --r8c-page:#050f22;--r8c-base:#081c36;
+    --r8c-panel:linear-gradient(140deg,#0d2848 0%,#071d37 58%,#08172e 100%);
+    --r8c-border:#255a8a;--r8c-soft-border:#234361;
+    --r8c-elev:0 12px 28px rgba(0,5,20,.32);
+    --r8c-ink:#eef7ff;--r8c-muted:#a6bfd9;
+    --r8c-hero:linear-gradient(115deg,#0b2647 0%,#071a34 65%,#0b1635 100%);
+    --r8c-hero-border:#079ae9;
+    --r8c-hero-shadow:inset 0 1px rgba(99,201,255,.20),0 0 0 1px rgba(42,157,244,.16),0 12px 33px rgba(0,9,30,.40);
+    --r8c-blue:linear-gradient(145deg,#0e4575 0%,#0a2d54 38%,#081f3b 100%);
+    --r8c-blue-border:#109ff7;
+    --r8c-purple:linear-gradient(145deg,#362b66 0%,#25244e 44%,#151c3a 100%);
+    --r8c-purple-border:#a264ed;
+    --r8c-green:linear-gradient(145deg,#0c5a50 0%,#074237 40%,#092d32 100%);
+    --r8c-green-border:#08c88c;
+    --r8c-amber:linear-gradient(145deg,#493819,#312a22 45%,#172536 100%);
+    --r8c-amber-border:#dc9c31;
+    --r8c-red:linear-gradient(145deg,#5b2a48,#322641 45%,#19253b 100%);
+    --r8c-red-border:#e36c89;
+    --r8c-emblem-blue:linear-gradient(145deg,#12b3ff,#035fd1);
+    --r8c-emblem-purple:linear-gradient(145deg,#c17aff,#7138c9);
+    --r8c-emblem-green:linear-gradient(145deg,#09d69c,#007c66);
+    --r8c-blue-text:#48bdff;--r8c-purple-text:#c093ff;
+    --r8c-green-text:#35edaf;--r8c-amber-text:#ffcd65;
+    --r8c-red-text:#ff8fa3;--r8c-track:#234365;
+  }
+}
+/* All pages share an atmospheric base. Keep this theme-aware, not dark-only. */
+.app-workspace{
+  background:radial-gradient(ellipse 70% 520px at 92% -5%,color-mix(in srgb,#5541b7 12%,transparent),transparent 85%),
+    radial-gradient(ellipse 75% 440px at 15% 4%,color-mix(in srgb,#1488ef 13%,transparent),transparent 85%),
+    var(--r8c-page);
+}
+.app-shell{min-width:0}
+.app-workspace .page:is(.dashboard-page,.behavior-page,.maintenance-page){width:100%;max-width:none;min-width:0;margin-inline:0}
+:is(.dashboard-page,.behavior-page,.maintenance-page)>.ui-page-heading{
+  border-bottom-color:var(--r8c-border);
+}
+:is(.dashboard-page,.behavior-page,.maintenance-page)>.ui-page-heading small{color:var(--r8c-blue-text)}
+/* Major panels are deliberately darker than blue tiles: a real visual hierarchy. */
+.dashboard-page .dashboard-unified-overview{
+  background:var(--r8c-hero);
+  border-color:var(--r8c-hero-border);
+  box-shadow:var(--r8c-hero-shadow);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-status-kicker{
+  color:var(--r8c-green-text);
+  background:color-mix(in srgb,var(--r8c-green-border) 22%,var(--r8c-base));
+  border:1px solid color-mix(in srgb,var(--r8c-green-border) 65%,transparent);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-status-copy h1{color:var(--r8c-ink)}
+.dashboard-page .dashboard-unified-overview .dashboard-status-copy p,
+.dashboard-page .dashboard-unified-overview .dashboard-status-copy small{color:var(--r8c-muted)}
+.dashboard-page .dashboard-unified-overview .dashboard-status-action{color:var(--r8c-blue-text)!important}
+/* Preserve each live UiMetric's button and drilldown; only add decorative SVG badges. */
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric{
+  --r8c-metric-bg:var(--r8c-blue);
+  --r8c-metric-border:var(--r8c-blue-border);
+  --r8c-metric-emblem:var(--r8c-emblem-blue);
+  min-width:0;min-height:112px;
+  padding:12px 11px;
+  gap:6px;
+  border:1px solid var(--r8c-metric-border);
+  border-top:2px solid var(--r8c-metric-border);
+  border-radius:13px;
+  color:var(--r8c-ink);
+  background:var(--r8c-metric-bg);
+  box-shadow:inset 0 1px rgba(255,255,255,.13),0 4px 14px rgba(0,12,32,.08);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric:nth-child(3){
+  --r8c-metric-bg:var(--r8c-purple);--r8c-metric-border:var(--r8c-purple-border);
+  --r8c-metric-emblem:var(--r8c-emblem-purple);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric:nth-child(4){
+  --r8c-metric-bg:var(--r8c-green);--r8c-metric-border:var(--r8c-green-border);
+  --r8c-metric-emblem:var(--r8c-emblem-green);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric:hover{
+  transform:translateY(-2px);
+  box-shadow:inset 0 1px rgba(255,255,255,.18),0 7px 21px color-mix(in srgb,var(--r8c-metric-border) 23%,transparent);
+}
+.dashboard-page .dashboard-core-metrics .ui-metric-emblem{
+  position:absolute;left:10px;top:10px;display:grid;place-items:center;
+  width:33px;height:33px;min-width:33px;overflow:hidden;border-radius:50%;
+  background:var(--r8c-metric-emblem);color:#fff;
+  box-shadow:inset 0 1px rgba(255,255,255,.24),0 2px 8px rgba(0,0,0,.16);
+}
+.dashboard-page .dashboard-core-metrics .ui-metric-emblem svg{width:19px;height:19px;stroke:currentColor}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric .ui-metric-label{
+  display:flex;align-items:center;min-height:29px;margin-left:38px;padding-right:5px;
+  font-size:11px;line-height:1.2;font-weight:750;white-space:normal;
+  color:var(--r8c-ink);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric strong{
+  align-self:center;margin-top:3px;font-size:clamp(23px,2.15vw,34px);
+  color:var(--r8c-ink);line-height:1.1;
+}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric .ui-metric-detail{
+  align-self:center;font-size:10px;color:var(--r8c-muted);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric-arrow{right:8px;top:7px;color:var(--r8c-muted)}
+.dashboard-page .dashboard-unified-overview .dashboard-pulse{
+  border-top-color:var(--r8c-soft-border);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-pulse-flow{
+  border-color:color-mix(in srgb,var(--r8c-blue-border) 55%,var(--r8c-purple-border));
+  background:var(--r8c-base);overflow:hidden;
+}
+.dashboard-page .dashboard-unified-overview .dashboard-pulse-flow .pulse-actual{
+  background:linear-gradient(95deg,#009cf8,#0661c5);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-pulse-flow .pulse-blocked{
+  background:linear-gradient(95deg,#a54df3,#6d2dc7);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-pulse-flow>button{
+  color:#fff;
+}
+.dashboard-page .dashboard-unified-overview .dashboard-pulse-legend button,
+.dashboard-page .dashboard-unified-overview .dashboard-pulse-legend small{color:var(--r8c-muted)}
+/* Secondary widgets never compete with semantic blue/purple/green KPIs. */
+.dashboard-page :is(.dashboard-support-metric,.dashboard-diagnostics>button,
+.dashboard-hotspot-card,.dashboard-trend-glance>div){
+  background:var(--r8c-panel);border-color:var(--r8c-soft-border);
+}
+.dashboard-page :is(.dashboard-hotspots-panel,.dashboard-trend-unified){
+  background:var(--r8c-panel);border-color:var(--r8c-border);box-shadow:var(--r8c-elev);
+}
+.dashboard-page .dashboard-hotspot-card:nth-child(2){border-top:2px solid var(--r8c-purple-border)}
+.dashboard-page .dashboard-hotspot-card:nth-child(3){border-top:2px solid var(--r8c-green-border)}
+.dashboard-page .dashboard-hotspot-card:nth-child(1){border-top:2px solid var(--r8c-blue-border)}
+/* Device status: color carries meaning in the whole card, not only a 2px edge. */
+.behavior-page :is(.behavior-summary-card,.behavior-list-card){
+  background:var(--r8c-panel);border-color:var(--r8c-border);box-shadow:var(--r8c-elev);
+}
+.behavior-page .behavior-summary-grid button{
+  --r8c-status-color:var(--r8c-blue-text);
+  --r8c-status-border:var(--r8c-blue-border);
+  --r8c-status-bg:var(--r8c-blue);
+  min-width:0;color:var(--r8c-status-color);
+  background:var(--r8c-status-bg);
+  border:1px solid var(--r8c-status-border);
+  box-shadow:inset 0 1px rgba(255,255,255,.12);
+}
+.behavior-page .behavior-summary-grid button.stable{--r8c-status-color:var(--r8c-green-text);--r8c-status-border:var(--r8c-green-border);--r8c-status-bg:var(--r8c-green)}
+.behavior-page .behavior-summary-grid button.observe{--r8c-status-color:var(--r8c-amber-text);--r8c-status-border:var(--r8c-amber-border);--r8c-status-bg:var(--r8c-amber)}
+.behavior-page .behavior-summary-grid button.anomalous,.behavior-page .behavior-summary-grid button.high{
+  --r8c-status-color:var(--r8c-red-text);--r8c-status-border:var(--r8c-red-border);--r8c-status-bg:var(--r8c-red);
+}
+.behavior-page .behavior-summary-grid button.learning{--r8c-status-color:var(--r8c-blue-text);--r8c-status-border:var(--r8c-blue-border);--r8c-status-bg:var(--r8c-blue)}
+.behavior-page .behavior-summary-grid button.guardian{--r8c-status-color:var(--r8c-purple-text);--r8c-status-border:var(--r8c-purple-border);--r8c-status-bg:var(--r8c-purple)}
+.behavior-page .behavior-summary-grid button .behavior-summary-name{color:var(--r8c-ink)}
+.behavior-page .behavior-summary-grid button strong{color:var(--r8c-status-color)}
+.behavior-page .behavior-summary-grid button .behavior-summary-glyph{
+  background:color-mix(in srgb,var(--r8c-status-border) 28%,var(--r8c-base));
+  color:var(--r8c-status-color);border-radius:50%;width:28px;height:28px;
+}
+.behavior-page .behavior-summary-grid button .behavior-filter-meter{background:var(--r8c-track)}
+.behavior-page .behavior-summary-grid button .behavior-filter-meter i{background:var(--r8c-status-color)}
+.behavior-page .behavior-summary-grid button.active{border-color:var(--r8c-status-color);box-shadow:0 0 0 2px color-mix(in srgb,var(--r8c-status-color) 27%,transparent),inset 0 1px rgba(255,255,255,.15)}
+.behavior-page .behavior-summary-grid button:hover{background:var(--r8c-status-bg);border-color:var(--r8c-status-color)}
+.behavior-page .behavior-coverage-note{background:var(--r8c-blue);border-color:var(--r8c-blue-border)}
+.behavior-page .behavior-coverage-note strong{color:var(--r8c-blue-text)}
+.behavior-page .behavior-table-head{background:var(--r8c-panel);border-color:var(--r8c-soft-border)}
+/* Inspector: use the same blue chrome and colorful real-data zones as the page. */
+.behavior-detail-inspector{background:var(--r8c-page);border-color:var(--r8c-border)}
+.behavior-detail-inspector>.behavior-inspector-header,
+.behavior-detail-inspector .behavior-detail-tabs{background:var(--r8c-panel);border-color:var(--r8c-border)}
+.behavior-detail-inspector .behavior-detail-scroll{background:var(--r8c-page)}
+.behavior-detail-inspector .ui-panel{background:var(--r8c-panel);border-color:var(--r8c-border);box-shadow:var(--r8c-elev)}
+.behavior-detail-inspector .behavior-detail-tabs button.active{
+  color:#fff;border-color:var(--r8c-blue-border);
+  background:linear-gradient(125deg,#008afa,#0753b1);
+  box-shadow:inset 0 1px rgba(255,255,255,.25),0 3px 11px rgba(0,85,165,.22);
+}
+/* Maintenance: preserve healthy/observe/warning/critical/incomplete semantics. */
+.maintenance-page .health-overview{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--r8c-green-border) 17%,var(--r8c-base)),var(--r8c-base) 73%);
+  border-color:var(--r8c-green-border);
+  box-shadow:var(--r8c-hero-shadow);
+}
+.maintenance-page .health-overview.observe{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--r8c-blue-border) 15%,var(--r8c-base)),var(--r8c-base) 73%);
+  border-color:var(--r8c-blue-border);
+}
+.maintenance-page .health-overview.warning{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--r8c-amber-border) 20%,var(--r8c-base)),var(--r8c-base) 73%);
+  border-color:var(--r8c-amber-border);
+}
+.maintenance-page .health-overview.critical{
+  background:linear-gradient(105deg,color-mix(in srgb,var(--r8c-red-border) 20%,var(--r8c-base)),var(--r8c-base) 73%);
+  border-color:var(--r8c-red-border);
+}
+.maintenance-page .health-overview.incomplete{border-color:var(--r8c-soft-border)}
+.maintenance-page .health-numbers>div{background:var(--r8c-panel);border-color:var(--r8c-soft-border)}
+.maintenance-page .comparison-grid article{background:var(--r8c-panel);border-color:var(--r8c-border)}
+.maintenance-page .comparison-grid article:nth-child(4){
+  background:var(--r8c-purple);border-color:var(--r8c-purple-border);
+}
+.maintenance-page .incident-panel{background:var(--r8c-panel);border-color:var(--r8c-border)}
+.maintenance-page .incident-row{background:transparent}
+/* Small screens retain two data columns and keep click targets accessible. */
+@media(max-width:520px){
+  .dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric{min-height:97px;padding:10px 8px}
+  .dashboard-page .dashboard-core-metrics .ui-metric-emblem{left:8px;top:9px;width:28px;height:28px;min-width:28px}
+  .dashboard-page .dashboard-core-metrics .ui-metric-emblem svg{width:17px;height:17px}
+  .dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric .ui-metric-label{margin-left:31px;padding-right:5px;min-height:28px;font-size:10px}
+  .dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric strong{font-size:clamp(18px,5.6vw,26px)}
+  .dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric-arrow{display:none}
+  .behavior-page .behavior-summary-grid button{min-height:101px}
+}
+@media(prefers-reduced-motion:reduce){
+  .dashboard-page .dashboard-unified-overview .dashboard-core-metrics .ui-metric:hover{transform:none}
+}
+
+
+/* R8-R2: fluid workspace closeout — the same horizontal rhythm for all five pages.
+ * Logs and settings were omitted by the R8 full-width rule. Keep mobile gutters
+ * and container-driven form density; do not touch data or interaction behavior.
+ */
+.app-workspace .app-shell {
+  width: calc(100% - clamp(24px, 3.2vw, 56px));
+  max-width: none;
+  min-width: 0;
+  margin-inline: auto;
+}
+.app-workspace .app-shell > .page:is(.dashboard-page,.behavior-page,.logs-page,.settings-page,.maintenance-page) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-inline: 0;
+}
+/* The settings grid had a second, independent 1040px ceiling. */
+.settings-page .settings-body .form-grid {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+@container page (min-width: 1100px) {
+  .settings-page .settings-body .preference-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container page (min-width: 701px) and (max-width: 1099px) {
+  .settings-page .settings-body .preference-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .app-workspace .app-shell { width: 100%; }
+  .settings-page .settings-body .preference-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* R8-R7: status tone must not always be green after the color-overrides layer. */
+.dashboard-page .dashboard-unified-overview .dashboard-status-overview.attention .dashboard-status-kicker {
+  color: var(--status-warning, #d08a1a);
+  background: color-mix(in srgb, var(--status-warning, #eaa72d) 15%, var(--r8c-base));
+  border-color: color-mix(in srgb, var(--status-warning, #eaa72d) 54%, transparent);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-status-overview.critical .dashboard-status-kicker i {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-warning, #eaa72d) 17%, transparent);
+}
+/* Full-width clickable state surface: no exposed stripe at its bottom/left edge. */
+.dashboard-page .dashboard-unified-overview .dashboard-status-copy {
+  box-sizing: border-box; width: 100%; min-height: 100%;
+  align-self: stretch; justify-self: stretch;
+  padding: 12px 14px; margin: 0; overflow: hidden;
+  border-radius: 13px; background: color-mix(in srgb, var(--r8c-base) 38%, transparent);
+}
+.dashboard-page .dashboard-unified-overview .dashboard-status-copy:hover,
+.dashboard-page .dashboard-unified-overview .dashboard-status-copy:focus-visible {
+  background: color-mix(in srgb, var(--r8c-blue-border) 14%, var(--r8c-base));
+}
+.dashboard-page .dashboard-unified-overview .dashboard-status-overview.attention .dashboard-status-copy {
+  background: color-mix(in srgb, var(--status-warning, #eaa72d) 7%, var(--r8c-base));
+}
+@media(max-width:700px){
+  .dashboard-page .dashboard-unified-overview .dashboard-status-copy {min-height:0;padding:11px 13px;}
+}
+
+
+/* Unified R4 behavior evidence: independent visual-only zone. */
+.behavior-client .behavior-client-device-icon,.behavior-detail-device-icon{
+ display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;
+ width:30px;height:30px;border:1px solid var(--border);border-radius:9px;
+ background:var(--surface-2);color:var(--primary);
+}
+.behavior-client .behavior-client-device-icon .device-glyph,.behavior-detail-device-icon .device-glyph{width:18px;height:18px}
+.behavior-client .behavior-client-identity{min-width:0;display:flex;flex-direction:column;gap:3px}
+.behavior-client{display:flex!important;gap:9px;align-items:center;min-width:0}
+.behavior-client .behavior-client-identity strong,.behavior-client .behavior-client-identity small{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.behavior-detail-identity h2{display:flex;align-items:center;gap:9px}
+.behavior-app-candidates{margin:0 0 16px;padding:15px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
+.behavior-app-candidates>header{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.behavior-app-candidates>header h3{font-size:15px;margin:0 0 5px}
+.behavior-app-candidates>header p,.behavior-app-candidates>header small{font-size:11px;color:var(--text-soft);line-height:1.55}
+.app-candidate-badge,.app-candidate-tag{display:inline-flex;align-items:center;border:1px solid color-mix(in srgb,var(--status-warning) 45%,var(--border));border-radius:999px;color:var(--status-warning);font-size:10px;padding:2px 7px;white-space:nowrap}
+.behavior-app-candidate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.behavior-app-candidate-card{min-width:0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.app-candidate-heading{display:flex;align-items:center;gap:9px}
+.app-candidate-heading>div{flex:1;min-width:0;display:grid;gap:2px}
+.app-candidate-heading strong{font-size:13px}
+.app-candidate-heading small,.app-candidate-disclaimer{font-size:10px;line-height:1.5;color:var(--text-soft)}
+.app-candidate-icon{width:32px;height:32px;flex:0 0 32px}
+.app-candidate-icon img{max-width:26px;max-height:26px}
+.app-candidate-domains{display:grid;gap:4px;margin:9px 0}
+.app-candidate-domains button{display:flex;min-width:0;justify-content:space-between;gap:8px;color:var(--primary);border:1px solid var(--border);border-radius:7px;background:var(--surface-2);padding:7px 8px;text-align:left;overflow-wrap:anywhere;font-size:11px}
+.app-candidate-domains button:hover{border-color:var(--primary)}
+.app-candidate-domains button span{white-space:nowrap}
+.app-candidate-empty{font-size:12px;line-height:1.55;color:var(--text-soft)}
+.behavior-app-overview{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface-2);margin-bottom:14px}
+.behavior-app-overview span{display:grid;gap:3px}.behavior-app-overview small{font-size:11px;color:var(--text-soft)}
+.behavior-app-overview button{border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--primary);padding:7px 10px}
+@media(max-width:700px){.behavior-app-candidates{padding:11px}.behavior-app-candidates>header{flex-direction:column}.behavior-detail-device-icon{width:26px;height:26px}}
+
+.app-category-glyph{width:22px;height:22px;flex:none;color:var(--primary)}

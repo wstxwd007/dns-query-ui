@@ -1,0 +1,283 @@
+/* UX-R4 unified visual language: one component system for dashboard, behavior,
+   logs, maintenance and settings. Loaded after legacy CSS without changing API/data.
+   Theme preference stays user-controlled; no dark-theme force and no fake charts. */
+:root {
+  --co-bg:#edf4fb;
+  --co-panel:#ffffff;
+  --co-panel-low:#f5f9fe;
+  --co-stroke:#d6e4f2;
+  --co-ink:#152a46;
+  --co-muted:#52708f;
+  --co-elev:0 12px 32px rgba(26,58,97,.055);
+  --co-backdrop:radial-gradient(ellipse 74% 340px at 55% 0%,rgba(62,151,235,.095),transparent 82%);
+  --co-head:rgba(250,253,255,.91);
+  --co-blue:#178be8;
+  --co-accent:#45bdff;
+  --co-focus:#8dd8ff;
+  --co-radius:18px;
+  --bg:var(--co-bg);
+  --surface:var(--co-panel);
+  --surface-2:var(--co-panel-low);
+  --surface-3:#e8f2fb;
+  --border:var(--co-stroke);
+  --border-strong:#c2d6e9;
+  --text:var(--co-ink);
+  --text-soft:#385774;
+  --muted:var(--co-muted);
+  --primary:var(--co-blue);
+  --primary-soft:#e7f4ff;
+  --card-radius:var(--co-radius);
+  --panel-shadow:var(--co-elev);
+  --shadow-soft:var(--co-elev);
+}
+:root[data-theme="dark"] {
+  --co-bg:#071421;
+  --co-panel:#102236;
+  --co-panel-low:#152c44;
+  --co-stroke:#294760;
+  --co-ink:#eaf4ff;
+  --co-muted:#adc1d6;
+  --co-elev:0 14px 36px rgba(0,7,18,.23);
+  --co-backdrop:radial-gradient(ellipse 85% 550px at 50% -8%,rgba(42,132,226,.21),transparent 75%);
+  --co-head:rgba(9,25,43,.93);
+  --co-blue:#57baff;
+  --co-accent:#57c0ff;
+  --bg:var(--co-bg);
+  --surface:var(--co-panel);
+  --surface-2:var(--co-panel-low);
+  --surface-3:#1a3751;
+  --border:var(--co-stroke);
+  --border-strong:#345674;
+  --text:var(--co-ink);
+  --text-soft:#d2e0ef;
+  --muted:var(--co-muted);
+  --primary:var(--co-blue);
+  --primary-soft:#153956;
+  --card-radius:var(--co-radius);
+  --panel-shadow:var(--co-elev);
+  --shadow-soft:var(--co-elev);
+}
+@media(prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --co-bg:#071421; --co-panel:#102236; --co-panel-low:#152c44;
+    --co-stroke:#294760; --co-ink:#eaf4ff; --co-muted:#adc1d6;
+    --co-elev:0 14px 36px rgba(0,7,18,.23);
+    --co-backdrop:radial-gradient(ellipse 85% 550px at 50% -8%,rgba(42,132,226,.21),transparent 75%);
+    --co-head:rgba(9,25,43,.93); --co-blue:#57baff; --co-accent:#57c0ff;
+    --bg:var(--co-bg); --surface:var(--co-panel); --surface-2:var(--co-panel-low); --surface-3:#1a3751;
+    --border:var(--co-stroke); --border-strong:#345674; --text:var(--co-ink);
+    --text-soft:#d2e0ef; --muted:var(--co-muted); --primary:var(--co-blue);
+    --primary-soft:#153956; --card-radius:var(--co-radius);
+    --panel-shadow:var(--co-elev); --shadow-soft:var(--co-elev);
+  }
+}
+/* Use a single atmospheric surface, rather than a mix of flat black and white cards. */
+html,body{background:var(--co-bg);color:var(--co-ink)}
+.app-workspace{background:var(--co-backdrop),var(--co-bg)}
+.workspace-header{background:var(--co-head);border-color:var(--co-stroke);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.desktop-sidebar{background:linear-gradient(180deg,#0c2844 0%,#091d34 70%,#08182a 100%);border-color:#284461}
+.sidebar-links button.active,.mobile-drawer nav button.active{background:linear-gradient(115deg,rgba(20,120,200,.33),rgba(31,110,190,.16));box-shadow:inset 3px 0 #64c6ff;color:#f2f9ff}
+.page{padding-top:clamp(15px,2vw,28px)}
+.ui-page-heading{border-bottom:1px solid color-mix(in srgb,var(--co-stroke) 78%,var(--co-blue));padding-bottom:16px;margin-bottom:18px}
+.ui-page-heading h1{font-weight:770;letter-spacing:-.035em}
+.ui-page-heading p{max-width:66ch;line-height:1.55;color:var(--co-muted)}
+.ui-page-heading small{color:var(--co-blue)}
+/* Unified cards: underlying forms and tables are still functional, not decorative tiles. */
+:is(.ui-panel,.panel,.ranking-card,.trend-panel,.behavior-summary-card,.behavior-list-card,.settings-card,.history-conclusion,.logs-result-summary,.logs-category-strip) {
+  border-radius:var(--co-radius);
+  border-color:var(--co-stroke);
+  box-shadow:var(--co-elev);
+}
+:is(.ui-panel,.panel,.ranking-card,.trend-panel,.behavior-summary-card,.behavior-list-card,.settings-card,.logs-result-summary,.logs-category-strip) {
+  background:linear-gradient(150deg,color-mix(in srgb,var(--co-panel) 91%,var(--co-blue) 9%),var(--co-panel) 58%);
+  color:var(--co-ink);
+}
+:is(.ui-panel-heading,.panel-title){border-bottom-color:var(--co-stroke)}
+:is(.ui-panel-heading,.panel-title) h2,:is(.ui-panel-heading,.panel-title) h3{color:var(--co-ink);font-weight:750}
+:is(.ui-panel-heading,.panel-title) p{color:var(--co-muted)}
+/* Top-level DNS status, metrics and diagnostics share one consistent hierarchy. */
+.dashboard-status-overview,.dashboard-status-overview.attention,.dashboard-status-overview.warning,
+.dashboard-page .health-overview {
+  border:1px solid var(--co-stroke);
+  border-radius:var(--co-radius);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--co-panel) 88%,var(--co-blue)),var(--co-panel) 75%);
+  box-shadow:var(--co-elev);
+}
+.dashboard-status-overview.attention{border-inline-start:4px solid var(--status-critical)}
+.dashboard-status-overview.warning{border-inline-start:4px solid var(--status-warning)}
+.dashboard-status-overview:not(.attention):not(.warning){border-inline-start:4px solid var(--status-healthy)}
+.dashboard-core-metrics .ui-metric,.portrait-kpis .ui-metric,.dashboard-support-metric,
+.dashboard-diagnostics>button,.behavior-summary-grid button {
+  border:1px solid var(--co-stroke);
+  border-radius:14px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--co-panel) 89%,var(--co-blue)),var(--co-panel) 72%);
+  box-shadow:none;
+}
+.dashboard-core-metrics .ui-metric,.portrait-kpis .ui-metric{border-top:2px solid var(--metric-accent)}
+.dashboard-core-metrics .ui-metric strong,.portrait-kpis .ui-metric strong,.dashboard-support-metric strong{font-weight:760;letter-spacing:-.035em;color:var(--co-ink)}
+.dashboard-support-metric:hover,.behavior-summary-grid button:hover,.dashboard-diagnostics>button:hover{border-color:var(--co-blue);background:var(--co-panel-low)}
+.dashboard-page .health-rate-strip button{background:var(--co-panel-low);border-color:var(--co-stroke)}
+/* The dashboard's interactive chart is a unified display card, not a separate mini-app. */
+.dashboard-pulse{
+  color:var(--co-ink);
+  border-color:var(--co-stroke);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--co-panel) 92%,var(--co-blue)),var(--co-panel) 66%);
+  box-shadow:var(--co-elev);
+}
+.dashboard-pulse-heading h2,.dashboard-pulse-heading>strong{color:var(--co-ink)}
+.dashboard-pulse-heading p,.dashboard-pulse-heading>strong small,.dashboard-pulse-legend,.dashboard-pulse-legend small{color:var(--co-muted)}
+.dashboard-pulse-eyebrow{color:var(--co-blue)}
+.dashboard-pulse-flow{border-color:var(--co-stroke);background:var(--co-panel-low)}
+.dashboard-pulse-legend button{color:var(--co-ink)}
+.dashboard-pulse-hotspots>section{border-color:var(--co-stroke);background:var(--co-panel-low)}
+.dashboard-pulse-hotspots h3{color:var(--co-ink)}
+.dashboard-pulse-hotspots h3 small{color:var(--co-muted)}
+.dashboard-pulse-hotspots .pulse-hotspot-rows button{color:var(--co-ink)}
+/* Dark mode must be coherent across main panels, rather than white surfaces plus blue tiles. */
+:root[data-theme="dark"] :is(.ui-panel,.panel,.ranking-card,.trend-panel,.behavior-summary-card,.behavior-list-card,.settings-card,.logs-result-summary,.logs-category-strip),
+:root[data-theme="dark"] .dashboard-pulse,
+:root[data-theme="dark"] .dashboard-status-overview {
+  background:linear-gradient(145deg,#11273e 0%,#0e2034 70%,#0c1b2e 100%);
+  border-color:#31506b;
+}
+:root[data-theme="dark"] .dashboard-pulse-hotspots>section{background:#132b43;border-color:#31506b}
+@media(prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) :is(.ui-panel,.panel,.ranking-card,.trend-panel,.behavior-summary-card,.behavior-list-card,.settings-card,.logs-result-summary,.logs-category-strip),
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .dashboard-pulse,
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .dashboard-status-overview {
+    background:linear-gradient(145deg,#11273e 0%,#0e2034 70%,#0c1b2e 100%);border-color:#31506b;
+  }
+}
+/* Portrait: the six real-data semantic tiles take visual priority; numerical
+   DNS query composition stays available on demand, just like the reference. */
+.behavior-portrait{max-width:var(--page-max)}
+.portrait-main>.ui-panel{padding:clamp(13px,1.6vw,22px);background:linear-gradient(145deg,color-mix(in srgb,var(--co-panel) 88%,var(--co-blue)),var(--co-panel));border-color:var(--co-stroke)}
+.profile-zones{gap:clamp(7px,1vw,12px)}
+.profile-zone:nth-child(n){min-height:126px;border-radius:15px;padding:clamp(12px,1.3cqw,20px)}
+.profile-zone:nth-child(-n+2){min-height:157px}
+.profile-zone{box-shadow:inset 0 1px rgba(255,255,255,.14),0 10px 26px rgba(1,18,44,.15)}
+.profile-zone:focus-visible{outline:3px solid #c2edff;outline-offset:2px}
+.profile-zone.chosen{border-color:#b7ebff;box-shadow:inset 0 0 0 2px #82d9ff,0 0 0 3px rgba(77,171,255,.18),0 10px 28px rgba(16,97,180,.24)}
+.profile-zone>strong{font-size:clamp(19px,2.2cqw,29px);line-height:1.18}
+.profile-zone>small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.38}
+.profile-zone .zone-unit{font-size:11px}
+.portrait-hint{margin-top:8px!important;padding:6px 0 0!important;font-size:11px!important}
+.portrait-kpi-disclosure{margin:2px 0 15px;padding:0 14px;border:1px solid var(--co-stroke);border-radius:var(--co-radius);background:var(--co-panel)}
+.portrait-kpi-disclosure summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;min-height:46px;color:var(--co-ink);font-size:12px;font-weight:650;cursor:pointer}
+.portrait-kpi-disclosure summary small{font-size:11px;font-weight:400;color:var(--co-muted);line-height:1.5}
+.portrait-kpi-disclosure .portrait-kpis{margin:2px 0 14px}
+.portrait-main .ui-panel-heading{padding-bottom:11px;margin-bottom:13px}
+.profile-main-detail .ui-panel{background:linear-gradient(145deg,var(--co-panel),var(--co-panel-low))}
+.portrait-ranking .visual-track{background:var(--surface-3)}
+.portrait-ranking .visual-track>span{background:linear-gradient(90deg,#267fca,#61c8ff)}
+.portrait-attribution,.portrait-scope,.recognition-basis{border-color:var(--co-stroke)}
+/* Smaller screens: prioritise the graphic, reduce empty blocks and retain touch targets. */
+@container portraitMain (max-width:450px){
+  .profile-zone:nth-child(n){min-height:114px;padding:11px}
+  .profile-zone:nth-child(-n+2){min-height:139px}
+  .zone-title{gap:5px;font-size:12px}
+  .profile-zone>strong{font-size:clamp(18px,5.8cqw,23px)}
+  .profile-zone>small{font-size:10px}
+}
+/* Reduce tall vacant charts in portrait while leaving the real series and labels intact. */
+@media(max-width:700px){
+  .page{padding-top:13px}
+  .ui-page-heading{padding-bottom:11px;margin-bottom:13px}
+  .ui-page-heading h1{font-size:22px}
+  .ui-page-heading p{font-size:11px}
+  .dashboard-page .bar-chart{height:168px}
+  .dashboard-page .bar-column{grid-template-rows:minmax(0,1fr) 25px}
+  .dashboard-pulse{padding:13px}
+  .dashboard-pulse-flow{height:82px}
+  .portrait-kpi-disclosure summary{align-items:flex-start;flex-direction:column;justify-content:center;padding:8px 0}
+  .mobile-bottom-nav{background:var(--co-head);border-color:var(--co-stroke)}
+}
+/* Labels and links use a readable scale in both themes. No change to API or sorting. */
+:is(.settings-page,.logs-page,.maintenance-page,.behavior-page,.dashboard-page) :is(input,select,textarea){border-color:var(--co-stroke);border-radius:10px;background:var(--co-panel-low);color:var(--co-ink)}
+:is(.settings-page,.logs-page,.maintenance-page,.behavior-page,.dashboard-page) :is(input,select,textarea):focus-visible{outline:2px solid var(--co-blue);outline-offset:2px}
+:is(.settings-section,.settings-card,.logs-result-summary,.maintenance-page) :is(button,summary){transition:background-color .14s,border-color .14s}
+@media (prefers-reduced-motion:reduce){.profile-zone,:is(.settings-section,.settings-card,.logs-result-summary,.maintenance-page) :is(button,summary){transition:none}}
+
+/* R3.2 portrait fidelity: two prominent groups followed by four compact,
+   actionable summaries. CSS widths reflect the real content pane, not device UA.
+   The four summaries are navigational—not portions of one arithmetic whole. */
+.behavior-portrait .zone-label-compact,
+.behavior-portrait .zone-value-compact {display:none}
+.behavior-portrait .portrait-service-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 13px;margin:2px 0 15px;border-bottom:1px solid var(--co-stroke);font-size:14px;font-weight:740;color:var(--co-ink)}
+.behavior-portrait .portrait-service-heading b{flex:none;padding:5px 11px;border:1px solid color-mix(in srgb,var(--co-blue) 36%,var(--co-stroke));border-radius:9px;background:color-mix(in srgb,var(--co-blue) 12%,var(--co-panel));color:var(--co-blue);font-variant-numeric:tabular-nums}
+.behavior-portrait .portrait-ranking{gap:13px}
+.behavior-portrait .portrait-ranking>li{padding:0 0 16px}
+.behavior-portrait .portrait-ranking .portrait-rank-heading{grid-template-columns:36px minmax(0,1fr) auto;gap:10px}
+.behavior-portrait .rank-initial{width:36px;height:36px;border-radius:12px;background:linear-gradient(145deg,#23679e,#133b60);color:#eff9ff;border-color:#3d7bb2;font-size:16px}
+.behavior-portrait .portrait-rank-heading strong{font-size:13px;font-weight:720;color:var(--co-ink)}
+.behavior-portrait .portrait-rank-heading b{font-size:13px;color:var(--co-ink);font-variant-numeric:tabular-nums}
+.behavior-portrait .portrait-ranking .visual-track{height:10px;margin:9px 0 5px;background:var(--surface-3)}
+.behavior-portrait .portrait-service-percent{display:block;font-size:11px;color:var(--co-muted)}
+.behavior-portrait .recognition-basis{margin-top:8px}
+.behavior-portrait .portrait-technical-note{margin:8px 0 13px;font-size:11px;color:var(--co-muted)}
+.behavior-portrait .portrait-technical-note summary{display:inline-flex;align-items:center;min-height:35px;cursor:pointer;color:var(--co-muted)}
+.behavior-portrait .portrait-technical-note p{line-height:1.7;margin:0 0 8px}
+.behavior-portrait .portrait-history-delta{display:flex;align-items:center;gap:8px;margin:12px 0!important;color:var(--status-healthy);font-size:17px;font-weight:740;font-variant-numeric:tabular-nums}
+.behavior-portrait .portrait-history-delta.down{color:var(--status-warning)}
+.behavior-portrait .portrait-history-delta span{color:var(--co-muted);font-size:11px;font-weight:450}
+/* A genuine four-item second row is readable from ~350px pane width upward.
+   On unusually narrow panes retain two columns rather than shrinking text. */
+@container portraitMain (min-width:350px) and (max-width:679px){
+ .behavior-portrait .profile-zone:nth-child(n+3){grid-column:span 3;min-height:106px;padding:10px 8px;gap:6px}
+ .behavior-portrait .profile-zone:nth-child(-n+2){min-height:146px}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-label-full,
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-value-full{display:none}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-label-compact,
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-value-compact{display:inline}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-title{gap:4px;font-size:11px;white-space:nowrap}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-title svg{width:15px;height:15px;flex-basis:15px}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-title i{display:none}
+ .behavior-portrait .profile-zone:nth-child(n+3)>strong{font-size:clamp(15px,4.2cqw,20px);line-height:1.24;overflow-wrap:anywhere}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-unit,
+ .behavior-portrait .profile-zone:nth-child(n+3)>small{display:none}
+}
+@container portraitMain (min-width:350px) and (max-width:420px){
+ .behavior-portrait .profile-zones{gap:7px}
+ .behavior-portrait .profile-zone:nth-child(-n+2){min-height:137px}
+ .behavior-portrait .profile-zone:nth-child(-n+2)>strong{font-size:23px}
+ .behavior-portrait .profile-zone:nth-child(n+3){min-height:98px;padding:10px 7px}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-title{font-size:10.5px}
+ .behavior-portrait .profile-zone:nth-child(n+3)>strong{font-size:16px}
+}
+@container portraitMain (max-width:349px){
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-label-full,
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-value-full{display:none}
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-label-compact,
+ .behavior-portrait .profile-zone:nth-child(n+3) .zone-value-compact{display:inline}
+}
+@media(prefers-reduced-motion:reduce){.behavior-portrait .portrait-ranking .visual-track>span{transition:none}}
+
+/* R6: the same offline brand system in both service views. Never fetch favicons at runtime. */
+.service-brand-icon{display:inline-grid;place-items:center;flex:0 0 38px;width:38px;height:38px;overflow:hidden;border:1px solid var(--co-stroke);border-radius:12px;background:var(--co-panel-low);box-shadow:inset 0 1px rgba(255,255,255,.1)}
+.service-brand-icon img{display:block;width:25px;height:25px;object-fit:contain}
+.service-brand-icon .service-brand-fallback{font-size:15px;font-weight:750;color:var(--co-blue)}
+.service-brand-icon.candidate{border-style:dashed;border-color:var(--co-muted)}
+.behavior-portrait .portrait-ranking .portrait-rank-heading{grid-template-columns:38px minmax(0,1fr) auto;align-items:center}
+.behavior-service-summary{display:flex;align-items:center;gap:12px;min-width:0}
+.behavior-service-summary>.service-brand-icon{margin-right:0}
+.behavior-service-summary>span:not(.service-brand-icon){min-width:0}
+@media(max-width:430px){.service-brand-icon{width:34px;height:34px;flex-basis:34px;border-radius:10px}.service-brand-icon img{width:22px;height:22px}.behavior-portrait .portrait-ranking .portrait-rank-heading{grid-template-columns:34px minmax(0,1fr) auto}}
+/* R6: PC/tablet split-panel exploration, not a stretched mobile page. */
+/* The inspector's scroll area, not the page viewport, is the layout container. */
+.behavior-detail-scroll{container-type:inline-size;container-name:behaviorDetail}
+@container behaviorDetail (min-width:850px){
+ .behavior-portrait .portrait-workspace{grid-template-columns:minmax(0,1fr)}
+ .behavior-portrait .portrait-context{display:none}
+ .behavior-portrait .portrait-main{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,.97fr);align-items:stretch;gap:clamp(13px,1.35vw,22px)}
+ .behavior-portrait .portrait-main>.ui-panel,.behavior-portrait .profile-main-detail>.ui-panel{margin-bottom:0!important;height:100%}
+ .behavior-portrait .profile-main-detail{min-width:0}
+ .behavior-portrait .profile-zones{gap:9px}
+ .behavior-portrait .profile-zone:nth-child(-n+2){min-height:174px}
+ .behavior-portrait .profile-zone:nth-child(n+3){min-height:112px}
+}
+@media (prefers-reduced-motion:reduce){.service-brand-icon{transition:none}}
+@media(max-width:700px){
+ .behavior-service-summary{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:start;column-gap:10px;row-gap:6px}
+ .behavior-service-summary>.service-brand-icon{grid-row:1 / span 2}
+ .behavior-service-summary>.behavior-service-counts{grid-column:2;text-align:left}
+}

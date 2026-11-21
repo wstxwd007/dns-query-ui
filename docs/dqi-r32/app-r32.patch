@@ -1,0 +1,1498 @@
+diff --git a/Dockerfile b/Dockerfile
+index fc6311b..17d8f7c 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -3,15 +3,23 @@ FROM node:24-alpine AS ui-build
+ WORKDIR /app
+ COPY package.json package-lock.json ./
+ RUN npm ci
+-COPY index.html vite.config.ts svelte.config.js tsconfig.json release-assets.mjs ./
+-COPY dqi-comparison.mjs ./
++COPY index.html vite.config.ts svelte.config.js tsconfig.json Dockerfile ./
++COPY *.mjs ./
+ COPY src ./src
+ COPY static ./static
+-RUN npm run build && npm run verify:release
++ARG DQI_BUILD_REVISION
++ARG DQI_UI_REVISION
++RUN npm run build && npm run verify:release && node -e "const b=require('./public/build.json'); if(b.buildRevision!==process.env.DQI_BUILD_REVISION||b.uiRevision!==process.env.DQI_UI_REVISION)process.exit(1)"
+ 
+ FROM node:24-alpine
+ 
+ WORKDIR /app
++ARG DQI_BUILD_REVISION
++ARG DQI_UI_REVISION
++LABEL org.opencontainers.image.version="4.11.27" \
++    org.opencontainers.image.revision=$DQI_BUILD_REVISION \
++    io.dns-query-ui.ui-revision=$DQI_UI_REVISION \
++    io.dns-query-ui.candidate="R3.2-candidate"
+ 
+ ENV NODE_ENV=production \
+     IP2REGION_XDB_PATH=/data/geoip/ip2region_v4.xdb \
+@@ -30,7 +38,7 @@ ENV NODE_ENV=production \
+ COPY package.json package-lock.json ./
+ RUN npm ci --omit=dev
+ 
+-COPY dqi-local-validation.mjs dqi-comparison.mjs dqi-manager.mjs dqi-reader-worker.mjs dqi-readonly-adapter.mjs dqi-behavior-overlay.mjs dqi-trust.mjs dqi-github-source.mjs dqi-sync-status.mjs ./
++COPY dqi-local-labels.mjs build-fingerprint.mjs dqi-local-validation.mjs dqi-comparison.mjs dqi-manager.mjs dqi-reader-worker.mjs dqi-readonly-adapter.mjs dqi-behavior-overlay.mjs dqi-trust.mjs dqi-github-source.mjs dqi-sync-status.mjs ./
+ COPY dqi-coverage-export.mjs dqi-coverage-probe.mjs server.mjs dashboard-trend-query.mjs dashboard-snapshot-query.mjs duck-log-store.mjs diagnostic-rules.mjs log-worker.mjs log-worker-client.mjs ip-intelligence.mjs telegram-notifier.mjs ip2region-xdb.mjs behavior-analytics.mjs domain-intelligence.mjs domain-learning.mjs ./
+ COPY tools/dqi-local-api-benchmark.mjs tools/dqi-local-export.mjs tools/dqi-local-compare.mjs tools/dqi-check-copy.mjs tools/dqi-probe-client.mjs tools/dqi-isolated-server.mjs tools/dqi-synthetic-fixture.mjs tools/dqi-probe-benchmark.mjs tools/dqi-control.mjs tools/dqi-integration-server.mjs tools/dqi-integration-benchmark.mjs ./tools/
+ COPY domain-intelligence ./domain-intelligence
+diff --git a/build-fingerprint.mjs b/build-fingerprint.mjs
+new file mode 100644
+index 0000000..4aca093
+--- /dev/null
++++ b/build-fingerprint.mjs
+@@ -0,0 +1,14 @@
++import {createHash} from 'node:crypto';
++import {readFileSync,readdirSync,existsSync} from 'node:fs';
++import path from 'node:path';
++export function sourceFingerprint(root){
++ const files=[];const walk=directory=>{for(const entry of readdirSync(path.join(root,directory),{withFileTypes:true})){const relative=path.join(directory,entry.name);if(entry.isDirectory())walk(relative);else if(/\.(svelte|ts|css|svg)$/.test(entry.name))files.push(relative);}};
++ walk('src');walk('static');
++ for(const entry of readdirSync(root))if(entry.endsWith('.mjs')||['package.json','package-lock.json','index.html','vite.config.ts','svelte.config.js','tsconfig.json','Dockerfile'].includes(entry))files.push(entry);
++ const hash=createHash('sha256');for(const name of files.sort()){hash.update(name.replaceAll(path.sep,'/')+'\0');hash.update(readFileSync(path.join(root,name)));hash.update('\0');}
++ const uiRevision=hash.digest('hex').slice(0,12);return{version:'v4.11.27',candidate:'R3.2-candidate',buildRevision:'r32-'+uiRevision,uiRevision};
++}
++export function readBuildInfo(root){
++ try{const info=JSON.parse(readFileSync(path.join(root,'public/build.json'),'utf8'));if(info.version!=='v4.11.27'||info.candidate!=='R3.2-candidate'||!/^r32-[a-f0-9]{12}$/.test(info.buildRevision)||info.buildRevision!=='r32-'+info.uiRevision)throw Error();return Object.freeze({version:info.version,candidate:info.candidate,buildRevision:info.buildRevision,uiRevision:info.uiRevision});}
++ catch{return Object.freeze({version:'v4.11.27',candidate:'R3.2-candidate',buildRevision:'unbuilt',uiRevision:null});}
++}
+diff --git a/dqi-comparison.mjs b/dqi-comparison.mjs
+index 946e524..bebe258 100644
+--- a/dqi-comparison.mjs
++++ b/dqi-comparison.mjs
+@@ -1,6 +1,7 @@
+ // Display-only attribution comparison. Never imported by scoring or Guardian.
+ // Equivalence is explicit; a provider/parent or shared CDN is not an App alias.
+ const aliases = [
++  ['alipay','支付宝'],['taobao','淘宝'],['tmall','天猫'],['kuaishou','快手'],
+   ['amap','高德地图'], ['youku','优酷'], ['dingtalk','钉钉'], ['eleme','Ele.me','饿了么'], ['cainiao','菜鸟'], ['aliyun-drive','Aliyun Drive','阿里云盘'], ['bilibili', '哔哩哔哩'], ['jd', '京东'], ['iqiyi', '爱奇艺'], ['douyin', '抖音'],
+   ['youtube'], ['netflix'], ['steam'], ['epicgames', 'Epic Games', 'epic-games'],
+   ['xbox'], ['microsoft', 'Microsoft 服务'], ['microsoftazure', 'azure', 'Microsoft Azure'],
+@@ -10,7 +11,7 @@ const aliases = [
+ ];
+ const key = value => String(value || '').normalize('NFKC').trim().toLowerCase().replace(/[\s_/-]+/gu, '');
+ const identities = new Map(aliases.flatMap(group => group.map(alias => [key(alias), key(group[0])])));
+-export const DQI_COMPARISON_VERSION = 'attribution-alias-v1';
++export const DQI_COMPARISON_VERSION = 'attribution-alias-v2';
+ export const dqiComparisonLabels = Object.freeze({
+   agree: '一致', conflict: '待核对（不同归属）', candidateOnly: '只有 DQI 候选',
+   ambiguous: '归属歧义 · 未识别', unmatched: '未匹配 · 中性', invalid: '名称无效 · 未识别'
+diff --git a/dqi-github-source.mjs b/dqi-github-source.mjs
+index db9a617..ed002ad 100644
+--- a/dqi-github-source.mjs
++++ b/dqi-github-source.mjs
+@@ -16,6 +16,7 @@ export const DQI_ARTIFACT_NAMES=Object.freeze({
+   full:'dqi-v033-full-candidate-not-for-production'
+ });
+ export const DQI_V040_ARTIFACT_NAMES=Object.freeze({'cn-priority':'dqi-v040-cn-priority-candidate-not-for-production',full:'dqi-v040-full-candidate-not-for-production'});
++export const DQI_V041_ARTIFACT_NAMES=Object.freeze({'cn-priority':'dqi-v041-cn-priority-candidate-not-for-production',full:'dqi-v041-full-candidate-not-for-production'});
+ const MAX_ARCHIVE=16*1024*1024,MAX_FILES=32,MAX_TOTAL=64*1024*1024;
+ const ALLOWED_FILES=new Set(['candidate-bundle.json',...V040_BUNDLE_FILES]);
+ function fail(code){throw Object.assign(new Error(code),{code});}
+@@ -108,10 +109,10 @@ export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/dat
+   const markStage=value=>{operation=value;onStage(value);};
+   try{
+   if(process.env.DQI_GITHUB_EVIDENCE_PREVIEW!=='1')fail('DQI_GITHUB_NOT_ENABLED');
+-  if(!localRoot(root)||!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
++  if(!localRoot(root)||!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0','0.4.1'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
+   markStage('token_read');
+   const token=await tokenReader(tokenFile);
+-  const name=(dataVersion==='0.4.0'?DQI_V040_ARTIFACT_NAMES:DQI_ARTIFACT_NAMES)[profile];
++  const name=(dataVersion==='0.4.1'?DQI_V041_ARTIFACT_NAMES:dataVersion==='0.4.0'?DQI_V040_ARTIFACT_NAMES:DQI_ARTIFACT_NAMES)[profile];
+   const endpoint=`https://api.github.com/repos/${DQI_GITHUB_REPO}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
+   markStage('artifact_list');
+   const j=await jsonResponse(endpoint,token,fetchImpl);
+diff --git a/dqi-local-labels.mjs b/dqi-local-labels.mjs
+new file mode 100644
+index 0000000..6a3b761
+--- /dev/null
++++ b/dqi-local-labels.mjs
+@@ -0,0 +1,15 @@
++// Optional NAS-local human holdout scoring. Never inferred from rule-domain self matching.
++import{normalizeDqiDomain}from'./dqi-readonly-adapter.mjs';
++export function validateIndependentLabels(value){
++ if(value?.format!=='dqi-independent-holdout-v1'||value.independent_holdout!==true||value.source_assisted!==false||value.synthetic!==false||!Array.isArray(value.rows)||!value.rows.length||value.rows.length>50000)throw Error('independent human holdout attestation required');
++ const seen=new Set();return value.rows.map(row=>{const domain=normalizeDqiDomain(row.domain);if(!domain||seen.has(domain)||!['resolved','unmatched','ambiguous'].includes(row.expected_status)||!['reviewer','source_reference','reviewed_at'].every(k=>typeof row[k]==='string'&&row[k].trim())||!/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(row.reviewed_at)||!Number.isFinite(Date.parse(row.reviewed_at))||row.expected_status==='resolved'&&(!row.expected_service||!row.expected_entity_type))throw Error('incomplete or duplicate independent label');seen.add(domain);return{...row,domain};});
++}
++export function scoreIndependentLabels(labels,names,results,previousResults=null){
++ const input=new Map(names.map((name,i)=>[normalizeDqiDomain(name),i]));let reviewed=0,correct=0,predicted=0,correctPredicted=0,negative=0,falsePositive=0,changedLabeled=0,changedWrong=0;
++ for(const label of labels){const i=input.get(label.domain);if(i===undefined)continue;const result=results[i];reviewed++;const exact=result.status===label.expected_status&&(result.status!=='resolved'||result.primary_service===label.expected_service&&result.primary_entity_type===label.expected_entity_type);if(exact)correct++;
++  if(result.status==='resolved'){predicted++;if(exact)correctPredicted++;}if(label.expected_status==='unmatched'){negative++;if(result.status==='resolved')falsePositive++;}
++  const old=previousResults?.[i];if(old&&result.status==='resolved'&&(old.status!==result.status||old.primary_service!==result.primary_service||old.primary_entity_type!==result.primary_entity_type)){changedLabeled++;if(!exact)changedWrong++;}
++ }
++ const fraction=(n,d)=>d?Math.round(n/d*100000)/1000:null;
++ return{status:'COMPUTED_FROM_OPERATOR_SUPPLIED_HOLDOUT',reviewed,correct,predicted_resolved:predicted,precision_pct:fraction(correctPredicted,predicted),negative_labels:negative,false_positive: falsePositive,false_positive_pct:fraction(falsePositive,negative),changed_labeled_predictions:changedLabeled,new_rule_misassignment:changedWrong,new_rule_misassignment_pct:fraction(changedWrong,changedLabeled),limitation:'Operator attests independence and label truth; tool does not certify real-QNAP origin or automatically grant PASS. No domains or reviewer names in this summary.'};
++}
+diff --git a/dqi-manager.mjs b/dqi-manager.mjs
+index c8be229..42e702d 100644
+--- a/dqi-manager.mjs
++++ b/dqi-manager.mjs
+@@ -8,9 +8,9 @@ import { readGithubSyncReceipt, githubSyncFailure } from './dqi-sync-status.mjs'
+ import {syncDqiFromGitHub} from './dqi-github-source.mjs';
+ export const DQI_CONTROL_PATH='/api/internal/dqi-intelligence';
+ export function createDqiManager({paths,storageRoot,sources={},eligible=false,githubPreview=false,githubRoot='/data/dqi-github',githubTokenFile='/data/dqi-github.token',githubProfile='cn-priority',githubDataVersion='0.3.3',requestTimeoutMs=1000,loadTimeoutMs=5000,workerUrl=new URL('./dqi-reader-worker.mjs',import.meta.url),githubSyncImpl=syncDqiFromGitHub,githubReceiptImpl=readGithubSyncReceipt}={}){
+-  const expectedRoot=githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
++  const expectedRoot=githubDataVersion==='0.4.1'?'/data/dqi-github/v041':githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
+   const localGitHub=githubPreview===true&&process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'
+-    &&['0.3.3','0.4.0'].includes(githubDataVersion)&&githubRoot===expectedRoot&&storageRoot===expectedRoot+'/managed'
++    &&['0.3.3','0.4.0','0.4.1'].includes(githubDataVersion)&&githubRoot===expectedRoot&&storageRoot===expectedRoot+'/managed'
+     &&sources['cn-priority']===expectedRoot+'/cn-priority'&&sources.full===expectedRoot+'/full';
+   const isolatedAllowed=eligible&&process.env.DQI_ISOLATED_TEST==='1'&&storageRoot&&isolatedStorage([...paths,storageRoot+'/pointer.json']);
+   const allowed=Boolean(localGitHub||isolatedAllowed);
+diff --git a/dqi-reader-worker.mjs b/dqi-reader-worker.mjs
+index 7db4fdc..8a2a87d 100644
+--- a/dqi-reader-worker.mjs
++++ b/dqi-reader-worker.mjs
+@@ -35,12 +35,12 @@ function enable(profile){
+     for(const name of ['candidate-bundle.json',...inventory]){
+       const dest=path.join(stage,name);mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});cpSync(path.join(sources[profile],name),dest);
+     }
+-    candidate=openCandidateForIsolatedTest({bundleRoot:stage,profile,isolated:!githubPreview,allowUnsignedCandidate:!githubPreview,githubPreview});
+     const old=pointer||stateFile();
+-    if(old?.active?.profile===profile&&old.active.updatedAt&&Date.parse(candidate.metadata.updatedAt)<Date.parse(old.active.updatedAt))fail('DQI_VERSION_ROLLBACK');
+     const release=profile+'-'+randomUUID(),target=path.join(releases,release);renameSync(stage,target);
+-    // Reopen from the final immutable location; the active reader never points at staging.
+-    candidate.close();candidate=openCandidateForIsolatedTest({bundleRoot:target,profile,isolated:!githubPreview,allowUnsignedCandidate:!githubPreview,githubPreview});
++    // Verify the final immutable copy exactly once, before the pointer or active reader changes.
++    try{candidate=openCandidateForIsolatedTest({bundleRoot:target,profile,isolated:!githubPreview,allowUnsignedCandidate:!githubPreview,githubPreview});}
++    catch(error){rmSync(target,{recursive:true,force:true});throw error;}
++    if(old?.active?.profile===profile&&old.active.updatedAt&&Date.parse(candidate.metadata.updatedAt)<Date.parse(old.active.updatedAt)){candidate.close();candidate=null;rmSync(target,{recursive:true,force:true});fail('DQI_VERSION_ROLLBACK');}
+     const next={format:'dqi-private-pointer-v1',active:{release,profile,classificationId:candidate.classification_id,updatedAt:candidate.metadata.updatedAt},previous:old?.active||null};
+     writePointer(next);
+     const previous=reader;reader=candidate;candidate=null;previous?.close();
+diff --git a/dqi-readonly-adapter.mjs b/dqi-readonly-adapter.mjs
+index d967a5d..83c24e1 100644
+--- a/dqi-readonly-adapter.mjs
++++ b/dqi-readonly-adapter.mjs
+@@ -1,11 +1,11 @@
+ /**
+- * DNS Query Intelligence v0.3.3 / v0.4.0 candidate evidence adapter (isolated candidate validation only).
++ * DNS Query Intelligence v0.3.3 / v0.4.0 / v0.4.1 candidate evidence adapter (isolated candidate validation only).
+  * Node.js 24+ native SQLite. No network, writes, app configuration, telemetry or risk scoring.
+  * The primary DNS Query UI integration must be reviewed against its full current source.
+  */
+ import { DatabaseSync } from 'node:sqlite';
+ import { createHash } from 'node:crypto';
+-import { readFileSync, lstatSync, realpathSync, statSync } from 'node:fs';
++import { readFileSync, lstatSync, realpathSync, statSync, openSync, readSync, closeSync } from 'node:fs';
+ import { join, resolve, sep } from 'node:path';
+ import { domainToASCII } from 'node:url';
+ import { isIP } from 'node:net';
+@@ -15,12 +15,15 @@ const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+ export const MAX_INPUT = 500;
+ const OFFLINE_VALIDATION=Symbol('read-only candidate validation; never a trusted classifier');
+ const APPROVED_IDS = Object.freeze({
+-  'cn-priority': ['dqi-class-30ced861406251cf2047932bcdf938dbee7309526bd7a0cb9846079004fb0a86', 'dqi-class-93926f4e33d674fd81e10f00b5e3d13062e36d7142077707174056962e5396e3'],
+-  full: ['dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d', 'dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d']
++  'cn-priority': ['dqi-class-b6889859ffdf67a7b487c6fbc7725faf60a5bf2ccd24094681dde2b7d6105e26', 'dqi-class-30ced861406251cf2047932bcdf938dbee7309526bd7a0cb9846079004fb0a86', 'dqi-class-93926f4e33d674fd81e10f00b5e3d13062e36d7142077707174056962e5396e3'],
++  full: ['dqi-class-0b5f0d5476ae2773a5fc9b7f3aff17533fd3316404e15310987accae5e19cb51', 'dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d', 'dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d']
+ });
+ 
+ function deny(code) { throw Object.assign(new Error(`DQI_${code}`), { code: `DQI_${code}` }); }
+ function digest(buf) { return createHash('sha256').update(buf).digest('hex'); }
++function fileDigest(file){const fd=openSync(file,'r'),hash=createHash('sha256'),buffer=Buffer.allocUnsafe(65536);try{let count;while((count=readSync(fd,buffer,0,buffer.length,null)))hash.update(buffer.subarray(0,count));return hash.digest('hex');}finally{closeSync(fd);}}
++function fileHeader(file){const fd=openSync(file,'r'),buffer=Buffer.alloc(20);try{readSync(fd,buffer,0,20,0);return buffer;}finally{closeSync(fd);}}
++
+ export const BUNDLE_FILES = Object.freeze([
+   'candidate-db/intelligence.sqlite','candidate-db/manifest.json',
+   'candidate-input/import-report.json','candidate-input/quality-report.json',
+@@ -150,18 +153,18 @@ export function inspectCandidateBundle(bundleRoot,profile) {
+     const entry=bundle.files[name];
+     if(!Number.isSafeInteger(entry?.bytes)||entry.bytes<0||!HEX64.test(entry.sha256))deny('INVALID_FILE_MANIFEST');
+     bytes+=entry.bytes;if(bytes>64*1024*1024)deny('BUNDLE_SIZE');
+-    const data=readFileSync(safeFile(root,name));
+-    if(data.length!==entry.bytes||digest(data)!==entry.sha256)deny('BUNDLE_HASH_MISMATCH');
++    const file=safeFile(root,name);
++    if(statSync(file).size!==entry.bytes||fileDigest(file)!==entry.sha256)deny('BUNDLE_HASH_MISMATCH');
+   }
+   const manifest=parseJSON(root,'candidate-db/manifest.json'),mapping=parseJSON(root,'profile/mapping.json');
+   const profileReport=parseJSON(root,'profile/profile-report.json'),policy=parseJSON(root,'profile/import-policy.json');
+   const purposes=parseJSON(root,'profile/purposes.json'),hierarchy=parseJSON(root,'profile/service-hierarchy.json');
+   const imported=parseJSON(root,'candidate-input/import-report.json'),quality=parseJSON(root,'candidate-input/quality-report.json');
+-  if(manifest.schema_version!==(reviewed?3:2)||manifest.version!==(reviewed?'0.4.0-candidate':'0.3.3-candidate')||manifest.sample_data_only!==true
++  if(manifest.schema_version!==(reviewed?3:2)||!(reviewed?['0.4.0-candidate','0.4.1-candidate']:['0.3.3-candidate']).includes(manifest.version)||manifest.sample_data_only!==true
+       ||manifest.build_id!==bundle.build_id||manifest.content_sha256!==bundle.content_sha256||manifest.record_count!==bundle.record_count
+       ||!Number.isFinite(Date.parse(manifest.created_at))||!Number.isSafeInteger(manifest.record_count)||manifest.record_count<1||manifest.record_count>50000)deny('MANIFEST_MISMATCH');
+-  const asset=manifest.assets?.[0],dbFile=safeFile(root,'candidate-db/intelligence.sqlite'),data=readFileSync(dbFile);
+-  if(manifest.assets.length!==1||asset?.name!=='intelligence.sqlite'||data.length!==asset.bytes||digest(data)!==asset.sha256)deny('DATABASE_HASH_MISMATCH');
++  const asset=manifest.assets?.[0],dbFile=safeFile(root,'candidate-db/intelligence.sqlite'),data=fileHeader(dbFile);
++  if(manifest.assets.length!==1||asset?.name!=='intelligence.sqlite'||bundle.files['candidate-db/intelligence.sqlite'].bytes!==asset.bytes||bundle.files['candidate-db/intelligence.sqlite'].sha256!==asset.sha256)deny('DATABASE_HASH_MISMATCH');
+   if(data.subarray(0,16).toString()!=='SQLite format 3\0'||data[18]!==1||data[19]!==1)deny('WAL_DATABASE_REJECTED');
+   for(const suffix of ['-wal','-shm','-journal']) { try { lstatSync(dbFile+suffix);deny('WAL_DATABASE_REJECTED'); } catch(e) {if(e.code!=='ENOENT')throw e;} }
+   if(hierarchy.schema_version!==1||!hierarchy.parents||Array.isArray(hierarchy.parents)||typeof hierarchy.parents!=='object')deny('TAXONOMY_SCHEMA');
+@@ -185,6 +188,11 @@ export function inspectCandidateBundle(bundleRoot,profile) {
+       ||canonicalJSON(policy)!==canonicalJSON(parseJSON(root,'candidate-input/import-policy.json'))
+       ||canonicalJSON(policy)!==canonicalJSON(imported.import_policy))deny('SOURCE_IDENTITY_MISMATCH');
+   if(reviewed){const license=parseJSON(root,'candidate-input/license-manifest.json');if(license.candidate_only!==true||license.sources.length!==1||license.sources[0].redistributable!==false||license.sources[0].notice_sha256!==digest(readFileSync(safeFile(root,'upstream/V2FLY-LICENSE'))))deny('SOURCE_IDENTITY_MISMATCH');}
++  if(manifest.version==='0.4.1-candidate'){
++    const reviews=identity.include_overrides,audit=reviews.source_review_manifest;
++    if(audit?.source_id!=='v2fly'||audit.license_id!=='MIT'||audit.upstream_commit!==bundle.source_commit||audit.new_external_sources_imported!==false||canonicalJSON(audit.allowed_profiles)!==canonicalJSON(['cn-priority','full'])||audit.notice_sha256!==bundle.files['upstream/V2FLY-LICENSE'].sha256||!audit.reviewer||!audit.decision)deny('SOURCE_IDENTITY_MISMATCH');
++    for(const review of [...Object.values(reviews.groups),...Object.values(reviews.domain_rules)])if((review.match_mode||review.reviewed_at===audit.reviewed_at)&&(review.match_mode!=='exact'||review.source_id!=='v2fly'||review.license_id!=='MIT'||review.upstream_commit!==bundle.source_commit||!review.reviewer||!review.decision||canonicalJSON(review.allowed_profiles)!==canonicalJSON(audit.allowed_profiles)))deny('SOURCE_IDENTITY_MISMATCH');
++  }
+   return {root,bundle,manifest,dbFile,reviewed,inventory,taxonomy:{parents:hierarchy.parents,taxonomy_sha256:taxonomyHash},profileReport};
+ }
+ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,allowUnsignedCandidate=false,githubPreview=false,offlinePermit}={}) {
+@@ -192,11 +200,12 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
+   // GitHub preview mode only adds service attribution, never policy or risk scores.
+   const realRoot=typeof bundleRoot==='string'?realpathSync(bundleRoot):'';
+   const localGitHub=(githubPreview===true&&process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'
+-    &&(realRoot==='/data/dqi-github/cn-priority'||realRoot==='/data/dqi-github/full'||realRoot==='/data/dqi-github/v040/full'||realRoot==='/data/dqi-github/v040/cn-priority'
+-      ||/^\/data\/dqi-github\/(?:v040\/)?(?:managed\/(?:releases\/[A-Za-z0-9_-]+|\.staging-[A-Za-z0-9_-]+)|\.staging-[A-Za-z0-9_-]+)$/.test(realRoot)));
++    &&(realRoot==='/data/dqi-github/cn-priority'||realRoot==='/data/dqi-github/full'||realRoot==='/data/dqi-github/v040/full'||realRoot==='/data/dqi-github/v040/cn-priority'||realRoot==='/data/dqi-github/v041/full'||realRoot==='/data/dqi-github/v041/cn-priority'
++      ||/^\/data\/dqi-github\/(?:v04[01]\/)?(?:managed\/(?:releases\/[A-Za-z0-9_-]+|\.staging-[A-Za-z0-9_-]+)|\.staging-[A-Za-z0-9_-]+)$/.test(realRoot)));
+   const isolatedAllowed=isolated&&allowUnsignedCandidate&&process.env.DQI_ISOLATED_TEST==='1';
+   if(!isolatedAllowed&&!localGitHub&&offlinePermit!==OFFLINE_VALIDATION)deny('PRODUCTION_REJECTED');
+   const {bundle,manifest,dbFile,taxonomy,reviewed,inventory}=inspectCandidateBundle(bundleRoot,profile);
++  if(localGitHub){const expected=realRoot.startsWith('/data/dqi-github/v041/')?'0.4.1-candidate':realRoot.startsWith('/data/dqi-github/v040/')?'0.4.0-candidate':'0.3.3-candidate';if(manifest.version!==expected)deny('GITHUB_PROFILE_VERSION_MISMATCH');}
+   const taxonomyHash=taxonomy.taxonomy_sha256;
+   const db=new DatabaseSync(dbFile,{readOnly:true,allowExtension:false});
+   try {
+@@ -220,9 +229,10 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
+     if(reviewed){
+       const registry=parseJSON(realpathSync(bundleRoot),'profile/service-roles.json'),inventory=parseJSON(realpathSync(bundleRoot),'upstream/SOURCE-FILES.json'),license=parseJSON(realpathSync(bundleRoot),'candidate-input/license-manifest.json');
+       if(license.new_external_sources_imported!==false||license.sources[0].source_id!=='v2fly'||license.sources[0].license_id!=='MIT'||license.sources[0].upstream_version!==bundle.source_commit||registry.schema_version!==1||inventory.format!=='dqi-upstream-files-v1')deny('SOURCE_IDENTITY_MISMATCH');
+-      const provenance=db.prepare('SELECT i.service,p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON i.id=p.indicator_id').all();
+-      if(provenance.length!==count)deny('SQLITE_SCHEMA');
+-      for(const row of provenance){const role=registry.services[row.service];if(!role||role.entity_type!==row.entity_type||role.provider!==row.provider||!row.reviewed_at||!row.review_note||!HEX64.test(row.rule_sha256)||inventory.files['data/'+row.origin_group]?.sha256!==row.source_sha256)deny('SOURCE_IDENTITY_MISMATCH');}
++      const provenance=db.prepare('SELECT i.service,p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON i.id=p.indicator_id').iterate();
++      let provenanceCount=0;
++      for(const row of provenance){provenanceCount++;const role=registry.services[row.service];if(!role||role.entity_type!==row.entity_type||role.provider!==row.provider||!row.reviewed_at||!row.review_note||!HEX64.test(row.rule_sha256)||inventory.files['data/'+row.origin_group]?.sha256!==row.source_sha256)deny('SOURCE_IDENTITY_MISMATCH');}
++      if(provenanceCount!==count)deny('SQLITE_SCHEMA');
+     }
+     const content=semanticIdentity(db,manifest.psl_sha256,reviewed);
+     if(content!==manifest.content_sha256||'dqi-'+content.slice(0,20)!==manifest.build_id)deny('CONTENT_IDENTITY_MISMATCH');
+@@ -234,11 +244,13 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
+     if(!normalized)return {domain:null,status:'invalid',primary_service:null,primary_category:null,purpose:'unknown',associated_services:[],strongest_services:[],matched_evidence_count:0,unique_service_count:0,threat_evidence_count:0,taxonomy_sha256:taxonomyHash,...(includeEvidence?{evidence:[]}: {})};
+     const labels=normalized.split('.'),suffixes=labels.slice(0,-1).map((_,i)=>labels.slice(i).join('.'));
+     const n=suffixes.length;
+-    const provenance=reviewed?',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256':'',join=reviewed?' JOIN indicator_provenance p ON p.indicator_id=indicators.id':'';
+-    if(!statements.has(n))statements.set(n,db.prepare(`SELECT domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref${provenance}
++    const key=n+':'+(includeEvidence?'raw':'resolution');
++    const provenance=reviewed?(includeEvidence?',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256':',p.origin_group,p.entity_type,p.provider'):'',join=reviewed?' JOIN indicator_provenance p ON p.indicator_id=indicators.id':'';
++    const columns=includeEvidence?'domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref':'domain,match_mode,evidence_kind,category,service,purpose';
++    if(!statements.has(key))statements.set(key,db.prepare(`SELECT ${columns}${provenance}
+       FROM indicators${join} WHERE domain IN (${suffixes.map(()=>'?').join(',')}) AND (match_mode='suffix' OR (match_mode='exact' AND domain=?))
+       AND (expires_at IS NULL OR expires_at>=?) ORDER BY LENGTH(domain) DESC,evidence_kind,source_id`));
+-    const evidence=statements.get(n).all(...suffixes,normalized,asOf).map(e=>({...e,purpose:e.domain===normalized?e.purpose:'unknown'}));
++    const evidence=statements.get(key).all(...suffixes,normalized,asOf).map(e=>({...e,purpose:e.domain===normalized?e.purpose:'unknown'}));
+     return {...resolveDqiEvidence(normalized,evidence,taxonomy),...(includeEvidence?{evidence}: {})};
+   }
+   return Object.freeze({profile,classification_id:bundle.classification_id,taxonomy_sha256:taxonomyHash,
+diff --git a/package.json b/package.json
+index fac3472..dcc3e54 100644
+--- a/package.json
++++ b/package.json
+@@ -3,7 +3,7 @@
+   "version": "4.11.27",
+   "private": true,
+   "type": "module",
+-  "description": "Technitium DNS 中文查询台 v4.11.27（R3.1 三端图形化与 DQI v0.4.0 候选归属）",
++  "description": "Technitium DNS 中文查询台 v4.11.27（R3.2 全局三端 UI 与 DQI v0.4.1 候选归属）",
+   "scripts": {
+     "build": "vite build",
+     "start": "node server.mjs",
+diff --git a/release-assets.mjs b/release-assets.mjs
+index 2b9cb0d..262e7b5 100644
+--- a/release-assets.mjs
++++ b/release-assets.mjs
+@@ -1,5 +1,7 @@
+ import { existsSync, readFileSync, readdirSync } from "node:fs";
+ import path from "node:path";
++import { createHash } from 'node:crypto';
++import { sourceFingerprint } from './build-fingerprint.mjs';
+ import { fileURLToPath } from "node:url";
+ 
+ export function validateReleaseAssets(root = process.cwd()) {
+@@ -29,6 +31,13 @@ export function validateReleaseAssets(root = process.cwd()) {
+ 
+   const bundle = readFileSync(path.join(publicDirectory, "assets", expected.js), "utf8");
+   if (!bundle.includes(`v${version}`)) throw new Error(`production JS 未包含运行版本 v${version}`);
++  if(existsSync(path.join(root,'build-fingerprint.mjs'))){
++    const info=JSON.parse(readFileSync(path.join(publicDirectory,'build.json'),'utf8'));
++    if(info.version!=='v'+version||!/^r32-[a-f0-9]{12}$/.test(info.buildRevision)||info.buildRevision!=='r32-'+info.uiRevision)throw Error('构建指纹无效');
++    for(const name of ['index.html','assets/'+expected.js,'assets/'+expected.css])if(createHash('sha256').update(readFileSync(path.join(publicDirectory,name))).digest('hex')!==info.assets[name])throw Error('构建资产 SHA 不一致：'+name);
++    if(!index.includes('?rev='+info.uiRevision)||!bundle.includes(info.buildRevision))throw Error('UI 与健康元数据构建身份不一致');
++    if(existsSync(path.join(root,'src'))&&sourceFingerprint(root).buildRevision!==info.buildRevision)throw Error('public/ 与实际源码指纹不一致');
++  }
+   return { version, ...expected };
+ }
+ 
+diff --git a/server.mjs b/server.mjs
+index 19e3534..47eaa21 100644
+--- a/server.mjs
++++ b/server.mjs
+@@ -1,3 +1,4 @@
++import { readBuildInfo } from './build-fingerprint.mjs';
+ import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
+ import http from "node:http";
+ import { createHash, timingSafeEqual } from "node:crypto";
+@@ -36,6 +37,7 @@ const SETTINGS_SNAPSHOT_LIMIT = 10;
+ const SQLITE_SCHEMA_VERSION = 4111;
+ const ROOT = path.dirname(fileURLToPath(import.meta.url));
+ const PUBLIC_DIR = path.join(ROOT, "public");
++const BUILD_INFO = readBuildInfo(ROOT);
+ const STATIC_FILE_CACHE = new Map();
+ const SERVICE_HEARTBEAT_INTERVAL_MS = 60 * 1000;
+ const SERVICE_GAP_THRESHOLD_MS = 2 * 60 * 1000;
+@@ -3467,7 +3469,7 @@ export function createAppServer(options = {}) {
+   });
+   const dqiOptions = options.dqi || {};
+   const githubDataVersion=process.env.DQI_GITHUB_DATA_VERSION||'0.3.3';
+-  const githubRoot=githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
++  const githubRoot=githubDataVersion==='0.4.1'?'/data/dqi-github/v041':githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
+   const dqiManager = createDqiManager({
+     paths: [configPath,logDatabasePath,archiveDirectory],
+     storageRoot: dqiOptions.storageRoot ?? (process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?githubRoot+'/managed':process.env.DQI_STORAGE_ROOT),
+@@ -3490,7 +3492,7 @@ export function createAppServer(options = {}) {
+     const requestUrl = new URL(request.url || "/", "http://localhost");
+ 
+     if (requestUrl.pathname === "/healthz") {
+-      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION });
++      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, candidate: BUILD_INFO.candidate });
+       return;
+     }
+ 
+@@ -3529,7 +3531,7 @@ export function createAppServer(options = {}) {
+       }
+ 
+       if(requestUrl.pathname===LOCAL_VALIDATION_PATH){
+-        try{const result=await localValidation.run(request,response);if(!response.destroyed)sendJson(response,200,result);}
++        try{const result=await localValidation.run(request,response);if(!response.destroyed)sendJson(response,200,{...result,buildRevision:BUILD_INFO.buildRevision,uiRevision:BUILD_INFO.uiRevision});}
+         catch(error){if(!response.destroyed)sendJson(response,error.statusCode||500,{error:'本地聚合未完成',code:error.code||'DQI_LOCAL_EXPORT_FAILED'});}return;
+       }
+       if (requestUrl.pathname === "/api/dqi/status" && request.method === "GET") {
+@@ -3573,6 +3575,7 @@ export function createAppServer(options = {}) {
+           version: APP_VERSION,
+           apiVersion: API_VERSION,
+           schemaVersion: SQLITE_SCHEMA_VERSION,
++          buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, candidate: BUILD_INFO.candidate,
+           startedAt: serviceStartedAt,
+           uptimeSeconds: Math.max(0, Math.round((Date.now() - new Date(serviceStartedAt).getTime()) / 1000)),
+           storage: "duckdb-parquet",
+diff --git a/src/App.svelte b/src/App.svelte
+index 4c360eb..dbbb453 100644
+--- a/src/App.svelte
++++ b/src/App.svelte
+@@ -8,7 +8,7 @@
+   import NavGlyph from "./components/NavGlyph.svelte";
+   import Settings from "./components/Settings.svelte";
+   import ThemeGlyph from "./components/ThemeGlyph.svelte";
+-  import { APP_VERSION } from "./lib/version";
++  import { APP_VERSION, BUILD_REVISION } from "./lib/version";
+   import { preloadMaintenance } from "./lib/maintenance-cache";
+   import type { BehaviorViewState } from "./lib/behavior-state";
+   import { normalizeSettingsTab, resolveSettingsDirtyReport, resolveSettingsTabChange, type SettingsTab } from "./lib/settings-navigation";
+@@ -590,7 +590,7 @@
+       />{/if}
+     </main>
+ 
+-    <footer class="app-footer"><span>DNS 查询台 {APP_VERSION}</span><span>查询 · 统计 · 维护</span></footer>
++    <footer class="app-footer"><span>DNS 查询台 {APP_VERSION} · {BUILD_REVISION}</span><span>查询 · 统计 · 维护</span></footer>
+   </div>
+ </div>
+ 
+diff --git a/src/app.css b/src/app.css
+index 7797eae..8822165 100644
+--- a/src/app.css
++++ b/src/app.css
+@@ -11,7 +11,7 @@
+   --border-strong: #cbd8e6;
+   --text: #182338;
+   --text-soft: #465970;
+-  --muted: #6b7b91;
++  --muted: #52657a;
+   --primary: #1684e8;
+   --primary-soft: #e7f3ff;
+   --green: #24b882;
+@@ -44,7 +44,7 @@
+   --border-strong: #2b4058;
+   --text: #e5edf8;
+   --text-soft: #bdcadd;
+-  --muted: #8ea1b8;
++  --muted: #9fb1c7;
+   --primary: #4aa8ff;
+   --primary-soft: #102d47;
+   --green: #3ac99a;
+@@ -68,7 +68,7 @@
+     color: #e5edf8;
+     background: #08111d;
+     --bg: #08111d; --surface: #0d1826; --surface-2: #111f2f; --surface-3: #18283a;
+-    --border: #203247; --border-strong: #2b4058; --text: #e5edf8; --text-soft: #bdcadd; --muted: #8ea1b8; --primary: #4aa8ff;
++    --border: #203247; --border-strong: #2b4058; --text: #e5edf8; --text-soft: #bdcadd; --muted: #9fb1c7; --primary: #4aa8ff;
+     --primary-soft: #102d47; --green: #3ac99a; --red: #f06a79; --red-soft: #351d28;
+     --amber: #e9ad43; --amber-soft: #382d19; --purple: #a38bef; --purple-soft: #241f3e;
+     --shadow: none; --shadow-soft: 0 2px 8px rgba(0, 0, 0, .12); --shadow-float: 0 28px 78px rgba(0, 0, 0, .48);
+diff --git a/src/components/Behavior.svelte b/src/components/Behavior.svelte
+index b64ad0e..ac1d4bc 100644
+--- a/src/components/Behavior.svelte
++++ b/src/components/Behavior.svelte
+@@ -1,4 +1,6 @@
+ <script lang="ts">
++  import PageHeading from "./ui/PageHeading.svelte";
++  import UiState from "./ui/UiState.svelte";
+   import { onMount } from "svelte";
+   import BehaviorVisual from "./BehaviorVisual.svelte";
+   import RecognitionBasis from "./RecognitionBasis.svelte";
+@@ -283,6 +285,7 @@
+ </script>
+ 
+ <section class="page behavior-page">
++  <PageHeading title="设备行为" eyebrow="BEHAVIOR" description="从服务、基础设施和历史变化理解设备，DNS 关联不等于访问内容。"/>
+   {#if loading}
+     <div class="loading-state">正在按设备建立行为画像…</div>
+   {:else if error}
+@@ -371,7 +374,7 @@
+       </div>
+       <div bind:this={detailScroll} id="behavior-detail-panel" class="behavior-detail-scroll" role="tabpanel" aria-labelledby={`behavior-tab-${detailTab}`}>
+         {#if detailTab === "overview"}
+-          <BehaviorVisual client={selected} {privacy} onOpenLogs={(domain)=>openLogs({domain})} onServices={()=>selectDetailTab("services")} onAnomalies={()=>selectDetailTab("anomalies")} />
++          {#key selected.clientIp+data.range.key+data.generatedAt}<BehaviorVisual client={selected} {privacy} windowLabel={data.range.label} comparisonLabel={data.range.comparisonLabel} onOpenLogs={(domain,extra={})=>openLogs({...extra,...(domain?{domain}:{})})} onServices={()=>selectDetailTab("services")} onAnomalies={()=>selectDetailTab("anomalies")} />{/key}
+           {#if selected.guardianEnabled}
+             <section class:attention={selected.guardian.attention} class="guardian-detail guardian-overview">
+               <header><div><h3>儿童守护摘要</h3><p>允许时段 {selected.guardian.allowedStart}–{selected.guardian.allowedEnd}</p></div><strong class:risk={selected.guardian.actualRiskRequests > 0} class:blocked-risk={selected.guardian.actualRiskRequests === 0 && selected.guardian.blockedRiskRequests > 0}>{selected.guardian.summary.headline}</strong></header>
+diff --git a/src/components/BehaviorVisual.svelte b/src/components/BehaviorVisual.svelte
+index 988cc5f..058fc71 100644
+--- a/src/components/BehaviorVisual.svelte
++++ b/src/components/BehaviorVisual.svelte
+@@ -1,41 +1,83 @@
+ <script lang="ts">
+- import {number} from '../lib/api';
++ import {number,localTime} from '../lib/api';
+  import {displayDomain} from '../lib/privacy';
+- import {dqiClientSamples,summarizeDqiSamples} from '../lib/dqi';
+  import RecognitionBasis from './RecognitionBasis.svelte';
+- let {client,privacy=false,onOpenLogs=()=>undefined,onServices=()=>undefined,onAnomalies=()=>undefined}:
+- {client:any;privacy?:boolean;onOpenLogs?:(domain:string)=>void;onServices?:()=>void;onAnomalies?:()=>void}=$props();
++ import DqiAttribution from './DqiAttribution.svelte';
++ import UiPanel from './ui/UiPanel.svelte';
++ import UiMetric from './ui/UiMetric.svelte';
++ import UiState from './ui/UiState.svelte';
++ import ProfileGlyph from './ui/ProfileGlyph.svelte';
++ let {client,privacy=false,onOpenLogs=()=>undefined,onServices=()=>undefined,onAnomalies=()=>undefined,windowLabel='当前窗口',comparisonLabel='历史可比窗口'}:
++ {client:any;privacy?:boolean;onOpenLogs?:(domain?:string,extra?:Record<string,unknown>)=>void;onServices?:()=>void;onAnomalies?:()=>void;windowLabel?:string;comparisonLabel?:string}=$props();
++ let selected=$state('services');
+  const c=$derived(client.current||{}),base=$derived(client.baseline||{});
+- const valid=$derived(['total','actual','blocked'].every(k=>Number.isFinite(c[k])&&c[k]>=0)&&c.actual+c.blocked===c.total);
+- const ratio=$derived(valid&&c.total>0?c.actual/c.total*100:0);
+- const services=$derived((client.serviceGroups?.online||client.services||[]).filter((s:any)=>s.actual>0&&s.known&&!s.infrastructure).slice(0,6));
+- const infrastructure=$derived((client.serviceGroups?.infrastructure||[]).slice(0,3));
+- const rows=$derived(dqiClientSamples(client)),quality=$derived(summarizeDqiSamples(rows));
++ const services=$derived((client.serviceGroups?.online??(client.services||[]).filter((s:any)=>s.known&&!s.infrastructure&&!['ad_domain','analytics','telemetry'].includes(s.role))).filter((s:any)=>s.actual>0));
++ const infrastructure=$derived((client.serviceGroups?.infrastructure??(client.services||[]).filter((s:any)=>s.infrastructure)).filter((s:any)=>s.actual>0));
++ const serviceTotal=$derived(services.reduce((n:number,s:any)=>n+Number(s.actual||0),0));
++ const infrastructureTotal=$derived(infrastructure.reduce((n:number,s:any)=>n+Number(s.actual||0),0));
+  const maximum=$derived(Math.max(c.actual||0,base.expectedActualQueries||0,1));
+- const pct=(v:number)=>`${((Number(v)||0)*100).toFixed(1)}%`;
+- const serviceName=(s:any)=>s.source==='learned'?`可能关联 ${s.associationService||s.service}`:privacy&&!s.known?displayDomain(s.service,true):s.service;
++ const hasBaseline=$derived(Number.isFinite(base.expectedActualQueries));
++ const pct=(v:any)=>Number.isFinite(v)?`${(v*100).toFixed(1)}%`:'—';
++ const serviceName=(s:any)=>privacy&&!s.known?displayDomain(s.service,true):s.source==='learned'?`可能关联 ${s.associationService||s.service}`:s.service;
++ const sections=$derived([
++  {id:'services',title:'网站与服务',value:number(serviceTotal),unit:'次实际解析',hint:`${services.length} 个展示服务 · 有界正式分组`,tone:'blue'},
++  {id:'infrastructure',title:'云 / CDN / 系统',value:number(infrastructureTotal),unit:'次实际解析',hint:'独立基础设施分组',tone:'purple'},
++  {id:'history',title:'与历史相比',value:hasBaseline?`${number(c.actual)} / ${number(base.expectedActualQueries)}`:'基线不足',unit:hasBaseline?'当前 / 可比预期':'',hint:comparisonLabel,tone:'teal'},
++  {id:'domains',title:'新域名',value:number(c.newDomains),unit:'个首次观测域名',hint:`行为新域名率 ${pct(c.behaviorActualNewDomainRate??c.actualNewDomainRate)}`,tone:'amber'},
++  {id:'guardian',title:'儿童守护',value:client.guardianEnabled?(client.guardian?.attention?'有关注项':'已启用'):'未启用',unit:client.guardianEnabled?`实际风险 ${number(client.guardian?.actualRiskRequests)} 次`:'按原设备配置',hint:'仅使用原守护决策',tone:'purple'},
++  {id:'anomalies',title:'异常 / 失败',value:pct(c.failureRate),unit:'失败率 · 原实际解析分母',hint:`NXDOMAIN ${pct(c.nxDomainRate)} · 慢查询 ${pct(c.slowRate)}`,tone:'rose'}
++ ]);
++ const active=$derived(sections.find(s=>s.id===selected)||sections[0]);
++ const activeServices=$derived(selected==='infrastructure'?infrastructure:services);
++ const keys=['services','infrastructure','history','domains','guardian','anomalies'];
++ function choose(id:string){selected=id;}
++ function keyboard(event:KeyboardEvent,index:number){
++  const step=['ArrowRight','ArrowDown'].includes(event.key)?1:['ArrowLeft','ArrowUp'].includes(event.key)?-1:0;
++  if(!step&&!['Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?5:(index+step+6)%6;selected=keys[next];
++  (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>('.profile-zone')[next]?.focus();
++ }
+ </script>
+-<div class="behavior-visual">
+- <section class="visual-kpis" aria-label="行为核心指标">
+-  <article><small>DNS 请求</small><strong>{number(c.total)}</strong><span>当前统计窗口</span></article>
+-  <article><small>实际解析</small><strong>{valid?number(c.actual):'—'}</strong><span>请求减策略拦截</span></article>
+-  <article><small>策略拦截</small><strong>{number(c.blocked)}</strong><span>DNS 策略结果</span></article>
+-  <article><small>失败 / NXDOMAIN</small><strong>{pct(c.failureRate)} / {pct(c.nxDomainRate)}</strong><span>沿用原实际解析分母</span></article>
+- </section>
+- <div class="visual-primary-grid">
+-  <section class="visual-card"><header><h3>DNS 请求构成</h3><small>按请求次数</small></header>
+-   {#if valid&&c.total>0}<div class="visual-composition"><div class="visual-ring" style={`--actual-angle:${ratio*3.6}deg`} role="img" aria-label={`实际解析 ${number(c.actual)}，策略拦截 ${number(c.blocked)}，总请求 ${number(c.total)}`}><div><strong>{ratio.toFixed(1)}%</strong><small>实际解析占请求</small></div></div><dl class="visual-legend"><div><dt>实际解析</dt><dd>{number(c.actual)}</dd></div><div><dt>策略拦截</dt><dd>{number(c.blocked)}</dd></div><div><dt>总请求</dt><dd>{number(c.total)}</dd></div></dl></div>{:else}<p class="visual-empty">暂无一致的请求构成数据</p>{/if}
+-   <p class="visual-note">两部分仅为 actual / blocked，不叠加缓存、递归或转发；不代表访问时长或网络流量。</p>
+-  </section>
+-  <section class="visual-card"><header><h3>主要网站与服务</h3><button onclick={onServices}>查看全部服务</button></header>
+-   <ol class="visual-ranks">{#each services as service}<li><div><strong>{serviceName(service)}</strong><b>{number(service.actual)} 次</b></div><div class="visual-track"><span style={`width:${c.actual>0?Math.min(100,service.actual/c.actual*100):0}%`}></span></div><small>正式聚合 · 占该设备实际解析 {c.actual>0?(service.actual/c.actual*100).toFixed(1):'0.0'}%</small><RecognitionBasis samples={service.samples||[]} descriptor={service} {privacy} {onOpenLogs}/></li>{:else}<li>没有已归属的主要服务，未知保持中性。</li>{/each}</ol>
+-   {#if infrastructure.length}<div class="visual-infrastructure"><h4>云 / CDN / 系统基础设施</h4>{#each infrastructure as service}<div><span>{serviceName(service)}</span><b>{number(service.actual)} 次</b></div>{/each}<p class="visual-note">与具体 App 分开展示，不据此判断用户主动使用。</p></div>{/if}
+-   {#if rows.length}<details class="visual-quality"><summary>代表域名样本匹配情况 · {quality.resolved}/{quality.sampledTotal}</summary><p>唯一候选 {quality.resolved} · 歧义 {quality.ambiguous} · 未匹配 {quality.unmatched} · 无效 {quality.invalid}</p><p>一致 {quality.agree} · 待核对 {quality.conflict} · 只有候选 {quality.candidateOnly}。此分母不是全量 DNS 覆盖率或准确率。</p></details>{/if}
+-  </section>
++<div class="behavior-visual behavior-portrait">
++ <div class="portrait-kpis visual-kpis" aria-label="行为核心指标">
++  <UiMetric label="DNS 请求" value={number(c.total)} detail={windowLabel}/><UiMetric label="实际解析" value={number(c.actual)} detail="请求减策略拦截" tone="blue"/>
++  <UiMetric label="策略拦截" value={number(c.blocked)} detail="DNS 策略结果" tone="purple"/><UiMetric label="失败 / NXDOMAIN" value={`${pct(c.failureRate)} / ${pct(c.nxDomainRate)}`} detail="沿用原实际解析分母"/>
+  </div>
+- <div class="visual-secondary-grid">
+-  <section class="visual-card"><header><h3>与历史相比</h3><small>可比窗口摘要</small></header>{#if Number.isFinite(base.expectedActualQueries)}<div class="visual-baseline"><div><span>当前实际解析</span><b>{number(c.actual)}</b><i style={`width:${Math.max(0,c.actual||0)/maximum*100}%`}></i></div><div><span>历史可比预期</span><b>{number(base.expectedActualQueries)}</b><i style={`width:${Math.max(0,base.expectedActualQueries||0)/maximum*100}%`}></i></div></div>{:else}<p class="visual-empty">暂无可比历史基线</p>{/if}<p class="visual-note">当前 API 未提供分时时间桶；仅比较真实汇总值，不绘制虚构小时趋势。</p><p>{client.interpretation?.changes?.[0]||'当前没有明显历史偏移。'}</p><button onclick={onAnomalies}>查看异常与偏移分</button></section>
+-  <section class="visual-card"><header><h3>新域名与关注事项</h3><small>沿用原统计与结论</small></header><div class="visual-insight-chips"><span>行为新域名 <b>{number(c.behaviorActualNewDomains??c.actualNewDomains)}</b></span><span>新域名率 <b>{pct(c.behaviorActualNewDomainRate??c.actualNewDomainRate)}</b></span></div><p>{client.interpretation?.attention?.[0]||'当前没有需要单独提示的项目。'}</p><p class="visual-note">未知域名不自动构成风险；候选归属不参与偏移分或儿童守护。</p></section>
++ <div class="portrait-workspace">
++  <div class="portrait-main">
++   <UiPanel title="行为画像总览" subtitle={`${windowLabel} DNS 行为 · 选择分区，切换下方详情`}>
++    <div class="profile-zones" role="group" aria-label="行为画像功能分区">
++     {#each sections as section,index}<button id={`profile-choice-${section.id}`} class={`profile-zone zone-${section.tone}`} class:chosen={selected===section.id} aria-pressed={selected===section.id} aria-controls="profile-main-detail" tabindex={selected===section.id?0:-1} onclick={()=>choose(section.id)} onkeydown={(event)=>keyboard(event,index)}>
++      <span class="zone-title"><ProfileGlyph kind={section.id}/><b>{section.title}</b><i aria-hidden="true">›</i></span><strong>{section.value}</strong><span class="zone-unit">{section.unit}</span><small>{section.hint}</small></button>
++     {/each}
++    </div>
++    <p class="portrait-scope">六个分区是功能入口，数量、单位与分母不同，不能相加；块面积仅由布局决定。服务排行来自 API 有界样本，不是全量覆盖率。</p>
++   </UiPanel>
++   <div id="profile-main-detail" class="profile-main-detail" role="region" aria-labelledby={`profile-choice-${selected}`} data-active-section={selected}>
++    <UiPanel title={active.title} subtitle={`${windowLabel} · ${active.unit}`}>
++     {#if selected==='services'||selected==='infrastructure'}
++      <p class="portrait-detail-note">{selected==='services'?'按原正式聚合的实际解析量排行；候选关联保留标识，不改正式服务计数。':'推送、系统更新、时间同步、CDN 与云服务不代表主动使用某个 App。'}</p>
++      <ol class="portrait-ranking visual-ranks">{#each activeServices.slice(0,8) as service,index}<li><div class="portrait-rank-heading"><span class="rank-initial" aria-hidden="true">{privacy&&!service.known?'?':String(service.service||'?').slice(0,1)}</span><strong>{serviceName(service)}</strong><b>{number(service.actual)} 次</b></div><div class="visual-track"><span style={`width:${c.actual>0?Math.min(100,service.actual/c.actual*100):0}%`}></span></div><small>占设备实际解析 {c.actual>0?(service.actual/c.actual*100).toFixed(1):'0.0'}% · 请求 {number(service.count)} / 拦截 {number(service.blocked)}</small>
++       <div class="portrait-samples">{#each (service.samples||[]).slice(0,2) as sample}<DqiAttribution dqi={sample.dqi} descriptor={service}/>{/each}</div>
++       <RecognitionBasis samples={service.samples||[]} descriptor={service} {privacy} onOpenLogs={(domain)=>onOpenLogs(domain)}/>
++      </li>{:else}<li><UiState title="当前分区没有服务样本" detail="未知保持中性；可到服务页查看全部原始分组。"/></li>{/each}</ol><button class="portrait-action" onclick={onServices}>查看全部服务</button>
++     {:else if selected==='history'}
++      {#if hasBaseline}<div class="visual-baseline"><div><span>当前实际解析</span><b>{number(c.actual)}</b><i style={`width:${Math.max(0,c.actual||0)/maximum*100}%`}></i></div><div><span>历史可比预期</span><b>{number(base.expectedActualQueries)}</b><i style={`width:${Math.max(0,base.expectedActualQueries)/maximum*100}%`}></i></div></div><p>{comparisonLabel}</p><p>{client.interpretation?.changes?.[0]||'当前没有明显历史偏移。'}</p>{:else}<UiState title="暂无可比历史基线" detail="积累足够数据后，继续使用原窗口比较。"/>{/if}
++      <p class="portrait-detail-note">当前 API 未提供分时时间桶；只展示真实汇总，不绘制虚构小时趋势。</p><button class="portrait-action" onclick={onAnomalies}>查看异常与偏移分</button>
++     {:else if selected==='domains'}
++      <div class="portrait-domain-summary"><span>新出现域名 <b>{number(c.newDomains)}</b></span><span>行为新域名 <b>{number(c.behaviorActualNewDomains??c.actualNewDomains)}</b></span><span>新域名率 <b>{pct(c.behaviorActualNewDomainRate??c.actualNewDomainRate)}</b></span></div>
++      <p class="portrait-detail-note">当前只展示 API 提供的有界样本，非全量域名；未知不等于风险。</p>
++      <ul class="portrait-domain-list">{#each (client.newDomains||[]).slice(0,8) as domain}<li><button onclick={()=>onOpenLogs(domain.domain)}><strong>{displayDomain(domain.domain,privacy)}</strong><span>{number(domain.actual)} 次实际解析 · 首次 {localTime(domain.firstSeenAt)}</span></button><DqiAttribution dqi={domain.dqi} descriptor={domain}/><RecognitionBasis samples={[domain]} descriptor={domain} {privacy} onOpenLogs={(name)=>onOpenLogs(name)}/></li>{:else}<li><UiState title="当前没有新域名样本"/></li>{/each}</ul>
++     {:else if selected==='guardian'}
++      {#if client.guardianEnabled}<p class="portrait-summary">{client.guardian?.summary?.headline}</p><div class="portrait-domain-summary"><span>时段外实际 <b>{number(client.guardian?.outsideScheduleActual)}</b></span><span>实际风险 <b>{number(client.guardian?.actualRiskRequests)}</b></span><span>风险已拦截 <b>{number(client.guardian?.blockedRiskRequests)}</b></span></div><p>允许时段 {client.guardian?.allowedStart}–{client.guardian?.allowedEnd}；候选 DQI 不参与判断。</p><p>{client.guardian?.summary?.conclusion}</p><button class="portrait-action" onclick={onAnomalies}>查看儿童守护依据</button>{:else}<UiState title="本设备未启用儿童守护" detail="沿用原设备配置，候选分类不会自动开启或改变守护。"/>{/if}
++     {:else}
++      <div class="portrait-domain-summary"><span>失败率 <b>{pct(c.failureRate)}</b></span><span>NXDOMAIN <b>{pct(c.nxDomainRate)}</b></span><span>慢查询 <b>{pct(c.slowRate)}</b></span></div>
++      {#if client.reasons?.length}<ul class="portrait-reasons">{#each client.reasons as reason}<li>{reason}</li>{/each}</ul>{:else}<UiState title="当前没有形成偏移原因"/>{/if}
++      <div class="portrait-log-actions"><button onclick={()=>onOpenLogs(undefined,{rcode:'ServerFailure'})}>失败查询</button><button onclick={()=>onOpenLogs(undefined,{diagnostic:'nxdomain_all'})}>NXDOMAIN</button><button onclick={()=>onOpenLogs(undefined,{diagnostic:'warning_slow'})}>慢查询</button></div><button class="portrait-action" onclick={onAnomalies}>查看判断依据</button>
++     {/if}
++    </UiPanel>
++   </div>
++  </div>
++  <aside class="portrait-context" aria-label="当前画像上下文"><UiPanel title="今天关注什么" subtitle={windowLabel}><p>{client.interpretation?.headline||'当前没有需要单独提示的项目。'}</p><p>{client.interpretation?.attention?.[0]||'继续观察原行为与守护结论。'}</p><dl><div><dt>当前实际解析</dt><dd>{number(c.actual)}</dd></div><div><dt>历史可比预期</dt><dd>{hasBaseline?number(base.expectedActualQueries):'—'}</dd></div></dl><p class="portrait-detail-note">DNS 关联不能证明访问内容、时长或用户主动打开 App。</p></UiPanel></aside>
+  </div>
+- <details class="visual-conclusion"><summary>原行为结论与说明</summary><p>{client.interpretation?.headline}</p>{#each client.interpretation?.activity||[] as line}<p>{line}</p>{/each}<p>{client.interpretation?.conclusion}</p></details>
++ <details class="visual-conclusion"><summary>原行为结论与说明</summary>{#each client.interpretation?.activity||[] as line}<p>{line}</p>{/each}<p>{client.interpretation?.conclusion}</p></details>
+ </div>
+diff --git a/src/components/Dashboard.svelte b/src/components/Dashboard.svelte
+index 95c92d7..f756269 100644
+--- a/src/components/Dashboard.svelte
++++ b/src/components/Dashboard.svelte
+@@ -1,4 +1,7 @@
+ <script lang="ts">
++  import UiMetric from "./ui/UiMetric.svelte";
++  import PageHeading from "./ui/PageHeading.svelte";
++  import UiState from "./ui/UiState.svelte";
+   import { onMount } from "svelte";
+   import { api, diagnosticLabels, latency, localTime, number } from "../lib/api";
+   import {
+@@ -478,6 +481,7 @@
+ </script>
+ 
+ <section class="page dashboard-page">
++  <PageHeading title="DNS 运行总览" eyebrow="OVERVIEW" description="指标、趋势与排行共享原统计窗口；点击查看对应 DNS 记录。"/>
+   {#if range === "custom"}
+     <div class="custom-range panel">
+       <label>开始时间<input type="datetime-local" bind:value={customFrom} /></label>
+@@ -516,10 +520,11 @@
+         <small class="dashboard-status-action">{dashboardStatus.level === "critical" ? "查看严重异常事件" : "查看当前维护状态"} →</small>
+       </button>
+       <div class="dashboard-core-metrics">
+-        <button onclick={() => logWindow()}><span>总查询</span><strong>{number(data.summary.total)}</strong><small>{data.range.label}</small></button>
+-        <button onclick={() => logWindow({ responseType: "NotBlocked" })}><span>实际解析</span><strong>{number(data.summary.actualQueries)}</strong><small>不含策略拦截</small></button>
+-        <button class="blocked" onclick={() => logWindow({ responseType: "Blocked" })}><span>策略拦截</span><strong>{number(data.summary.blocked)}</strong><small>{(data.summary.blockedRate * 100).toFixed(2)}%</small></button>
+-        <button class:healthy={Number(data.summary.dnsHealthyRate) === 1} class="health-rate" onclick={onOpenMaintenance}><span>DNS 健康率</span><strong>{data.summary.dnsHealthyRate === null ? "—" : `${(data.summary.dnsHealthyRate * 100).toFixed(2)}%`}</strong><small>查看维护状态</small></button>
++        <UiMetric label="总查询" value={number(data.summary.total)} detail={data.range.label} onSelect={()=>logWindow()}/>
++        <UiMetric label="实际解析" value={number(data.summary.actualQueries)} detail="不含策略拦截" tone="blue" onSelect={()=>logWindow({responseType:'NotBlocked'})}/>
++        <UiMetric label="策略拦截" value={number(data.summary.blocked)} detail={`${(data.summary.blockedRate*100).toFixed(2)}%`} tone="purple" onSelect={()=>logWindow({responseType:'Blocked'})}/>
++        <UiMetric label="DNS 健康率" value={data.summary.dnsHealthyRate===null?'—':`${(data.summary.dnsHealthyRate*100).toFixed(2)}%`} detail="查看维护状态" tone={Number(data.summary.dnsHealthyRate) === 1 ? 'teal' : 'neutral'} onSelect={onOpenMaintenance}/>
++
+       </div>
+     </section>
+ 
+diff --git a/src/components/Logs.svelte b/src/components/Logs.svelte
+index 4429098..9bb970b 100644
+--- a/src/components/Logs.svelte
++++ b/src/components/Logs.svelte
+@@ -1,4 +1,6 @@
+ <script lang="ts">
++  import PageHeading from "./ui/PageHeading.svelte";
++  import UiState from "./ui/UiState.svelte";
+   import { onMount } from "svelte";
+   import { api, diagnosticLabels, diagnosticOrder, latency, localTime, number } from "../lib/api";
+   import { clientLabel, displayAnswer, displayDomain, maskIp } from "../lib/privacy";
+@@ -394,7 +396,8 @@
+ </script>
+ 
+ <section class="page logs-page">
+-  <article class="panel filters" class:compact={compactFilters}>
++  <PageHeading title="日志查询" eyebrow="DNS RECORDS" description="保留完整检索与导出；统计排除项按原设置处理。"/>
++  <article class="panel filters query-workbench" class:compact={compactFilters}>
+     <div class="panel-title filter-title">
+       <div><h2>筛选条件</h2><p>搜索域名、IP、备注或应答；时间留空将查询全部日志。</p></div>
+       <div class="filter-title-actions">
+@@ -447,7 +450,7 @@
+ 
+   {#if error}<div class="notice error">{error}<button onclick={query}>重试</button></div>{/if}
+   {#if hasResults}
+-    <div class="logs-result-summary" aria-label="查询结果摘要">
++    <div class="logs-result-summary query-result-context" aria-label="查询结果摘要">
+       <div class="logs-result-facts">
+         <span><strong>{number(resultMode === "events" ? incidentResult?.stats?.events : result.stats.total)}</strong>{resultMode === "events" ? "个聚合事件" : "条匹配日志"}</span>
+         <span><strong>{number(resultMode === "events" ? incidentResult?.stats?.records : result.stats.clients)}</strong>{resultMode === "events" ? "原始次数" : "个客户端"}</span>
+diff --git a/src/components/Maintenance.svelte b/src/components/Maintenance.svelte
+index c8cfe40..2426e69 100644
+--- a/src/components/Maintenance.svelte
++++ b/src/components/Maintenance.svelte
+@@ -1,4 +1,6 @@
+ <script lang="ts">
++  import PageHeading from "./ui/PageHeading.svelte";
++  import UiState from "./ui/UiState.svelte";
+   import { onMount } from "svelte";
+   import { diagnosticLabels, latency, localTime, number } from "../lib/api";
+   import {
+@@ -314,6 +316,7 @@
+ </script>
+ 
+ <section class="page maintenance-page" aria-label="系统维护">
++  <PageHeading title="系统维护" eyebrow="DIAGNOSTICS" description="当前状态与历史分析分开观察，沿用原诊断规则。"/>
+   <nav class="context-tabs page-category-tabs maintenance-category-tabs" aria-label="系统维护分类">
+     {#each maintenanceSections as item}
+       <button
+@@ -333,7 +336,7 @@
+   {/if}
+ 
+   {#if currentError}<div class="notice error">{currentError}<button onclick={() => loadCurrent(false, true)}>重试</button></div>{/if}
+-  {#if initialLoading && !data}<div class="panel empty">正在读取诊断数据…</div>{/if}
++  {#if initialLoading && !data}<UiState kind="loading" title="正在读取诊断数据…" detail="当前与历史各自读取，保留原诊断口径。"/>{/if}
+ 
+   {#if data}
+     {#if activeSection === "current" && data.health}
+diff --git a/src/components/RecognitionBasis.svelte b/src/components/RecognitionBasis.svelte
+index d736ed1..11c7400 100644
+--- a/src/components/RecognitionBasis.svelte
++++ b/src/components/RecognitionBasis.svelte
+@@ -9,17 +9,23 @@
+   const rows=$derived([...new Map(samples.filter(s=>typeof s?.domain==='string').map(s=>[s.domain,s])).values()].slice(0,8));
+   const sample=$derived(rows.find(s=>s.domain===selected)||rows[0]);
+   let request:AbortController|null=null;const cache=new Map<string,any>();
++  let box:HTMLDetailsElement|undefined=$state();
++  const visible=$derived(rows.length>0&&(descriptor.known||rows.some(r=>r.dqi?.status==='resolved'||r.dqi?.matchedEvidenceCount>0)));
++  $effect(()=>{const scope=rows.map(r=>r.domain+'|'+r.dqi?.classificationId).join(';')+'|'+descriptor.service;
++    request?.abort();request=null;selected='';evidence=null;loading=false;error='';open=false;if(box)box.open=false;
++  });
+   async function read(){
+-    if(!sample?.dqi)return;const key=sample.dqi.classificationId+'|'+sample.domain;
++    if(!sample?.dqi)return;const key=sample.dqi.classificationId+'|'+sample.domain+'|'+new Date().toISOString().slice(0,10);
+     if(cache.has(key)){evidence=cache.get(key);return;}
+     request?.abort();const current=new AbortController();request=current;loading=true;error='';
+-    try{const value=await api<any>('/api/dqi/evidence',{method:'POST',body:JSON.stringify({domain:sample.domain})},current.signal);if(request===current){evidence=value;cache.set(key,value);}}
++    try{const value=await api<any>('/api/dqi/evidence',{method:'POST',body:JSON.stringify({domain:sample.domain})},current.signal);if(request===current){evidence=value;cache.set(key,value);if(cache.size>16)cache.delete(cache.keys().next().value);}}
+     catch(e:any){if(!current.signal.aborted)error=e?.message||'候选依据暂不可用';}finally{if(request===current)loading=false;}
+   }
+-  function choose(domain:string){request?.abort();selected=domain;evidence=null;loading=false;error='';}
+-  onDestroy(()=>request?.abort());
++  function toggle(event:Event){open=(event.currentTarget as HTMLDetailsElement).open;if(!open){request?.abort();request=null;loading=false;}}
++  function choose(domain:string){request?.abort();request=null;selected=domain;evidence=null;loading=false;error='';}
++  onDestroy(()=>{request?.abort();request=null;});
+ </script>
+-<details class="recognition-basis" ontoggle={(event)=>open=event.currentTarget.open}>
++{#if visible}<details bind:this={box} class="recognition-basis" ontoggle={toggle}>
+   <summary>{label}<span>来源、规则与 DNS 记录</span></summary>
+   {#if open}<div class="recognition-content">
+     <p>现有分类：{privacy&&!descriptor.known?'已隐藏服务域名':(descriptor.service||descriptor.label||'内置行为规则')}。原统计、评分与儿童守护继续使用原决策；DQI 未签名，仅作候选关联。</p>
+@@ -32,4 +38,4 @@
+       {#if evidence}<ul>{#each evidence.evidence||[] as row}<li><b>{row.service||'无具体服务'} · {row.entity_type||'未分层候选'}</b><span>{privacy?'已隐藏规则域名':row.domain} · {row.match_mode==='exact'?'精确匹配':'label 边界后缀匹配'}</span><small>来源 {row.source_id} · 子组 {row.origin_group||'旧数据未记录'}</small><small>{privacy?'已隐藏规则引用':row.upstream_ref}</small><small>{row.review_note||'旧候选数据，无独立复核说明'}</small></li>{:else}<li>无候选规则；未知与未匹配不代表危险。</li>{/each}</ul>{/if}
+     {:else}<p>此项目没有域名样本；判断说明见原偏移分、时段和统计分母。</p>{/if}
+   </div>{/if}
+-</details>
++</details>{/if}
+diff --git a/src/components/Settings.svelte b/src/components/Settings.svelte
+index ee8b0e0..3d92abd 100644
+--- a/src/components/Settings.svelte
++++ b/src/components/Settings.svelte
+@@ -1,4 +1,6 @@
+ <script lang="ts">
++  import PageHeading from "./ui/PageHeading.svelte";
++  import UiState from "./ui/UiState.svelte";
+   import DqiSettings from "./DqiSettings.svelte";
+   import { onMount } from "svelte";
+   import { api, apiWithTimeout, diagnosticLabels, diagnosticOrder, localTime, number } from "../lib/api";
+@@ -835,11 +837,12 @@
+ </script>
+ 
+ <section class="page settings-page">
++  <PageHeading title="系统设置" eyebrow="SETTINGS" description="按原五个设置分区管理，修改前后的反馈清晰可见。"/>
+   {#if message}<div class="notice success">{message}</div>{/if}
+   {#if error}<div class="notice error">{error}</div>{/if}
+   {#if partialLoadWarning}<div class="notice warning"><span>{partialLoadWarning}</span><button onclick={() => load(true)}>重新读取</button></div>{/if}
+   {#if loadingDetails && settings}<div class="settings-detail-loading" aria-live="polite">正在补充运行状态…</div>{/if}
+-  {#if loading}<div class="empty">正在读取设置…</div>
++  {#if loading}<UiState kind="loading" title="正在读取设置…" detail="等待本机配置；不会用空数据覆盖现有设置。"/>
+   {:else if settings}
+     <nav class="context-tabs page-category-tabs settings-category-tabs" aria-label="设置分类" data-active-tab={activeTab}>
+       {#each settingsTabs as item}
+diff --git a/src/components/ui/PageHeading.svelte b/src/components/ui/PageHeading.svelte
+new file mode 100644
+index 0000000..73c41ea
+--- /dev/null
++++ b/src/components/ui/PageHeading.svelte
+@@ -0,0 +1,5 @@
++<script lang="ts">
++ import type {Snippet} from 'svelte';
++ let {title,eyebrow='',description='',actions}:{title:string;eyebrow?:string;description?:string;actions?:Snippet}=$props();
++</script>
++<header class="ui-page-heading"><div>{#if eyebrow}<small>{eyebrow}</small>{/if}<h1>{title}</h1>{#if description}<p>{description}</p>{/if}</div>{#if actions}<div class="ui-heading-actions">{@render actions()}</div>{/if}</header>
+diff --git a/src/components/ui/ProfileGlyph.svelte b/src/components/ui/ProfileGlyph.svelte
+new file mode 100644
+index 0000000..23d5009
+--- /dev/null
++++ b/src/components/ui/ProfileGlyph.svelte
+@@ -0,0 +1,9 @@
++<script lang="ts">let {kind='services'}:{kind?:string}=$props();</script>
++<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++ {#if kind==='services'}<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>
++ {:else if kind==='infrastructure'}<path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5"/>
++ {:else if kind==='history'}<rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>
++ {:else if kind==='domains'}<path d="M3 11V3h8l10 10-8 8L3 11Z"/><circle cx="7" cy="7" r="1"/>
++ {:else if kind==='guardian'}<path d="m12 2 9 4v6c0 5-5 8-9 10-4-2-9-5-9-10V6l9-4Z"/><path d="m8 12 3 3 5-6"/>
++ {:else}<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3v1"/>{/if}
++</svg>
+diff --git a/src/components/ui/UiMetric.svelte b/src/components/ui/UiMetric.svelte
+new file mode 100644
+index 0000000..6945f96
+--- /dev/null
++++ b/src/components/ui/UiMetric.svelte
+@@ -0,0 +1,5 @@
++<script lang="ts">
++ let {label,value='—',detail='',unit='',tone='neutral',onSelect}:{label:string;value?:string|number;detail?:string;unit?:string;tone?:string;onSelect?:()=>void}=$props();
++</script>
++{#snippet content()}<span class="ui-metric-label">{label}</span><strong>{value}{#if unit}<small>{unit}</small>{/if}</strong><span class="ui-metric-detail">{detail}</span>{/snippet}
++{#if onSelect}<button class={`ui-metric ui-tone-${tone}`} onclick={onSelect}>{@render content()}<span class="ui-metric-arrow" aria-hidden="true">↗</span></button>{:else}<article class={`ui-metric ui-tone-${tone}`}>{@render content()}</article>{/if}
+diff --git a/src/components/ui/UiPanel.svelte b/src/components/ui/UiPanel.svelte
+new file mode 100644
+index 0000000..dc55234
+--- /dev/null
++++ b/src/components/ui/UiPanel.svelte
+@@ -0,0 +1,8 @@
++<script lang="ts">
++ import type {Snippet} from 'svelte';
++ let {title='',subtitle='',children,actions,tone='neutral',label=''}:{title?:string;subtitle?:string;children?:Snippet;actions?:Snippet;tone?:string;label?:string}=$props();
++</script>
++<section class={`ui-panel ui-tone-${tone}`} aria-label={label||title}>
++ {#if title}<header class="ui-panel-heading"><div><h3>{title}</h3>{#if subtitle}<p>{subtitle}</p>{/if}</div>{#if actions}<div class="ui-panel-actions">{@render actions()}</div>{/if}</header>{/if}
++ {@render children?.()}
++</section>
+diff --git a/src/components/ui/UiState.svelte b/src/components/ui/UiState.svelte
+new file mode 100644
+index 0000000..4f3bbe4
+--- /dev/null
++++ b/src/components/ui/UiState.svelte
+@@ -0,0 +1,6 @@
++<script lang="ts">
++ let {kind='empty',title='暂无数据',detail='',onRetry}:{kind?:string;title?:string;detail?:string;onRetry?:()=>void}=$props();
++</script>
++<div class={`ui-state ui-state-${kind}`} role={kind==='error'?'alert':'status'} aria-busy={kind==='loading'}>
++ <span class="ui-state-mark" aria-hidden="true">{kind==='error'?'!':kind==='loading'?'…':'○'}</span><div><strong>{title}</strong>{#if detail}<p>{detail}</p>{/if}</div>{#if onRetry}<button onclick={onRetry}>重试</button>{/if}
++</div>
+diff --git a/src/design-system.css b/src/design-system.css
+new file mode 100644
+index 0000000..6f04987
+--- /dev/null
++++ b/src/design-system.css
+@@ -0,0 +1,50 @@
++/* R3.2: semantic tokens shared by data-dense and graphical pages. No brand assets. */
++:root {
++ --font-xs:11px;--font-sm:12px;--font-base:14px;--font-lg:18px;--font-title:clamp(20px,2.8vw,28px);
++ --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;
++ --card-radius:16px;--control-radius:9px;--page-max:1440px;
++ --ink-link:#075c9b;--chart-blue:#0878bd;--chart-teal:#087f83;--chart-purple:#7950b4;--chart-amber:#936313;--chart-rose:#ad3d59;
++ --panel-shadow:0 8px 26px rgb(27 48 75 / 5%);--focus-ring:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent);
++}
++:root[data-theme="dark"] {--ink-link:#87caff;--chart-blue:#45b8ff;--chart-teal:#56d4c8;--chart-purple:#baa2ff;--chart-amber:#f0c471;--chart-rose:#ff9eaf;--panel-shadow:0 10px 32px rgb(0 0 0 / 18%);}
++@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink-link:#87caff;--chart-blue:#45b8ff;--chart-teal:#56d4c8;--chart-purple:#baa2ff;--chart-amber:#f0c471;--chart-rose:#ff9eaf;--panel-shadow:0 10px 32px rgb(0 0 0 / 18%);}}
++.page{max-width:var(--page-max);margin-inline:auto;container-type:inline-size;container-name:page;}
++.ui-page-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin:0 0 var(--space-5);padding:var(--space-2) 0 var(--space-4);border-bottom:1px solid var(--border);}
++.ui-page-heading h1{font-size:var(--font-title);line-height:1.3;margin:4px 0 7px;letter-spacing:-.025em;}.ui-page-heading p{margin:0;color:var(--text-soft);font-size:var(--font-sm);line-height:1.65;}.ui-page-heading small{color:var(--ink-link);font-size:10px;font-weight:700;letter-spacing:.14em;}.ui-heading-actions{display:flex;gap:8px;flex-wrap:wrap;}
++.ui-panel{min-width:0;padding:var(--space-4);border:1px solid var(--border-strong);border-radius:var(--card-radius);background:var(--surface);box-shadow:var(--panel-shadow);}
++.ui-panel-heading{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:var(--space-4);padding-bottom:12px;border-bottom:1px solid var(--border);}.ui-panel-heading h3{margin:0!important;font-size:16px;line-height:1.4;}.ui-panel-heading p{margin:6px 0 0;color:var(--text-soft);font-size:11px;line-height:1.6;}.ui-panel-actions{display:flex;gap:8px;}
++.ui-metric{--metric-accent:var(--chart-blue);position:relative;min-width:0;display:flex;flex-direction:column;gap:9px;align-items:flex-start;margin:0;padding:16px;border:1px solid var(--border);border-top:3px solid var(--metric-accent);border-radius:var(--card-radius);color:var(--text);background:var(--surface);box-shadow:var(--panel-shadow);text-align:left;}
++.ui-tone-blue{--metric-accent:var(--chart-blue)}.ui-tone-purple{--metric-accent:var(--chart-purple)}.ui-tone-teal{--metric-accent:var(--chart-teal)}.ui-tone-amber{--metric-accent:var(--chart-amber)}.ui-tone-rose{--metric-accent:var(--chart-rose)}
++.ui-metric-label,.ui-metric-detail{font-size:11px;line-height:1.5;color:var(--text-soft);}.ui-metric strong{font-size:clamp(20px,2.7cqw,30px);line-height:1.2;overflow-wrap:anywhere;}.ui-metric strong small{font-size:12px;margin-left:5px;font-weight:500;}.ui-metric-arrow{position:absolute;right:12px;top:10px;color:var(--ink-link);}
++button.ui-metric:hover{border-color:var(--primary);transform:translateY(-1px);}button.ui-metric:active{transform:translateY(0)}
++.ui-state{display:flex;align-items:center;gap:12px;padding:20px;border:1px dashed var(--border-strong);border-radius:var(--control-radius);background:var(--surface-2);color:var(--text);}.ui-state p{margin:5px 0 0;font-size:12px;line-height:1.6;color:var(--text-soft);}.ui-state strong{font-size:13px}.ui-state-mark{font-size:24px;color:var(--text-soft);}.ui-state-loading .ui-state-mark{animation:ui-pulse 1.4s ease-in-out infinite}.ui-state-error{border-color:var(--status-critical)}
++@keyframes ui-pulse{50%{opacity:.35}}
++button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px;box-shadow:var(--focus-ring);}
++/* Behavior: six independent functional entries, fixed layout areas rather than weighted treemap. */
++.behavior-portrait{max-width:var(--page-max);}.portrait-kpis{margin-bottom:16px}.portrait-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;}.portrait-main{min-width:0}.portrait-context{display:none;min-width:0}.portrait-main>.ui-panel,.profile-main-detail>.ui-panel{margin-bottom:18px!important;}
++.profile-zones{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
++.profile-zone{--zone:var(--chart-blue);grid-column:span 3;position:relative;min-width:0;min-height:134px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;border:1px solid color-mix(in srgb,var(--zone) 44%,var(--border));border-radius:13px;color:var(--text);background:linear-gradient(125deg,color-mix(in srgb,var(--zone) 16%,var(--surface)),var(--surface));transition:box-shadow .16s,border-color .16s,transform .16s;}
++.profile-zone:nth-child(-n+2){min-height:168px;background:linear-gradient(135deg,color-mix(in srgb,var(--zone) 28%,var(--surface)),color-mix(in srgb,var(--zone) 8%,var(--surface)));}
++.zone-purple{--zone:var(--chart-purple)}.zone-teal{--zone:var(--chart-teal)}.zone-amber{--zone:var(--chart-amber)}.zone-rose{--zone:var(--chart-rose)}
++.profile-zone.chosen{border-color:var(--primary);box-shadow:inset 0 0 0 2px var(--primary),0 0 0 2px color-mix(in srgb,var(--primary) 13%,transparent);}.profile-zone.chosen::after{content:'已选择';position:absolute;right:12px;bottom:10px;font-size:9px;color:var(--ink-link);background:var(--surface);padding:2px 5px;border-radius:4px;}
++.zone-title{display:flex;align-items:center;gap:8px;width:100%;font-size:14px;line-height:1.4}.zone-title svg{width:24px;height:24px;flex:0 0 24px;color:var(--zone)}.zone-title b{min-width:0;overflow-wrap:anywhere}.zone-title i{margin-left:auto;font-size:22px;font-style:normal}.profile-zone>strong{font-size:clamp(20px,3.7cqw,32px);line-height:1.25;overflow-wrap:anywhere}.zone-unit{font-size:11px;line-height:1.5;color:var(--text-soft)}.profile-zone>small{font-size:10px;line-height:1.6;color:var(--text-soft);padding-right:18px;overflow-wrap:anywhere}.profile-zone.chosen>small{padding-bottom:14px}
++.portrait-scope,.portrait-detail-note{font-size:11px!important;line-height:1.65;color:var(--text-soft)!important}.portrait-scope{margin:14px 0 0!important}.profile-main-detail{min-width:0;scroll-margin-top:18px;}.portrait-detail-note{margin-bottom:14px}.portrait-ranking{gap:18px}.portrait-ranking>li{padding-bottom:12px;border-bottom:1px solid var(--border);}.portrait-ranking .portrait-rank-heading{display:grid!important;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;font-size:13px}.rank-initial{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--border);border-radius:9px;background:var(--primary-soft);color:var(--ink-link);font-weight:700;}.portrait-samples{display:grid;gap:4px;margin-top:6px}.portrait-context p{font-size:12px;line-height:1.8;color:var(--text-soft)}.portrait-context dl>div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px}.portrait-context dd{margin:0;font-weight:700}
++.portrait-domain-summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.portrait-domain-summary>span{padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);font-size:12px;color:var(--text-soft)}.portrait-domain-summary b{display:block;margin-top:5px;font-size:20px;color:var(--text)}.portrait-domain-list{list-style:none;padding:0;display:grid;gap:10px}.portrait-domain-list>li{min-width:0;padding-bottom:10px;border-bottom:1px solid var(--border)}.portrait-domain-list>li>button{display:grid;gap:5px;width:100%;min-height:48px;padding:10px;text-align:left;border:1px solid var(--border);border-radius:9px;background:var(--surface-2);color:var(--text);overflow-wrap:anywhere}.portrait-domain-list span{font-size:11px;color:var(--text-soft)}.portrait-log-actions{display:flex;flex-wrap:wrap;gap:8px}.portrait-action,.portrait-log-actions button,.ui-state button{min-height:44px;margin-top:8px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--control-radius);background:var(--surface-2);color:var(--ink-link);font-size:12px;font-weight:600}.portrait-reasons{padding-left:20px;line-height:1.8;font-size:13px}.behavior-detail-scroll .ui-panel>p{color:var(--text-soft)}
++@container behaviorVisual (min-width:600px){.profile-zone:nth-child(n+3){grid-column:span 2}.profile-zone:nth-child(-n+2){grid-column:span 3}.portrait-kpis{grid-template-columns:repeat(4,minmax(0,1fr));}}
++@container behaviorVisual (min-width:900px){.portrait-workspace{grid-template-columns:minmax(0,1fr) 230px}.portrait-context{display:block}.profile-zone:nth-child(n){grid-column:span 3}.profile-zone:nth-child(-n+2){min-height:180px}}
++@container behaviorVisual (min-width:1250px){.profile-zones{grid-template-columns:repeat(12,minmax(0,1fr))}.profile-zone:nth-child(-n+2){grid-column:span 6}.profile-zone:nth-child(n+3){grid-column:span 3}}
++/* Dense data and management pages use the same type/spacing controls, without billboard styling. */
++.dashboard-core-metrics .ui-metric{box-shadow:none}.dashboard-core-metrics{gap:10px!important}.dashboard-page .trend-panel,.dashboard-page .ranking-card{border-radius:var(--card-radius);box-shadow:var(--panel-shadow)}.dashboard-diagnostics{gap:10px}.dashboard-diagnostics>button{border-radius:12px;border-top:3px solid var(--border-strong)}
++.logs-page .filters{border-radius:var(--card-radius);padding:18px}.logs-page .logs-result-summary{border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);padding:14px 16px;}.logs-page .log-table{font-variant-numeric:tabular-nums}.logs-page .log-table tbody tr:hover{background:var(--surface-2)}.log-detail-panel,.incident-detail-panel{border-radius:var(--card-radius)}
++.settings-page .settings-body{display:grid;gap:16px}.settings-page .settings-card{border-radius:var(--card-radius);box-shadow:none;padding:20px;border-color:var(--border-strong)}.settings-page .settings-card+.settings-card{margin-top:16px}.settings-page .settings-savebar{position:sticky;bottom:0;z-index:3;border-radius:10px;backdrop-filter:blur(12px);background:var(--surface);border:1px solid var(--border-strong)}.settings-page .notification-event-list>div{border-left:3px solid var(--primary);background:var(--surface-2);padding:12px}.settings-page .telegram-channel-card{border-radius:12px}.settings-page .section-heading p{max-width:72ch;line-height:1.7;color:var(--text-soft)}
++.maintenance-page .health-overview{border-radius:var(--card-radius);box-shadow:var(--panel-shadow)}.maintenance-page .health-numbers{gap:10px}.maintenance-page .health-numbers>div{border-radius:10px;background:var(--surface-2);padding:12px}.maintenance-page .diagnostic-card,.guardian-detail{border-radius:var(--card-radius)}.guardian-signal{border-left-width:3px}.behavior-row{transition:background .12s,border-color .12s}.behavior-row:hover{background:var(--surface-2)}
++@media(min-width:1200px){.behavior-detail-modal{width:min(1680px,calc(100vw - 96px));}}
++@container page (max-width:599px){.ui-page-heading{align-items:flex-start;margin-bottom:16px}.ui-page-heading h1{font-size:22px}.ui-page-heading p{font-size:11px;max-width:40ch}.settings-page .settings-card{padding:14px}.logs-page .filters{padding:13px}.ui-metric{padding:12px}.ui-panel{padding:13px}.profile-zone{padding:11px;min-height:142px}.zone-title{font-size:12px;gap:6px}.zone-title svg{width:20px;height:20px;flex-basis:20px}.profile-zone>strong{font-size:22px}.zone-unit{font-size:10px}.profile-zone>small{font-size:10px}}
++@media (hover:hover) and (pointer:fine){.profile-zone:hover{transform:translateY(-2px);border-color:var(--primary)}.portrait-domain-list>li>button:hover{border-color:var(--primary)}}
++@media(pointer:coarse){button,input,select,summary{touch-action:manipulation}.profile-zone,.context-tabs button,.settings-savebar button{min-height:44px}}
++@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
++
++.dashboard-core-metrics .ui-metric,.portrait-kpis .ui-metric{display:flex;align-items:flex-start;text-align:left;gap:9px;padding:16px;border-radius:var(--card-radius);border:1px solid var(--border);border-top:3px solid var(--metric-accent);background:var(--surface)}
++.dashboard-core-metrics .ui-metric span,.dashboard-core-metrics .ui-metric strong{white-space:normal;text-overflow:clip;overflow-wrap:anywhere}.logs-page .desktop-table table{font-variant-numeric:tabular-nums}.logs-page .desktop-table tbody tr:hover{background:var(--surface-2)}
++
++@media(pointer:coarse){.page button,.behavior-detail-modal button,.page select,.page input:not([type="checkbox"]):not([type="radio"]),.recognition-basis summary{min-height:44px;min-width:44px}.page label.switch,.page label.check{min-height:44px}}
+diff --git a/src/lib/version.ts b/src/lib/version.ts
+index 1f37f80..78ca3d1 100644
+--- a/src/lib/version.ts
++++ b/src/lib/version.ts
+@@ -1 +1,6 @@
+ export const APP_VERSION = "v4.11.27";
++
++declare const __BUILD_REVISION__:string;
++declare const __UI_REVISION__:string;
++export const BUILD_REVISION=typeof __BUILD_REVISION__==='string'?__BUILD_REVISION__:'R3.2-candidate (unbuilt)';
++export const UI_REVISION=typeof __UI_REVISION__==='string'?__UI_REVISION__:'unbuilt';
+diff --git a/src/main.ts b/src/main.ts
+index 068cce4..ca9c1fa 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -1,5 +1,6 @@
+ import { mount } from "svelte";
+ import App from "./App.svelte";
+ import "./app.css";
++import "./design-system.css";
+ 
+ mount(App, { target: document.getElementById("app")! });
+diff --git a/tests/dqi-r32.test.mjs b/tests/dqi-r32.test.mjs
+new file mode 100644
+index 0000000..05cb732
+--- /dev/null
++++ b/tests/dqi-r32.test.mjs
+@@ -0,0 +1,33 @@
++import test from'node:test';import assert from'node:assert/strict';import{readFile,mkdtemp,cp,rm,writeFile}from'node:fs/promises';import path from'node:path';import{once}from'node:events';
++import{openCandidateForOfflineValidation}from'../dqi-readonly-adapter.mjs';import{sourceFingerprint,readBuildInfo}from'../build-fingerprint.mjs';import{validateReleaseAssets}from'../release-assets.mjs';
++const bundle=p=>new URL('./fixtures/dqi-v041/'+p,import.meta.url).pathname;
++test('R32 v041 Python/Node 1331 oracle and projection preserve all raw evidence and boundaries',async()=>{
++ const oracle=JSON.parse(await readFile(new URL('./fixtures/dqi-v041-oracle.json',import.meta.url)));let checked=0;
++ for(const profile of['full','cn-priority']){const reader=openCandidateForOfflineValidation({bundleRoot:bundle(profile),profile});try{for(const sample of oracle.profiles[profile]){const raw=reader.matchBatch([sample.input],{asOf:oracle.asOf,includeEvidence:true})[0],fast=reader.matchBatch([sample.input],{asOf:oracle.asOf})[0];const{evidence,...result}=raw;assert.deepEqual(fast,result,sample.input+' projection');if(sample.invalid){assert.equal(raw.status,'invalid');}else{assert.deepEqual(result,sample.result,sample.input);const order=x=>x.map(r=>JSON.stringify(Object.fromEntries(Object.entries(r).sort()))).sort();assert.deepEqual(order(evidence),order(sample.evidence),sample.input);}checked++;}}finally{reader.close();}}
++ assert.equal(checked,oracle.sample_count);assert.ok(checked>=1231);
++});
++test('R32 healthz exposes matching candidate build/ui identities while main Schema remains 4111',async t=>{
++ const{createAppServer}=await import('../server.mjs');const app=createAppServer({configPath:':memory:',logDatabasePath:':memory:',username:'',password:'',learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});app.listen(0,'127.0.0.1');await once(app,'listening');t.after(async()=>{await new Promise(r=>app.close(r));await app.closeStorage();});
++ const value=await(await fetch('http://127.0.0.1:'+app.address().port+'/healthz')).json(),expected=JSON.parse(await readFile(new URL('../public/build.json',import.meta.url)));assert.equal(value.schemaVersion,4111);assert.equal(value.version,'v4.11.27');assert.equal(value.buildRevision,expected.buildRevision);assert.equal(value.uiRevision,expected.uiRevision);assert.equal(value.candidate,'R3.2-candidate');
++});
++test('R32 release verification rejects asset metadata tamper and source fingerprint changes',async t=>{
++ const root=await mkdtemp('/tmp/dqi-r32-fingerprint-');t.after(()=>rm(root,{recursive:true,force:true}));for(const f of['package.json','build-fingerprint.mjs'])await cp(new URL('../'+f,import.meta.url),path.join(root,f));await cp(new URL('../public',import.meta.url),path.join(root,'public'),{recursive:true});assert.equal(validateReleaseAssets(root).version,'4.11.27');
++ const file=path.join(root,'public/assets/app-v4.11.27.js');await writeFile(file,(await readFile(file,'utf8'))+'/* tamper */');assert.throws(()=>validateReleaseAssets(root),/SHA/);
++ const metadata=JSON.parse(await readFile(new URL('../public/build.json',import.meta.url))),info=sourceFingerprint(new URL('..',import.meta.url).pathname);assert.equal(info.buildRevision,metadata.buildRevision);assert.equal(readBuildInfo(root).buildRevision,info.buildRevision);
++});
++test('R32 v041 preview uses versioned path and v040/default configuration are retained',async()=>{
++ const{createDqiManager}=await import('../dqi-manager.mjs');process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';const manager=createDqiManager({paths:[],githubPreview:true,githubDataVersion:'0.4.1',githubRoot:'/data/dqi-github/v041',storageRoot:'/data/dqi-github/v041/managed',sources:{full:'/data/dqi-github/v041/full','cn-priority':'/data/dqi-github/v041/cn-priority'}});
++ try{assert.equal(manager.status().github.configured,true);assert.equal(manager.status().github.dataVersion,'0.4.1');assert.equal(manager.status().production.enableAllowed,false);const{DQI_V041_ARTIFACT_NAMES}=await import('../dqi-github-source.mjs');assert.equal(DQI_V041_ARTIFACT_NAMES.full,'dqi-v041-full-candidate-not-for-production');}finally{await manager.close();delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW;}
++});
++test('R32 six-section summary values equal original formal groups and do not create a total from unlike partitions',async()=>{
++ const s=await readFile(new URL('../src/components/BehaviorVisual.svelte',import.meta.url),'utf8');assert.match(s,/services\.reduce\(\(n:number,s:any\)=>n\+Number\(s.actual\|\|0\),0\)/);assert.match(s,/infrastructure\.reduce/);assert.match(s,/数量、单位与分母不同，不能相加/);assert.doesNotMatch(s,/conic-gradient|visual-ring|treemap|Math.random/);assert.match(s,/data-active-section=\{selected\}/);
++});
++test('R32 independent scoring requires operator human attestation and counts changed-rule errors explicitly',async()=>{
++ const{validateIndependentLabels,scoreIndependentLabels}=await import('../dqi-local-labels.mjs');const value={format:'dqi-independent-holdout-v1',independent_holdout:true,source_assisted:false,synthetic:false,rows:[{domain:'alipay.com',expected_status:'resolved',expected_service:'Alipay',expected_entity_type:'app',reviewer:'test operator',source_reference:'local test contract',reviewed_at:'2026-11-02'},{domain:'negative.example',expected_status:'unmatched',reviewer:'test operator',source_reference:'local test contract',reviewed_at:'2026-11-02'}]};
++ for(const change of[{independent_holdout:false},{source_assisted:true},{synthetic:true}])assert.throws(()=>validateIndependentLabels({...value,...change}));
++ // These are test inputs for the scoring function, not independently reviewed production truth.
++ const labels=validateIndependentLabels(value),predicted=[{status:'resolved',primary_service:'Alipay',primary_entity_type:'app'},{status:'resolved',primary_service:'Wrong',primary_entity_type:'app'}],old=[{status:'resolved',primary_service:'Alibaba',primary_entity_type:'provider'},{status:'unmatched'}];const score=scoreIndependentLabels(labels,['alipay.com','negative.example'],predicted,old);assert.equal(score.precision_pct,50);assert.equal(score.false_positive_pct,100);assert.equal(score.new_rule_misassignment_pct,50);assert.doesNotMatch(JSON.stringify(score),/alipay.com|test operator/);
++});
++test('R32 preview fixture totals and infrastructure use unchanged behaviorAnalysis and three queries',async()=>{
++ const{r32BehaviorFixture}=await import('./helpers/r32-behavior-fixture.mjs');const result=await r32BehaviorFixture(),c=result.base.clients[0];assert.equal(result.queries,3);assert.equal(c.current.total,result.expected.total);assert.equal(c.current.actual,result.expected.total-result.expected.blocked);assert.ok(c.serviceGroups.infrastructure.length>0);assert.equal(c.guardianEnabled,true);
++});
+diff --git a/tests/dqi-ui.test.mjs b/tests/dqi-ui.test.mjs
+index df048d9..10f87fb 100644
+--- a/tests/dqi-ui.test.mjs
++++ b/tests/dqi-ui.test.mjs
+@@ -6,10 +6,12 @@ import {build} from 'esbuild';
+ import {compile} from 'svelte/compiler';
+ import {r3BehaviorFixture} from './helpers/dqi-r3-fixture.mjs';
+ import {installFakeDom,elementsByTag} from './helpers/fake-dom.mjs';
++let compiledComponents;
+ async function components(){
++  if(compiledComponents)return compiledComponents;
+   const root=new URL('..',import.meta.url).pathname;
+-  const result=await build({stdin:{contents:'export{default as Basis}from"./src/components/RecognitionBasis.svelte";export{default as Visual}from"./src/components/BehaviorVisual.svelte";export{default as Evidence}from"./src/components/DqiEvidence.svelte";export{default as Settings}from"./src/components/DqiSettings.svelte";export{default as Behavior}from"./src/components/Behavior.svelte";export{mount,tick,unmount}from"svelte";',loader:'js',resolveDir:root},bundle:true,write:false,format:'esm',platform:'browser',conditions:['browser'],plugins:[{name:'svelte-dqi-dom',setup(b){b.onLoad({filter:/\.svelte$/},async({path:filename})=>({contents:compile(await readFile(filename,'utf8'),{filename,generate:'client',dev:false,fragments:'tree',css:'external'}).js.code,loader:'js',resolveDir:path.dirname(filename)}));}}]});
+-  return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
++  const result=await build({stdin:{contents:'export{default as Scope}from"./tests/helpers/BasisScope.svelte";export{default as Basis}from"./src/components/RecognitionBasis.svelte";export{default as Visual}from"./src/components/BehaviorVisual.svelte";export{default as Evidence}from"./src/components/DqiEvidence.svelte";export{default as Settings}from"./src/components/DqiSettings.svelte";export{default as Behavior}from"./src/components/Behavior.svelte";export{mount,tick,unmount}from"svelte";',loader:'js',resolveDir:root},bundle:true,write:false,format:'esm',platform:'browser',conditions:['browser'],plugins:[{name:'svelte-dqi-dom',setup(b){b.onLoad({filter:/\.svelte$/},async({path:filename})=>({contents:compile(await readFile(filename,'utf8'),{filename,generate:'client',dev:false,fragments:'tree',css:'external'}).js.code,loader:'js',resolveDir:path.dirname(filename)}));}}]});
++  return compiledComponents=import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+ }
+ async function settle(tick){for(let i=0;i<6;i++){await tick();await new Promise(r=>setTimeout(r,0));}}
+ const dqi=(status,service=null)=>({status,primaryService:service,associatedServices:service?[service]:[],purpose:'unknown',profile:'cn-priority',classificationId:'public-fixture',matchedEvidenceCount:service?1:0,integrityVerified:true,authenticated:false});
+@@ -51,7 +53,7 @@ test('R3.1 real Behavior clicks keep all five tabs, inline candidate attribution
+     await settle(tick);const row=target.querySelectorAll('.behavior-row')[0];row.click();await settle(tick);
+     assert.equal(document.activeElement,target.querySelectorAll('.behavior-detail-modal')[0]);
+     assert.equal(elementsByTag(target,'button').filter(b=>b.getAttribute('role')==='tab').length,5);
+-    assert.equal(target.querySelectorAll('.dqi-candidate-clues').length,0);assert.equal(target.querySelectorAll('.visual-ring').length,1);assert.ok(target.querySelectorAll('.recognition-basis').length>0);assert.equal(target.querySelectorAll('.recognition-content').length,0);
++    assert.equal(target.querySelectorAll('.dqi-candidate-clues').length,0);assert.equal(target.querySelectorAll('.visual-ring').length,0);assert.equal(target.querySelectorAll('.profile-zone').length,6);assert.equal(target.querySelectorAll('.profile-main-detail').length,1);assert.ok(target.querySelectorAll('.recognition-basis').length>0);assert.equal(target.querySelectorAll('.recognition-content').length,0);
+     button('服务').click();await settle(tick);assert.equal(target.querySelectorAll('.dqi-sample-list').length,0);
+     assert.equal(target.querySelectorAll('.dqi-service-summary').length,0);assert.ok(target.querySelectorAll('.recognition-basis').length>0);
+     assert.match(target.querySelectorAll('.dqi-attribution').map(x=>x.textContent).join(' '),/待核对（不同归属）/);
+@@ -99,5 +101,32 @@ test('R31 real inline basis stays scoped, default closed, lazy and cached; priva
+ test('R31 all requested widths render real metrics and five tabs without evidence navigation (DOM contracts, not visual browser QA)',async()=>{
+  const{Behavior,mount,tick,unmount}=await components();const fixture=await r3BehaviorFixture();
+  for(const width of [320,360,390,768,820,1024,1280,1440,1920]){const{document}=installFakeDom({width});globalThis.fetch=async()=>Response.json(fixture.overlay);const target=document.createElement('div');document.body.appendChild(target);const app=mount(Behavior,{target,props:{onOpenLogs:()=>{},onOpenSettings:()=>{}}});
+- try{await settle(tick);target.querySelectorAll('.behavior-row')[0].click();await settle(tick);assert.equal(target.querySelectorAll('.visual-kpis')[0].children.length,4,String(width));assert.equal(elementsByTag(target,'button').filter(b=>b.getAttribute('role')==='tab').length,5);assert.equal(target.querySelectorAll('.dqi-evidence').length,0);assert.equal(target.querySelectorAll('.recognition-content').length,0);assert.match(target.textContent,/当前 API 未提供分时时间桶/);}finally{await unmount(app);}}
++ try{await settle(tick);target.querySelectorAll('.behavior-row')[0].click();await settle(tick);assert.equal(target.querySelectorAll('.visual-kpis')[0].children.length,4,String(width));assert.equal(elementsByTag(target,'button').filter(b=>b.getAttribute('role')==='tab').length,5);assert.equal(target.querySelectorAll('.dqi-evidence').length,0);assert.equal(target.querySelectorAll('.recognition-content').length,0);assert.equal(target.querySelectorAll('.profile-main-detail')[0].getAttribute('data-active-section'),'services');}finally{await unmount(app);}}
++});
++
++test('R32 six portrait entries update exactly one main panel at every requested width and theme',async()=>{
++ const{Visual,mount,tick,unmount}=await components();const fixture=await r3BehaviorFixture();const client=fixture.overlay.clients[0];
++ for(const width of[320,360,390,430,600,768,820,1024,1280,1440,1920])for(const theme of['light','dark']){
++ const{document}=installFakeDom({width});document.documentElement?.setAttribute('data-theme',theme);const target=document.createElement('div');document.body.appendChild(target);const opened=[];let requests=0;globalThis.fetch=async()=>{requests++;return Response.json({});};
++ const app=mount(Visual,{target,props:{client,windowLabel:'24 小时',onOpenLogs:(domain,filters)=>opened.push({domain,filters})}});
++ try{await settle(tick);const buttons=target.querySelectorAll('.profile-zone');assert.equal(buttons.length,6);assert.equal(requests,0);assert.equal(target.querySelectorAll('.visual-ring').length,0);
++ const expected=['services','infrastructure','history','domains','guardian','anomalies'];for(let i=0;i<6;i++){buttons[i].click();await settle(tick);const panels=target.querySelectorAll('.profile-main-detail');assert.equal(panels.length,1);assert.equal(panels[0].getAttribute('data-active-section'),expected[i],width+'/'+theme);assert.equal(buttons.filter(b=>b.getAttribute('aria-pressed')==='true').length,1);assert.equal(target.querySelectorAll('.recognition-content').length,0);}
++ assert.match(target.textContent,/数量、单位与分母不同，不能相加/);elementsByTag(target,'button').find(b=>b.textContent==='慢查询').click();await settle(tick);assert.deepEqual(opened[0],{domain:undefined,filters:{diagnostic:'warning_slow'}});assert.equal(requests,0);
++ const event=new Event('keydown');event.key='Home';buttons[5].dispatchEvent(event);await settle(tick);assert.equal(target.querySelectorAll('.profile-main-detail')[0].getAttribute('data-active-section'),'services');assert.ok(document.activeElement===buttons[0],'keyboard focus follows the selected functional entry');
++ }finally{await unmount(app);}}
++});
++test('R32 hides empty evidence entries and scopes visible evidence to the current project',async()=>{
++ const{document}=installFakeDom({width:390});const{Basis,mount,tick,unmount}=await components();const target=document.createElement('div');document.body.appendChild(target);
++ for(const props of[{samples:[],descriptor:{known:true}},{samples:[{domain:'unknown.example',dqi:{status:'unmatched',matchedEvidenceCount:0}}],descriptor:{known:false}}]){const app=mount(Basis,{target,props});await settle(tick);assert.equal(target.querySelectorAll('.recognition-basis').length,0);await unmount(app);}
++});
++
++test('R32 project changes and closing disclosures abort pending evidence and ignore stale completions',async()=>{
++ const{document}=installFakeDom({width:390});const{Scope,mount,tick,unmount}=await components();const target=document.createElement('div');document.body.appendChild(target);let release,aborted=false,calls=0;
++ globalThis.fetch=async(url,init)=>{calls++;if(calls===1){init.signal.addEventListener('abort',()=>aborted=true);return await new Promise(resolve=>release=()=>resolve(Response.json({evidence:[{domain:'first.example.org',service:'STALE',match_mode:'exact'}]})));}return Response.json({evidence:[{domain:'second.example.org',service:'Second only',match_mode:'exact'}]});};
++ const row=domain=>({domain,actual:3,count:3,blocked:0,dqi:dqi('resolved','Demo')});const app=mount(Scope,{target,props:{first:[row('first.example.org')],second:[row('second.example.org')]}});
++ try{await settle(tick);let box=target.querySelectorAll('.recognition-basis')[0];box.open=true;box.dispatchEvent(new Event('toggle'));await settle(tick);elementsByTag(target,'button').find(b=>b.textContent==='读取当前域名匹配规则').click();await settle(tick);assert.equal(calls,1);
++ elementsByTag(target,'button').find(b=>b.textContent==='切换项目').click();await settle(tick);assert.equal(aborted,true);assert.equal(target.querySelectorAll('.recognition-content').length,0);release();await settle(tick);assert.doesNotMatch(target.textContent,/STALE|first.example.org/);
++ box=target.querySelectorAll('.recognition-basis')[0];box.open=true;box.dispatchEvent(new Event('toggle'));await settle(tick);elementsByTag(target,'button').find(b=>b.textContent==='读取当前域名匹配规则').click();await settle(tick);assert.match(target.textContent,/Second only/);assert.doesNotMatch(target.textContent,/STALE|first.example.org/);
++ box.open=false;box.dispatchEvent(new Event('toggle'));await settle(tick);assert.equal(target.querySelectorAll('.recognition-content').length,0);
++ }finally{await unmount(app);}
+ });
+diff --git a/tests/frontend.test.mjs b/tests/frontend.test.mjs
+index 86aa173..4a68523 100644
+--- a/tests/frontend.test.mjs
++++ b/tests/frontend.test.mjs
+@@ -153,8 +153,8 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
+   assert.match(navGlyph, /name === "behavior"/);
+   const behavior = await read("src/components/Behavior.svelte") + await read("src/components/BehaviorVisual.svelte");
+   assert.match(behavior, /行为结论/);
+-  assert.match(behavior, /主要网站与服务/);
+-  assert.match(behavior, /新域名与关注事项/);
++  assert.match(behavior, /行为画像总览/);
++  assert.match(behavior, /今天关注什么/);
+   assert.match(behavior, /已识别服务/);
+   assert.match(behavior, /基础设施/);
+   assert.match(behavior, /未识别域名/);
+@@ -600,7 +600,7 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
+   assert.match(styles, /\.bar-segment\.severe/);
+   assert.match(styles, /\.bucket-list/);
+   assert.match(styles, /\.dashboard-status-overview/);
+-  assert.match(dashboard, /class:healthy=\{Number\(data\.summary\.dnsHealthyRate\) === 1\}/);
++  assert.match(dashboard, /tone=\{Number\(data\.summary\.dnsHealthyRate\) === 1 \? 'teal' : 'neutral'\}/);
+   assert.match(styles, /\.dashboard-core-metrics \.healthy strong \{ color: var\(--status-healthy\); \}/);
+   assert.doesNotMatch(styles, /dashboard-status-overview\.attention \.dashboard-core-metrics \.healthy strong/);
+   assert.doesNotMatch(styles, /dashboard-status-overview\.warning \.dashboard-core-metrics \.healthy strong/);
+@@ -812,9 +812,9 @@ test("deployment is a direct Docker image workflow without Compose, Stack or ins
+ test("Vite derives production asset names from package.json version", async () => {
+   const [vite, packageSource] = await Promise.all([read("vite.config.ts"), read("package.json")]);
+   assert.equal(JSON.parse(packageSource).version, "4.11.27");
+-  assert.match(vite, /readFileSync\(new URL\("\.\/package\.json", import\.meta\.url\)/);
+-  assert.match(vite, /const assetVersion = `v\$\{version\}`/);
+-  assert.match(vite, /entryFileNames: `assets\/app-\$\{assetVersion\}\.js`/);
++  assert.match(vite, /readFileSync\(new URL\('\.\/package\.json',import\.meta\.url\)/);
++  assert.match(vite, /assetVersion=`v\$\{version\}`/);
++  assert.match(vite, /entryFileNames:`assets\/app-\$\{assetVersion\}\.js`/);
+   assert.doesNotMatch(vite, /app-v4\.11\.24/);
+ });
+ 
+diff --git a/tests/helpers/BasisScope.svelte b/tests/helpers/BasisScope.svelte
+new file mode 100644
+index 0000000..609699d
+--- /dev/null
++++ b/tests/helpers/BasisScope.svelte
+@@ -0,0 +1,6 @@
++<script lang="ts">
++ import RecognitionBasis from '../../src/components/RecognitionBasis.svelte';
++ let {first,second}:{first:any[];second:any[]}=$props();let other=$state(false);
++</script>
++<button onclick={()=>other=!other}>切换项目</button>
++<RecognitionBasis samples={other?second:first} descriptor={{known:true,service:other?'Second':'First',source:'builtin'}}/>
+diff --git a/tests/helpers/fake-dom.mjs b/tests/helpers/fake-dom.mjs
+index f97d646..17e21d9 100644
+--- a/tests/helpers/fake-dom.mjs
++++ b/tests/helpers/fake-dom.mjs
+@@ -1,3 +1,7 @@
++function adoptDocument(node,document){
++  if(!document)return;node.ownerDocument=document;
++  for(const child of node.childNodes||[])adoptDocument(child,document);
++}
+ class FakeEventTarget {
+   constructor() {
+     this.listeners = new Map();
+@@ -93,7 +97,7 @@ class FakeNode extends FakeEventTarget {
+     }
+     node.remove();
+     node.parentNode = this;
+-    if (!node.ownerDocument) node.ownerDocument = this.ownerDocument || (this.nodeType === 9 ? this : null);
++    adoptDocument(node,this.ownerDocument || (this.nodeType === 9 ? this : null));
+     this.childNodes.push(node);
+     return node;
+   }
+@@ -107,7 +111,7 @@ class FakeNode extends FakeEventTarget {
+     const index = anchor == null ? this.childNodes.length : this.childNodes.indexOf(anchor);
+     if (index < 0) throw new Error("insertBefore anchor is not a child");
+     node.parentNode = this;
+-    if (!node.ownerDocument) node.ownerDocument = this.ownerDocument || (this.nodeType === 9 ? this : null);
++    adoptDocument(node,this.ownerDocument || (this.nodeType === 9 ? this : null));
+     this.childNodes.splice(index, 0, node);
+     return node;
+   }
+@@ -389,7 +393,7 @@ class FakeDocument extends FakeNode {
+   }
+ 
+   importNode(node, deep) {
+-    return node.cloneNode(deep);
++    const clone=node.cloneNode(deep);adoptDocument(clone,this);return clone;
+   }
+ 
+   getElementById(id) {
+diff --git a/tests/helpers/r32-behavior-fixture.mjs b/tests/helpers/r32-behavior-fixture.mjs
+new file mode 100644
+index 0000000..80c796c
+--- /dev/null
++++ b/tests/helpers/r32-behavior-fixture.mjs
+@@ -0,0 +1,9 @@
++// Explicit public/synthetic fixture. All UI values come through the unchanged behaviorAnalysis.
++import{behaviorAnalysis,normalizeBehaviorSettings}from'../../behavior-analytics.mjs';
++export async function r32BehaviorFixture(){
++ const items=[['bilibili.com',118,8],['douyin.com',74,0],['jd.com',57,0],['taobao.com',43,0],['alipay.com',36,0],['kuaishou.com',31,0],['pool.ntp.org',29,0],['time.apple.com',21,0],['unknown.example.org',17,0]];
++ const total=items.reduce((n,r)=>n+r[1],0),blocked=items.reduce((n,r)=>n+r[2],0),client='192.0.2.31';let queries=0;
++ const rows=items.map(([qname,count,denied],i)=>({client_ip:client,qname,count,blocked:denied,first_seen:'2026-11-02T01:00:00.000Z',last_seen:'2026-11-02T08:00:00.000Z',is_new:true,is_actual_new:true,unique_domains:items.length,new_domains:items.length,actual_unique_domains:items.length,actual_new_domains:items.length,domain_rank:i+1,new_domain_rank:i+1}));
++ const base=await behaviorAnalysis({logs:{async all(sql){queries++;if(sql.includes('WITH current_domains'))return rows;if(sql.includes('0 AS outside_schedule'))return[{client_ip:client,total:total*6,blocked:blocked*6,unique_domains:items.length,active_days:7,cached:500,cache_eligible:total*6}];return[{client_ip:client,total,blocked,unique_domains:items.length,active_days:1,cached:51,cache_eligible:total,failures:2,nxdomain:3,slow:4,outside_schedule:0,outside_schedule_actual:0,outside_schedule_blocked:0}];}},settings:normalizeBehaviorSettings({minimumQueries:30,guardian:{enabled:true,minimumDomainQueries:3}}),notes:[{clientIp:client,note:'公开合成演示终端',guardianEnabled:true}],now:new Date('2026-11-02T09:00:00.000Z'),window:'24h'});
++ return{base,queries,expected:{total,blocked,actual:total-blocked}};
++}
+diff --git a/tests/r32-design.test.mjs b/tests/r32-design.test.mjs
+new file mode 100644
+index 0000000..4333471
+--- /dev/null
++++ b/tests/r32-design.test.mjs
+@@ -0,0 +1,12 @@
++import test from'node:test';import assert from'node:assert/strict';import{readFile}from'node:fs/promises';
++function luminance(hex){const x=hex.replace('#','').match(/../g).map(v=>parseInt(v,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return x[0]*.2126+x[1]*.7152+x[2]*.0722;}
++const contrast=(a,b)=>{const x=[luminance(a),luminance(b)].sort((a,b)=>b-a);return(x[0]+.05)/(x[1]+.05);};
++test('R32 design system has light/dark semantics, pointer/keyboard/reduced-motion and bounded charts',async()=>{
++ const css=await readFile(new URL('../src/design-system.css',import.meta.url),'utf8');for(const token of['font-xs','space-1','space-6','card-radius','page-max','ink-link','chart-blue','chart-purple','chart-teal','chart-amber','chart-rose','focus-ring'])assert.ok(css.includes('--'+token+':'),token);
++ assert.match(css,/@container behaviorVisual/);assert.match(css,/pointer:coarse/);assert.match(css,/min-height:44px/);assert.match(css,/prefers-reduced-motion/);assert.match(css,/:focus-visible/);assert.doesNotMatch(css,/@media\([^\n]*\)and\(/);
++ for(const[fg,bg]of[['#075c9b','#ffffff'],['#87caff','#0d1826'],['#52657a','#f7f9fc'],['#9fb1c7','#111f2f']])assert.ok(contrast(fg,bg)>=4.5,fg+'/'+bg);
++});
++test('R32 all real page components use shared headings and role-appropriate dense layout',async()=>{
++ for(const name of['Dashboard','Behavior','Logs','Settings','Maintenance']){const s=await readFile(new URL('../src/components/'+name+'.svelte',import.meta.url),'utf8');assert.match(s,/<PageHeading/);}
++ const dash=await readFile(new URL('../src/components/Dashboard.svelte',import.meta.url),'utf8'),settings=await readFile(new URL('../src/components/Settings.svelte',import.meta.url),'utf8');assert.match(dash,/<UiMetric label="实际解析" value=\{number\(data.summary.actualQueries\)\}/);assert.match(settings,/settings-category-tabs/);assert.match(settings,/notification-channel-list/);assert.match(settings,/<UiState kind="loading"/);
++});
+diff --git a/tests/r32-tools.test.mjs b/tests/r32-tools.test.mjs
+new file mode 100644
+index 0000000..d02f4f7
+--- /dev/null
++++ b/tests/r32-tools.test.mjs
+@@ -0,0 +1,26 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {mkdtemp,writeFile,readFile,rm,access} from 'node:fs/promises';
++import {spawn,spawnSync} from 'node:child_process';
++import {once} from 'node:events';
++import path from 'node:path';
++const root=new URL('..',import.meta.url).pathname;
++test('R32 local QNAP helper uses image-only overrides, verifies backup and refuses missing prerequisites',async t=>{
++ const tmp=await mkdtemp('/tmp/r32-docker-stub-');t.after(()=>rm(tmp,{recursive:true,force:true}));
++ const log=path.join(tmp,'calls');await writeFile(path.join(tmp,'docker'),'#!/bin/sh\nprintf "%s\\n" "$*" >> "$STUB_LOG"\ncase "$*" in *State.Running*) echo true;; esac\n',{mode:0o700});
++ const env={...process.env,PATH:tmp+':'+process.env.PATH,STUB_LOG:log,R32_BACKUP_DIR:path.join(tmp,'backup')};
++ const run=operation=>spawnSync('sh',['tools/qnap-dns-r32.sh',operation],{cwd:root,env,encoding:'utf8'});
++ assert.equal(run('help').status,0);await assert.rejects(access(log));assert.equal(run('status').status,0);assert.equal(run('build').status,0);
++ assert.notEqual(run('backup').status,0);assert.notEqual(run('upgrade').status,0);assert.notEqual(run('rollback').status,0);
++ const calls=await readFile(log,'utf8');assert.match(calls,/--pull=false --build-arg DQI_BUILD_REVISION=r32-[a-f0-9]{12}/);assert.doesNotMatch(calls,/compose|push|login| stop | rm /);
++ const source=await readFile(path.join(root,'tools/qnap-dns-r32.sh'),'utf8');assert.match(source,/sha256sum -c SHA256SUMS/);assert.match(source,/pull_policy: never/);assert.doesNotMatch(source,/environment:|volumes:|ports:|network_mode:/);
++});
++test('R32 full-app loopback preview serves real production assets and synthetic APIs then exits cleanly',async t=>{
++ const child=spawn(process.execPath,['tools/r32-local-preview.mjs'],{cwd:root,stdio:['ignore','pipe','pipe']});let output='',errors='';child.stdout.on('data',x=>output+=x);child.stderr.on('data',x=>errors+=x);
++ const exited=once(child,'exit');t.after(()=>{if(child.exitCode===null)child.kill('SIGTERM');});
++ const deadline=Date.now()+20000;while(!output.match(/http:\/\/127\.0\.0\.1:(\d+)/)&&child.exitCode===null&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
++ const match=output.match(/http:\/\/127\.0\.0\.1:(\d+)/);assert.ok(match,errors);const base=match[0],headers={authorization:'Basic '+Buffer.from('preview:synthetic-only').toString('base64')};
++ const health=await(await fetch(base+'/healthz')).json();assert.equal(health.schemaVersion,4111);assert.match(health.buildRevision,/^r32-[a-f0-9]{12}$/);
++ for(const url of['/','/assets/app-v4.11.27.js','/assets/app-v4.11.27.css','/api/behavior?window=24h']){const response=await fetch(base+url,{headers});assert.equal(response.status,200,url);if(url.startsWith('/api/behavior')){const value=await response.json();assert.ok(value.clients.length);for(const c of value.clients)assert.equal(c.current.actual,c.current.total-c.current.blocked);}}
++ child.kill('SIGTERM');const[code,signal]=await exited;assert.equal(code,0,errors);assert.equal(signal,null);
++});
+diff --git a/tests/settings-contract.test.mjs b/tests/settings-contract.test.mjs
+index 6d415e5..678345a 100644
+--- a/tests/settings-contract.test.mjs
++++ b/tests/settings-contract.test.mjs
+@@ -70,16 +70,16 @@ test("same-version Candidate assets use a source revision without changing their
+     read("public/index.html")
+   ]);
+ 
+-  assert.match(vite, /name: "versioned-asset-revision"/);
+-  assert.match(vite, /createHash\("sha256"\)/);
+-  assert.match(vite, /src\/components\/Dashboard\.svelte/);
++  assert.match(vite, /name:'versioned-asset-revision'/);
++  assert.match(vite, /createHash\('sha256'\)/);
++  assert.match(vite, /sourceFingerprint/);
+   const jsRevision = index.match(/app-v4\.11\.27\.js\?rev=([a-f0-9]{12})/);
+   const cssRevision = index.match(/app-v4\.11\.27\.css\?rev=([a-f0-9]{12})/);
+   assert.ok(jsRevision, "JS asset must carry a source revision");
+   assert.ok(cssRevision, "CSS asset must carry a source revision");
+   assert.equal(jsRevision[1], cssRevision[1]);
+-  const sources = await Promise.all(["src/App.svelte", "src/components/Settings.svelte", "src/components/Dashboard.svelte", "src/components/Behavior.svelte", "src/components/BehaviorVisual.svelte", "src/components/RecognitionBasis.svelte", "src/components/DqiEvidence.svelte", "src/components/DqiSettings.svelte", "src/components/DqiAttribution.svelte", "src/components/DqiServiceSummary.svelte", "dqi-comparison.mjs", "src/lib/dqi.ts", "src/app.css"].map((file) => readFile(new URL(file, root))));
+-  const revision = createHash("sha256");
+-  for (const source of sources) revision.update(source);
+-  assert.equal(jsRevision[1], revision.digest("hex").slice(0, 12));
++  const{sourceFingerprint}=await import('../build-fingerprint.mjs');const info=sourceFingerprint(root.pathname);
++  assert.equal(jsRevision[1],info.uiRevision);assert.equal(info.buildRevision,'r32-'+jsRevision[1]);
++  const metadata=JSON.parse(await read('public/build.json'));assert.equal(metadata.buildRevision,info.buildRevision);
++
+ });
+diff --git a/tools/dqi-local-compare.mjs b/tools/dqi-local-compare.mjs
+index c720376..2467031 100644
+--- a/tools/dqi-local-compare.mjs
++++ b/tools/dqi-local-compare.mjs
+@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
+ import {resolve,join} from 'node:path';
+ import {pathToFileURL} from 'node:url';
+ import {openCandidateForOfflineValidation,normalizeDqiDomain} from '../dqi-readonly-adapter.mjs';
++import{validateIndependentLabels,scoreIndependentLabels}from'../dqi-local-labels.mjs';
+ import {validateAggregate} from '../dqi-coverage-export.mjs';
+ import {describeDomain} from '../domain-intelligence.mjs';
+ import {compareDqiAttribution} from '../dqi-comparison.mjs';
+@@ -12,7 +13,7 @@ const empty=()=>Object.fromEntries(['resolved','ambiguous','unmatched','invalid'
+ const percentage=(n,d)=>d?Math.round(n/d*10000)/100:null;
+ export function evaluateFrozen(rows,results){
+   return Object.fromEntries(keys.map(key=>{
+-    const distribution=empty(),layers={},agreement={agree:0,conflict:0,candidateOnly:0},groups=new Map();let total=0,inputGroups=0;
++    const distribution=empty(),layers={},agreement={agree:0,conflict:0,candidateOnly:0},domainAgreement={agree:0,conflict:0,candidateOnly:0},groups=new Map();let total=0,inputGroups=0;
+     rows.forEach((row,i)=>{const n=row[key];if(!n)return;inputGroups++;const normalized=normalizeDqiDomain(row.normalized_domain),groupKey=normalized?'valid:'+normalized:'invalid:'+row.normalized_domain;
+       const existing=groups.get(groupKey),r=results[i];
+       if(existing){if(existing.result.status!==r.status||existing.result.primary_service!==r.primary_service)throw Error('inconsistent canonical resolution');existing.queries+=n;}
+@@ -21,36 +22,42 @@ export function evaluateFrozen(rows,results){
+     for(const {result:r,queries:n,domain}of groups.values()){
+       total+=n;distribution[r.status].domains++;distribution[r.status].queries+=n;
+       if(r.status==='resolved'){const role=r.primary_entity_type||'unlayered';layers[role]??={domains:0,queries:0};layers[role].domains++;layers[role].queries+=n;
+-        const state=compareDqiAttribution({status:r.status,primaryService:r.primary_service},describeDomain(domain)).state;if(state in agreement)agreement[state]+=n;
++        const state=compareDqiAttribution({status:r.status,primaryService:r.primary_service},describeDomain(domain)).state;if(state in agreement){agreement[state]+=n;domainAgreement[state]++;}
+       }
+     }
++    const layerGroups=Object.fromEntries(['app_specific','provider_only','infrastructure','advertising_telemetry','service','unlayered'].map(k=>[k,{domains:0,queries:0}]));
++    for(const[role,counts]of Object.entries(layers)){const key=role==='app'?'app_specific':role==='provider'?'provider_only':['cdn','cloud','dns','system-update'].includes(role)?'infrastructure':['advertising','analytics','telemetry'].includes(role)?'advertising_telemetry':role==='service'?'service':'unlayered';layerGroups[key].domains+=counts.domains;layerGroups[key].queries+=counts.queries;}
+     const unique=groups.size;
+     const matched=distribution.resolved.queries+distribution.ambiguous.queries,matchedUnique=distribution.resolved.domains+distribution.ambiguous.domains;
+-    return[key,{unique_domains:unique,input_qname_groups:inputGroups,normalization:'DQI canonical valid names; invalid raw groups retained separately',queries:total,distribution,layers,existing_builtin_query_comparison:agreement,coverage_including_ambiguous:{distinct_pct:percentage(matchedUnique,unique),weighted_pct:percentage(matched,total)},unique_resolution_only:{distinct_pct:percentage(distribution.resolved.domains,unique),weighted_pct:percentage(distribution.resolved.queries,total)},accuracy:null}];
++    return[key,{unique_domains:unique,input_qname_groups:inputGroups,normalization:'DQI canonical valid names; invalid raw groups retained separately',queries:total,distribution,layers,layer_groups:layerGroups,existing_builtin_query_comparison:agreement,existing_builtin_domain_comparison:domainAgreement,coverage_including_ambiguous:{distinct_pct:percentage(matchedUnique,unique),weighted_pct:percentage(matched,total)},unique_resolution_only:{distinct_pct:percentage(distribution.resolved.domains,unique),weighted_pct:percentage(distribution.resolved.queries,total)},accuracy:null}];
+   }));
+ }
+ const csvCell=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+-export async function compareLocal({aggregatePath,bundles,output,synthetic=false}){
++export async function compareLocal({aggregatePath,bundles,output,synthetic=false,labelsPath=null}){
++  const info=await lstat(aggregatePath);if(!info.isFile()||info.isSymbolicLink()||info.nlink!==1||info.size>32*1024*1024||(info.mode&0o077))throw Error('private regular aggregate required');
+   const bytes=await readFile(aggregatePath);if(bytes.length>32*1024*1024)throw Error('aggregate input too large');const aggregate=JSON.parse(bytes);
+   if(!aggregate.complete||aggregate.format!=='dqi-qnap-aggregate-v2')throw Error('incomplete aggregate');
+   const checked=validateAggregate(aggregate.rows);if(JSON.stringify(checked.totals)!==JSON.stringify(aggregate.totals))throw Error('aggregate totals mismatch');
+   await mkdir(output,{mode:0o700});if(await realpath(output)!==resolve(output)||((await lstat(output)).mode&0o077))throw Error('private output directory required');
+   // Explicit read-only verifier; never impersonates the isolated HTTP probe or changes server flags.
+   {
+-    const names=checked.rows.map(r=>r.normalized_domain),reports={},review=[];
++    let labels=null;if(labelsPath){const st=await lstat(labelsPath);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>16*1024*1024||(st.mode&0o077))throw Error('private labels required');if(synthetic)throw Error('synthetic evaluation cannot claim independent human precision');labels=validateIndependentLabels(JSON.parse(await readFile(labelsPath,'utf8')));}
++    const names=checked.rows.map(r=>r.normalized_domain),reports={},review=[],oldResults={};
+     for(const version of ['old','new'])for(const profile of ['cn-priority','full']){
+       const root=resolve(bundles[version][profile]),started=performance.now();let reader;
+       try{reader=openCandidateForOfflineValidation({bundleRoot:root,profile});const loaded=performance.now();const results=[];
+         for(let i=0;i<names.length;i+=500)results.push(...reader.matchBatch(names.slice(i,i+500),{asOf:aggregate.window.end.slice(0,10)}));
+-        reports[version+'_'+profile]={classification_id:reader.classification_id,load_ms:loaded-started,match_ms:performance.now()-loaded,rss_bytes:process.memoryUsage().rss,windows:evaluateFrozen(checked.rows,results)};
++        if(version==='old')oldResults[profile]=results;
++        reports[version+'_'+profile]={classification_id:reader.classification_id,load_ms:loaded-started,match_ms:performance.now()-loaded,rss_bytes:process.memoryUsage().rss,database_version:reader.metadata.databaseVersion,sqlite_bytes:(await lstat(join(root,'candidate-db/intelligence.sqlite'))).size,windows:evaluateFrozen(checked.rows,results),human_holdout:labels?scoreIndependentLabels(labels,names,results,version==='new'?oldResults[profile]:null):{status:'NOT TESTED',precision_pct:null,false_positive_pct:null,new_rule_misassignment_pct:null}};
+         results.forEach((r,i)=>{const comparison=compareDqiAttribution({status:r.status,primaryService:r.primary_service},describeDomain(names[i]));if(r.status!=='resolved'||comparison.state==='conflict')review.push({version,profile,domain:names[i],included_7d:checked.rows[i].included_7d,status:r.status,candidate:r.primary_service||'',entity_type:r.primary_entity_type||'unlayered',builtin:comparison.builtinService,review_reason:comparison.state});});
+       }finally{reader?.close();}
+     }
+-    const report={format:'dqi-r31-frozen-comparison-v1',generated_at:new Date().toISOString(),input_sha256:createHash('sha256').update(bytes).digest('hex'),input_scope:synthetic?'SYNTHETIC':'NAS-local aggregate; environment must be confirmed by operator',real_qnap_status:synthetic?'NOT TESTED':'NOT TESTED until operator signs environment/measurement record',source_window:aggregate.window,exclusions:aggregate.exclusions,reports,independent_precision:{status:'NOT TESTED',value:null,reason:'Requires independent human-labelled observations; rule self-resolution is not accuracy'},limitations:'Coverage denominator includes invalid inputs explicitly. Counts are DNS requests after/before statistics exclusions, NOT actual=total-blocked. Layers form one primary attribution per query; parent associations do not add weights. Domain review files are private and must not be uploaded.'};
++    const report={format:'dqi-r32-frozen-comparison-v1',generated_at:new Date().toISOString(),input_sha256:createHash('sha256').update(bytes).digest('hex'),input_scope:synthetic?'SYNTHETIC':'NAS-local aggregate; environment must be confirmed by operator',real_qnap_status:synthetic?'NOT TESTED':'NOT TESTED until operator signs environment/measurement record',source_window:aggregate.window,exclusions:aggregate.exclusions,reports,independent_precision:labels?{status:'OPERATOR_LABELS_SUPPLIED',scope:'See per-profile labelled subset; no automatic PASS'}:{status:'NOT TESTED',value:null,reason:'Requires independent human-labelled observations; rule self-resolution is not accuracy'},limitations:'Coverage denominator includes invalid inputs explicitly. Counts are DNS requests after/before statistics exclusions, NOT actual=total-blocked. Layers form one primary attribution per query; parent associations do not add weights. Domain review files are private and must not be uploaded.'};
+     await writeFile(join(output,'summary.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
+     review.sort((a,b)=>b.included_7d-a.included_7d);const top=review.slice(0,500),columns=['version','profile','domain','included_7d','status','candidate','entity_type','builtin','review_reason'];
+     await writeFile(join(output,'private-review.csv'),[columns.map(csvCell).join(','),...top.map(r=>columns.map(k=>csvCell(r[k])).join(','))].join('\n')+'\n',{flag:'wx',mode:0o600});
+     await writeFile(join(output,'private-human-labels.csv'),'domain,expected_service,expected_entity_type,expected_status,reviewer,source_reference,reviewed_at,independent_of_rules\n'+[...new Set(top.map(r=>r.domain))].map(d=>csvCell(d)+',,,,,,,').join('\n')+'\n',{flag:'wx',mode:0o600});
++    await writeFile(join(output,'private-human-labels.json'),JSON.stringify({format:'dqi-independent-holdout-v1',independent_holdout:false,source_assisted:null,synthetic:false,rows:[...new Set(top.map(r=>r.domain))].map(domain=>({domain,expected_status:null,expected_service:null,expected_entity_type:null,reviewer:'',source_reference:'',reviewed_at:''}))},null,2)+'\n',{flag:'wx',mode:0o600});
+     return report;
+   }
+ }
+diff --git a/tools/dqi-r32-benchmark.mjs b/tools/dqi-r32-benchmark.mjs
+new file mode 100644
+index 0000000..695b272
+--- /dev/null
++++ b/tools/dqi-r32-benchmark.mjs
+@@ -0,0 +1,35 @@
++// Reproducible public/synthetic-only acceptance benchmark; never reads /data.
++import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
++import {once} from 'node:events';
++import path from 'node:path';
++import os from 'node:os';
++import {createHash}from'node:crypto';
++import {createAppServer} from '../server.mjs';
++import {seedSynthetic} from './dqi-r32-synthetic-fixture.mjs';
++import {benchmarkIntegration,percentile} from './dqi-integration-benchmark.mjs';
++import {openCandidateForIsolatedTest} from '../dqi-readonly-adapter.mjs';
++const root=await mkdtemp('/tmp/dqi-isolated-local-');process.env.DQI_ISOLATED_TEST='1';
++const sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,new URL('../tests/fixtures/'+(process.env.R32_BENCH_DATA||'dqi-v040')+'/'+p,import.meta.url).pathname]));
++const app=createAppServer({configPath:path.join(root,'settings.sqlite'),logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,username:'synthetic',password:'local-only',coverageProbe:{enabled:true,candidate:'isolated-v1',token:'t'.repeat(32)},dqi:{sources,storageRoot:path.join(root,'intelligence')}});
++let timer;
++try{
++  await app.logs.ready;
++  for(let i=0;i<100&&app.logs.pending.size;i++)await new Promise(r=>setTimeout(r,20));
++  const frozenFixture=await seedSynthetic(app,10000);
++  app.listen(0,'127.0.0.1');await once(app,'listening');
++  const bulk={};
++  for(const profile of ['cn-priority','full']){
++    const names=JSON.parse(await readFile(new URL('../tests/fixtures/dqi-benchmark-domains.json',import.meta.url),'utf8'));
++    const start=performance.now();const reader=openCandidateForIsolatedTest({bundleRoot:sources[profile],profile,isolated:true,allowUnsignedCandidate:true});const load=performance.now()-start;
++    const elapsed=[];for(let i=0;i<30;i++){const start=performance.now();reader.matchBatch(names);elapsed.push(performance.now()-start);}reader.close();
++    bulk[profile]={batch_size:names.length,iterations:30,load_ms:+load.toFixed(3),match_ms:{p50:percentile(elapsed,.5),p95:percentile(elapsed,.95)}};
++  }
++  let rssPeak=0,pendingPeak=0;
++  timer=setInterval(()=>{rssPeak=Math.max(rssPeak,process.memoryUsage().rss);pendingPeak=Math.max(pendingPeak,app.logs.pending.size);},5);
++  const http=await benchmarkIntegration({base:'http://127.0.0.1:'+app.address().port,headers:{authorization:'Basic '+Buffer.from('synthetic:local-only').toString('base64'),'x-dqi-probe-token':'t'.repeat(32),'content-type':'application/json'},iterations:10,observe:()=>({rss:process.memoryUsage().rss,pending:app.logs.pending.size})});
++  const measuredFiles=['server.mjs','behavior-analytics.mjs','dqi-behavior-overlay.mjs','dqi-readonly-adapter.mjs','dqi-reader-worker.mjs','dqi-manager.mjs','dqi-github-source.mjs'];
++  const measured_files_sha256=Object.fromEntries(await Promise.all(measuredFiles.map(async name=>[name,createHash('sha256').update(await readFile(new URL('../'+name,import.meta.url))).digest('hex')])));
++  const report={measured_files_sha256,format:'dqi-r32-repeated-same-input-performance-v1',candidate_database:process.env.R32_BENCH_DATA||'dqi-v040',real_qnap_status:'NOT TESTED',generated_at:new Date().toISOString(),node:process.version,platform:process.platform,arch:process.arch,cpu:os.cpus()[0]?.model,synthetic_fixture:frozenFixture,synthetic_rows:10000,archive_present:(await app.logs.get('SELECT COUNT(*) AS n FROM all_logs WHERE archived')).n>0,settings_schema:app.database.prepare('PRAGMA user_version').get().user_version,bulk,http,rss_peak_sampled:rssPeak,worker_pending_peak_sampled:pendingPeak,production_evidence:false,private_household_input:false};
++  await writeFile(process.argv[2]||new URL('../docs/dqi-integration/local-benchmark.json',import.meta.url),JSON.stringify(report,null,2)+'\n');
++  console.log(JSON.stringify({ok:true,synthetic_rows:report.synthetic_rows,archive_present:report.archive_present,settings_schema:report.settings_schema,bulk}));
++}finally{clearInterval(timer);if(app.listening)await new Promise(r=>app.close(r));await app.closeStorage();await rm(root,{recursive:true,force:true});delete process.env.DQI_ISOLATED_TEST;}
+diff --git a/tools/dqi-r32-synthetic-fixture.mjs b/tools/dqi-r32-synthetic-fixture.mjs
+new file mode 100644
+index 0000000..ac99ef7
+--- /dev/null
++++ b/tools/dqi-r32-synthetic-fixture.mjs
+@@ -0,0 +1,24 @@
++// Synthetic-only fixtures. Never fetches or copies household DNS data.
++import {createHash}from'node:crypto';
++export async function seedSynthetic(app, count = 10000) {
++  if(!Number.isInteger(count)||count<1||count>100000)throw new Error('Invalid synthetic fixture size');
++  const now=1793620823793;const hash=createHash('sha256');
++  const domains=['steampowered.com','youtube.com','jd.com','meituan.com','iqiyi.com','netease.com','unknown.synthetic.example','printer.local','1.0.0.127.in-addr.arpa','bad name'];
++  for(let offset=0;offset<count;offset+=1000){
++    const entries=Array.from({length:Math.min(1000,count-offset)},(_,n)=>{
++      const i=offset+n,old=i%3===0;
++      return {eventHash:'dqi-synthetic-'+i,timestamp:new Date(now-(old?3*86400000:60000)-(i%3600)*1000).toISOString(),
++        clientIp:'192.0.2.'+(1+i%4),protocol:'Udp',responseType:i%17===0?'Blocked':'Recursive',
++        rcode:'NoError',responseRtt:20+i%700,qname:domains[i%domains.length],qtype:i%7===0?'AAAA':'A',
++        qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt:new Date(now).toISOString()};
++    });
++    hash.update(JSON.stringify(entries)+'\n');await app.logs.ingest(entries);
++  }
++  // Exercise the actual Parquet view with a closed synthetic historical day.
++  const coldDay=new Date(now-3*86400000).toISOString().slice(0,10);
++  await app.logs.call('archiveDay',coldDay);
++  for(const [type,value] of [['domain','meituan.com'],['raw_qname_exact','bad name'],['client','192.0.2.4'],['qtype','AAAA'],['diagnostic','blocked']]){
++    app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,new Date(now).toISOString());
++  }
++  return {synthetic:true,queries:count,exclusionRules:5,frozen_epoch_ms:now,input_sha256:hash.digest('hex')};
++}
+diff --git a/tools/qnap-dns-r32.sh b/tools/qnap-dns-r32.sh
+new file mode 100755
+index 0000000..cfe5775
+--- /dev/null
++++ b/tools/qnap-dns-r32.sh
+@@ -0,0 +1,62 @@
++#!/bin/sh
++# Local-only helper. Never pushes, changes DNS config, invents a compose file, or resets /data.
++set -eu
++umask 077
++R32_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
++R32_CONTAINER=${R32_CONTAINER:-dns-query-ui}
++R32_SERVICE=${R32_SERVICE:-dns-query-ui}
++R32_IMAGE=${R32_IMAGE:-dns-query-ui:4.11.27-r32-local}
++case "$R32_CONTAINER:$R32_SERVICE:$R32_IMAGE" in *[!A-Za-z0-9_.:/-]*) echo '名称或镜像标签含不支持字符' >&2; exit 1;; esac
++case "${1:-help}" in
++ help)
++  echo '用法：sh tools/qnap-dns-r32.sh status | build | backup | upgrade | rollback'
++  echo '默认只显示帮助。backup 要求容器已停止、R32_BACKUP_DIR 为新私有目录。'
++  echo 'upgrade/rollback 只允许复用 R32_COMPOSE_FILE 指向的已有编排，且必须先 backup；无已有 Compose 时使用 Container Station 原配置只换镜像。'
++  echo '完整步骤见 docs/dqi-r32/QNAP-UPGRADE.zh-CN.md；本脚本实机验收 NOT TESTED。'
++  exit 0;;
++ status)
++  docker inspect -f 'image={{.Config.Image}} id={{.Image}} status={{.State.Status}} restart={{.RestartCount}}' "$R32_CONTAINER"
++  exit 0;;
++ build)
++  R32_REV=$(sed -n 's/.*"buildRevision": *"\([a-z0-9-]*\)".*/\1/p' "$R32_ROOT/public/build.json")
++  R32_UI=$(sed -n 's/.*"uiRevision": *"\([a-f0-9]*\)".*/\1/p' "$R32_ROOT/public/build.json")
++  [ "${#R32_UI}" = 12 ] && [ "$R32_REV" = "r32-$R32_UI" ] || { echo '缺少有效构建指纹，请先 npm run build' >&2;exit 1; }
++  docker build --pull=false --build-arg "DQI_BUILD_REVISION=$R32_REV" --build-arg "DQI_UI_REVISION=$R32_UI" -t "$R32_IMAGE" -f "$R32_ROOT/Dockerfile" "$R32_ROOT"
++  echo '仅构建本地镜像；现有容器未修改。';exit 0;;
++ backup)
++  : "${R32_BACKUP_DIR:?请设置新建备份目录的绝对路径}"
++  case "$R32_BACKUP_DIR" in /*) ;; *) echo '备份目录必须为绝对路径' >&2;exit 1;; esac
++  R32_PARENT=$(CDPATH= cd -- "$(dirname -- "$R32_BACKUP_DIR")" && pwd -P)
++  R32_BASE=$(basename -- "$R32_BACKUP_DIR")
++  case "$R32_BASE" in .|..|'') echo '备份目录名称无效' >&2;exit 1;;esac
++  R32_BACKUP_DIR="$R32_PARENT/$R32_BASE"
++  if [ -e "$R32_BACKUP_DIR" ]; then echo '备份目录已存在，拒绝覆盖' >&2;exit 1;fi
++  [ "$(docker inspect -f '{{.State.Running}}' "$R32_CONTAINER")" = false ] || { echo '请先按原方式停止 UI 容器，禁止热拷贝数据库' >&2;exit 1; }
++  R32_DATA=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$R32_CONTAINER")
++  [ -n "$R32_DATA" ] && [ -d "$R32_DATA" ] || { echo '无法确定原 /data，拒绝备份/重建' >&2;exit 1; }
++  R32_DATA=$(CDPATH= cd -- "$R32_DATA" && pwd -P)
++  case "$R32_BACKUP_DIR/" in "$R32_DATA/"*) echo '备份不可位于原 /data 内' >&2;exit 1;;esac
++  mkdir -m 700 "$R32_BACKUP_DIR"
++  docker inspect "$R32_CONTAINER" > "$R32_BACKUP_DIR/container.private.json"
++  docker inspect -f '{{.Image}}' "$R32_CONTAINER" > "$R32_BACKUP_DIR/r31-image-id"
++  tar -cf "$R32_BACKUP_DIR/data.tar" -C "$R32_DATA" .
++  [ "$(docker inspect -f '{{.State.Running}}' "$R32_CONTAINER")" = false ] || { echo '备份期间容器曾启动，备份不得用于回滚' >&2;exit 1; }
++  (cd "$R32_BACKUP_DIR" && sha256sum data.tar container.private.json r31-image-id > SHA256SUMS)
++  touch "$R32_BACKUP_DIR/COMPLETE"
++  echo '完整备份已保存在本机私有目录；不要上传 container.private.json 或 data.tar。';exit 0;;
++ upgrade|rollback) R32_ACTION=$1;;
++ *) echo '未知操作' >&2;exit 1;;
++esac
++: "${R32_BACKUP_DIR:?请设置已完成备份的目录}"
++: "${R32_COMPOSE_FILE:?没有已有 Compose 文件时，必须使用 Container Station 原配置换镜像}"
++[ -f "$R32_COMPOSE_FILE" ] && [ -f "$R32_BACKUP_DIR/COMPLETE" ] || { echo '缺少原编排或完整备份，拒绝继续' >&2;exit 1; }
++[ -f "$R32_BACKUP_DIR/r31-image-id" ] || exit 1
++(cd "$R32_BACKUP_DIR" && sha256sum -c SHA256SUMS) >/dev/null
++if [ "$R32_ACTION" = rollback ];then R32_TARGET=$(cat "$R32_BACKUP_DIR/r31-image-id");else R32_TARGET=$R32_IMAGE;fi
++case "$R32_TARGET" in *[!A-Za-z0-9_.:/-]*|'') echo '目标镜像无效' >&2;exit 1;;esac
++docker image inspect "$R32_TARGET" > /dev/null
++R32_OVERRIDE="$R32_BACKUP_DIR/$R32_ACTION-image-only.yml"
++printf "services:\n  '%s':\n    image: '%s'\n    pull_policy: never\n" "$R32_SERVICE" "$R32_TARGET" > "$R32_OVERRIDE"
++# No env/network/mount/port override; the original compose remains authoritative.
++docker compose -f "$R32_COMPOSE_FILE" -f "$R32_OVERRIDE" up -d --no-deps --no-build "$R32_SERVICE"
++echo '已按原编排仅替换 UI 镜像。请在本机核对 healthz、构建指纹、采集和 Schema 4111。'
+diff --git a/tools/r32-local-preview.mjs b/tools/r32-local-preview.mjs
+new file mode 100644
+index 0000000..e65f4ce
+--- /dev/null
++++ b/tools/r32-local-preview.mjs
+@@ -0,0 +1,10 @@
++// Synthetic loopback preview. Never opens /data or any NAS/network target.
++import {mkdtemp,rm}from'node:fs/promises';import {once}from'node:events';import path from'node:path';
++import {createAppServer}from'../server.mjs';import {seedSynthetic}from'./dqi-synthetic-fixture.mjs';
++const root=await mkdtemp('/tmp/dqi-isolated-r32-preview-');process.env.DQI_ISOLATED_TEST='1';
++const sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,new URL('../tests/fixtures/dqi-v041/'+p,import.meta.url).pathname]));
++const app=createAppServer({configPath:path.join(root,'settings.sqlite'),logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),username:'preview',password:'synthetic-only',learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,coverageProbe:{enabled:true,candidate:'isolated-v1',token:'r32-preview-synthetic-only-token-000000'},dqi:{sources,storageRoot:path.join(root,'intelligence')}});
++await app.logs.ready;for(let i=0;i<100&&app.logs.pending.size;i++)await new Promise(r=>setTimeout(r,10));await seedSynthetic(app,1000);await app.dqi?.control?.('enable','cn-priority');
++app.listen(0,'127.0.0.1');await once(app,'listening');console.log('仅合成数据预览：http://127.0.0.1:'+app.address().port+' · 用户 preview / 密码 synthetic-only');console.log('不会连接 QNAP 或使用真实日志；Ctrl+C 清理临时数据。');
++let closing=false;async function close(){if(closing)return;closing=true;await new Promise(r=>app.close(r));await app.closeStorage();await rm(root,{recursive:true,force:true});}
++process.once('SIGINT',()=>void close());process.once('SIGTERM',()=>void close());
+diff --git a/tools/r32-ui-example.mjs b/tools/r32-ui-example.mjs
+new file mode 100644
+index 0000000..49b9813
+--- /dev/null
++++ b/tools/r32-ui-example.mjs
+@@ -0,0 +1,10 @@
++// Builds an offline interactive example using the actual Svelte BehaviorVisual component.
++import {readFile,writeFile,mkdir}from'node:fs/promises';import path from'node:path';import {build}from'esbuild';import{compile}from'svelte/compiler';
++import{r32BehaviorFixture}from'../tests/helpers/r32-behavior-fixture.mjs';import{overlayBehaviorEvidence,behaviorEvidenceDomains}from'../dqi-behavior-overlay.mjs';import{openCandidateForOfflineValidation}from'../dqi-readonly-adapter.mjs';
++const root=new URL('..',import.meta.url).pathname,fixture=await r32BehaviorFixture();
++const reader=openCandidateForOfflineValidation({bundleRoot:new URL('../tests/fixtures/dqi-v041/full',import.meta.url).pathname,profile:'full'});const enriched=overlayBehaviorEvidence(fixture.base,reader),client=enriched.clients[0],evidence={};for(const domain of behaviorEvidenceDomains(fixture.base))evidence[domain]=reader.matchBatch([domain],{includeEvidence:true})[0];reader.close();
++const entry=`import Visual from './src/components/BehaviorVisual.svelte';import{mount}from'svelte';const client=${JSON.stringify(client)},evidence=${JSON.stringify(evidence)};globalThis.fetch=async(url,init)=>{if(url!=='/api/dqi/evidence')throw Error('Offline preview forbids external requests');return Response.json(evidence[JSON.parse(init.body).domain]||{evidence:[]});};const note=document.getElementById('demo-note');mount(Visual,{target:document.getElementById('demo'),props:{client,windowLabel:'24 小时 · 公开合成样本',comparisonLabel:'合成历史可比窗口',onServices:()=>note.textContent='正式服务页签与完整日志可运行 tools/r32-local-preview.mjs 查看。',onAnomalies:()=>note.textContent='此处为正式组件示例；完整异常/守护页签见完整应用预览。',onOpenLogs:(domain,filters)=>note.textContent='合成示例日志过滤：'+JSON.stringify({domain,...filters})}});document.getElementById('width').onchange=e=>document.getElementById('frame').style.maxWidth=e.target.value+'px';document.getElementById('theme').onchange=e=>document.documentElement.dataset.theme=e.target.value;`;
++const result=await build({stdin:{contents:entry,loader:'js',resolveDir:root},bundle:true,write:false,format:'iife',platform:'browser',conditions:['browser'],minify:true,plugins:[{name:'svelte-example',setup(b){b.onLoad({filter:/\.svelte$/},async({path:filename})=>({contents:compile(await readFile(filename,'utf8'),{filename,generate:'client',css:'external'}).js.code,loader:'js',resolveDir:path.dirname(filename)}));}}]});
++const css=(await readFile(new URL('../src/app.css',import.meta.url),'utf8'))+'\n'+(await readFile(new URL('../src/design-system.css',import.meta.url),'utf8'));
++const html=`<!doctype html><html lang="zh-CN" data-theme="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R3.2 正式组件 · 合成 UI 示例</title><style>${css}\nbody{padding:16px}#toolbar{display:flex;gap:12px;flex-wrap:wrap;margin:0 auto 18px;max-width:1440px}#toolbar label{display:flex;gap:6px;align-items:center;font-size:12px}#toolbar select{min-height:44px;background:var(--surface);color:var(--text)}#frame{width:100%;margin:auto;max-width:1440px}#demo-note{margin:12px auto;font-size:12px;color:var(--text-soft)}.preview-caption{max-width:1440px;margin:0 auto 16px;color:var(--text-soft);font-size:12px;line-height:1.7}</style><body><div id="toolbar"><label>容器宽度<select id="width">${[320,360,390,430,600,768,820,1024,1280,1440,1920].map(n=>'<option '+(n===1440?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>主题<select id="theme"><option value="dark">深色</option><option value="light">浅色</option></select></label></div><p class="preview-caption">R3.2 实际 Svelte 组件 · 完全离线公开合成数据，非家庭实网与视觉验收截图。六块是功能导航，不是可相加的流量分类。没有时间桶就不画曲线。</p><div id="frame"><div id="demo"></div></div><p id="demo-note" role="status"></p><script>${result.outputFiles[0].text.replaceAll('</script','<\\/script')}</script></body></html>`;
++const output=process.argv[2]||new URL('../docs/dqi-r32/UI-example.html',import.meta.url).pathname;await mkdir(path.dirname(output),{recursive:true});await writeFile(output,html);console.log('Offline Svelte example saved; synthetic only.');
+diff --git a/tools/r32-validate-synthetic.mjs b/tools/r32-validate-synthetic.mjs
+new file mode 100644
+index 0000000..4c4b23c
+--- /dev/null
++++ b/tools/r32-validate-synthetic.mjs
+@@ -0,0 +1,23 @@
++// Frozen PUBLIC synthetic input only. Not a production accuracy/coverage claim.
++import {mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises';
++import path from 'node:path';
++import assert from 'node:assert/strict';
++import {createAppServer,statisticsExclusionFilter} from '../server.mjs';
++import {seedSynthetic} from './dqi-r32-synthetic-fixture.mjs';
++import {exportAggregate} from '../dqi-coverage-export.mjs';
++import {compareLocal} from './dqi-local-compare.mjs';
++const destination=path.resolve(process.argv[2]);await mkdir(destination,{mode:0o700});
++const tmp=await mkdtemp('/tmp/r32-public-validation-');
++const app=createAppServer({configPath:path.join(tmp,'settings.sqlite'),logDatabasePath:path.join(tmp,'hot.duckdb'),archiveDirectory:path.join(tmp,'archive'),username:'',password:'',learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});
++try{
++ await app.logs.ready;const frozen=await seedSynthetic(app,10000),now=frozen.frozen_epoch_ms;
++ // Deliberately exercises new associations and negative boundaries. Not sampled household frequencies.
++ const names=['alipay.com','taobao.com','wechat.com','servicewechat.com','kuaishou.com','10086.cn','adash-c.m.taobao.com','ad.weixin.qq.com','alipay.com.evil.example','map.qq.com','music.163.com'];
++ const entries=Array.from({length:1100},(_,i)=>({eventHash:'r32-public-'+i,timestamp:new Date(now-(i%2?3600000:3*86400000)).toISOString(),clientIp:'192.0.2.20',protocol:'Udp',responseType:'Recursive',rcode:'NoError',responseRtt:20,qname:names[i%names.length],qtype:'A',qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt:new Date(now).toISOString()}));await app.logs.ingest(entries);
++ const aggregate=await exportAggregate({logs:app.logs,exclusionFilter:statisticsExclusionFilter(app.database),now:new Date(now+1000)});assert.equal(aggregate.totals.raw_7d,11100);assert.equal(aggregate.exclusions.activeRules,5);assert.ok(aggregate.totals.included_7d<11100);assert.ok((await app.logs.get('SELECT COUNT(*) n FROM all_logs WHERE archived')).n>0);
++ const aggregatePath=path.join(destination,'public-synthetic-aggregate.json');await writeFile(aggregatePath,JSON.stringify(aggregate)+'\n',{mode:0o600,flag:'wx'});
++ const bundles=Object.fromEntries([['old','dqi-v040'],['new','dqi-v041']].map(([version,fixture])=>[version,Object.fromEntries(['full','cn-priority'].map(p=>[p,new URL('../tests/fixtures/'+fixture+'/'+p,import.meta.url).pathname]))]));
++ const report=await compareLocal({aggregatePath,bundles,output:path.join(destination,'comparison'),synthetic:true});
++ await writeFile(path.join(destination,'fixture.json'),JSON.stringify({synthetic:true,frozen_baseline:frozen,appended_public_rows:1100,total_rows:11100,parquet_exercised:true,not_a_household_frequency_sample:true,real_qnap:'NOT TESTED',independent_human_accuracy:'NOT TESTED'},null,2)+'\n');
++ console.log(JSON.stringify({ok:true,totals:aggregate.totals,profiles:Object.keys(report.reports),real_qnap:'NOT TESTED'}));
++}finally{await app.closeStorage();await rm(tmp,{recursive:true,force:true});}
+diff --git a/vite.config.ts b/vite.config.ts
+index f25da6b..c2e80fa 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,55 +1,15 @@
+-import { defineConfig } from "vite";
+-import { svelte } from "@sveltejs/vite-plugin-svelte";
+-import { readFileSync } from "node:fs";
+-import { createHash } from "node:crypto";
+-
+-const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+-const assetVersion = `v${version}`;
+-const assetRevision = createHash("sha256")
+-  .update(readFileSync(new URL("./src/App.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/Settings.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/Dashboard.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/Behavior.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/BehaviorVisual.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/RecognitionBasis.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/DqiEvidence.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/DqiSettings.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/DqiAttribution.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./src/components/DqiServiceSummary.svelte", import.meta.url)))
+-  .update(readFileSync(new URL("./dqi-comparison.mjs", import.meta.url)))
+-  .update(readFileSync(new URL("./src/lib/dqi.ts", import.meta.url)))
+-  .update(readFileSync(new URL("./src/app.css", import.meta.url)))
+-  .digest("hex")
+-  .slice(0, 12);
+-
++import {defineConfig} from 'vite';
++import {svelte} from '@sveltejs/vite-plugin-svelte';
++import {readFileSync,writeFileSync} from 'node:fs';
++import {createHash} from 'node:crypto';
++import {sourceFingerprint} from './build-fingerprint.mjs';
++const root=new URL('.',import.meta.url).pathname;
++const {version}=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8'));
++const info=sourceFingerprint(root),assetVersion=`v${version}`,assetRevision=info.uiRevision;
+ export default defineConfig({
+-  plugins: [
+-    svelte(),
+-    {
+-      name: "versioned-asset-revision",
+-      transformIndexHtml: {
+-        order: "post",
+-        handler(html) {
+-          return html
+-            .replace(`/assets/app-${assetVersion}.js`, `/assets/app-${assetVersion}.js?rev=${assetRevision}`)
+-            .replace(`/assets/app-${assetVersion}.css`, `/assets/app-${assetVersion}.css?rev=${assetRevision}`);
+-        }
+-      }
+-    }
+-  ],
+-  publicDir: "static",
+-  build: {
+-    outDir: "public",
+-    emptyOutDir: true,
+-    sourcemap: false,
+-    rollupOptions: {
+-      output: {
+-        entryFileNames: `assets/app-${assetVersion}.js`,
+-        chunkFileNames: "assets/chunk-[name]-[hash].js",
+-        assetFileNames: (assetInfo) => assetInfo.names?.some((name) => name.endsWith(".css"))
+-          ? `assets/app-${assetVersion}.css`
+-          : "assets/[name]-[hash][extname]"
+-      }
+-    }
+-  }
++ define:{__BUILD_REVISION__:JSON.stringify(info.buildRevision),__UI_REVISION__:JSON.stringify(info.uiRevision)},
++ plugins:[svelte(),{name:'versioned-asset-revision',transformIndexHtml:{order:'post',handler(html){return html.replace(`/assets/app-${assetVersion}.js`,`/assets/app-${assetVersion}.js?rev=${assetRevision}`).replace(`/assets/app-${assetVersion}.css`,`/assets/app-${assetVersion}.css?rev=${assetRevision}`);}},closeBundle(){
++  const assets=Object.fromEntries(['index.html',`assets/app-${assetVersion}.js`,`assets/app-${assetVersion}.css`].map(name=>[name,createHash('sha256').update(readFileSync(new URL('./public/'+name,import.meta.url))).digest('hex')]));
++  writeFileSync(new URL('./public/build.json',import.meta.url),JSON.stringify({...info,assets},null,2)+'\n');
++ }}],publicDir:'static',build:{outDir:'public',emptyOutDir:true,sourcemap:false,rollupOptions:{output:{entryFileNames:`assets/app-${assetVersion}.js`,chunkFileNames:'assets/chunk-[name]-[hash].js',assetFileNames:assetInfo=>assetInfo.names?.some(name=>name.endsWith('.css'))?`assets/app-${assetVersion}.css`:'assets/[name]-[hash][extname]'}}}
+ });

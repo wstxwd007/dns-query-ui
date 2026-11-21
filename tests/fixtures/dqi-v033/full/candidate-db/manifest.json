@@ -1,0 +1,27 @@
+{
+  "format": "dns-query-intelligence",
+  "schema_version": 2,
+  "version": "0.3.3-candidate",
+  "created_at": "2026-10-30T04:54:25+00:00",
+  "sample_data_only": true,
+  "build_id": "dqi-646cdf71dafd879c84d7",
+  "content_sha256": "646cdf71dafd879c84d7533d18553316b47e4f92b54dbd405215ddb65df2d052",
+  "record_count": 4286,
+  "input_row_count": 4286,
+  "psl_sha256": "1f96bae40adfc22ca2474d7c0099bbcfcb25aefd3e2547b5c2147c0dd2e3ebd9",
+  "assets": [
+    {
+      "name": "intelligence.sqlite",
+      "bytes": 1191936,
+      "sha256": "d495675eec1920cd30f55268885e9a853fdbf505042e0fc3a5644bf2140cdb72"
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_version": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "redistributable": false
+    }
+  ]
+}

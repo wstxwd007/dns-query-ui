@@ -1,0 +1,616 @@
+{
+  "format": "r32-repeated-performance-comparison-v1",
+  "baseline": "supplied R3.1 business source; only identical measurement harness added",
+  "measured_final_runtime_files_sha_verified": true,
+  "repeats_per_variant": 3,
+  "iterations_per_window_mode": 10,
+  "frozen_fixture": {
+    "synthetic": true,
+    "queries": 10000,
+    "exclusionRules": 5,
+    "frozen_epoch_ms": 1793620823793,
+    "input_sha256": "2f15a90a980f13c75eff4d54a6e0472192cc2fdcd9ab92a5b878da07b3aad109"
+  },
+  "same_input_sha256": true,
+  "same_bulk_input_sha256": "d988d55865825380e33a1489859b2aeb8cf87b490c3e38373ceabfa87e7d87d1",
+  "cold_warm": [
+    {
+      "mode": "off",
+      "window": "6h",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 69.949,
+            "p95": 93.458
+          },
+          "warm_http_ms": {
+            "p50": 1.582,
+            "p95": 3.344
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 73.898,
+            "p95": 105.429
+          },
+          "warm_http_ms": {
+            "p50": 1.811,
+            "p95": 4.237
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 73.552,
+            "p95": 96.108
+          },
+          "warm_http_ms": {
+            "p50": 1.644,
+            "p95": 2.847
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": 2.84
+    },
+    {
+      "mode": "off",
+      "window": "24h",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 62.51,
+            "p95": 91.605
+          },
+          "warm_http_ms": {
+            "p50": 1.422,
+            "p95": 3.079
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 71.456,
+            "p95": 83.957
+          },
+          "warm_http_ms": {
+            "p50": 1.563,
+            "p95": 2.462
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 65.822,
+            "p95": 82.717
+          },
+          "warm_http_ms": {
+            "p50": 1.425,
+            "p95": 2.064
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -9.7
+    },
+    {
+      "mode": "off",
+      "window": "3d",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 69.649,
+            "p95": 93.263
+          },
+          "warm_http_ms": {
+            "p50": 1.363,
+            "p95": 1.826
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 70.803,
+            "p95": 81.696
+          },
+          "warm_http_ms": {
+            "p50": 1.352,
+            "p95": 6.619
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 69.556,
+            "p95": 86.994
+          },
+          "warm_http_ms": {
+            "p50": 1.347,
+            "p95": 2.19
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -6.72
+    },
+    {
+      "mode": "off",
+      "window": "7d",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 73.462,
+            "p95": 96.288
+          },
+          "warm_http_ms": {
+            "p50": 1.41,
+            "p95": 3.103
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 66.027,
+            "p95": 87.934
+          },
+          "warm_http_ms": {
+            "p50": 1.334,
+            "p95": 5.986
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 64.405,
+            "p95": 76.425
+          },
+          "warm_http_ms": {
+            "p50": 1.396,
+            "p95": 4.038
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -20.63
+    },
+    {
+      "mode": "cn-priority",
+      "window": "6h",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 87.147,
+            "p95": 111.916
+          },
+          "warm_http_ms": {
+            "p50": 1.828,
+            "p95": 3.306
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 70.472,
+            "p95": 81.562
+          },
+          "warm_http_ms": {
+            "p50": 1.711,
+            "p95": 3.367
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 73.533,
+            "p95": 90.2
+          },
+          "warm_http_ms": {
+            "p50": 1.609,
+            "p95": 2.288
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -19.4
+    },
+    {
+      "mode": "cn-priority",
+      "window": "24h",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 70.24,
+            "p95": 79.018
+          },
+          "warm_http_ms": {
+            "p50": 1.509,
+            "p95": 2.591
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 70.393,
+            "p95": 98.934
+          },
+          "warm_http_ms": {
+            "p50": 1.592,
+            "p95": 3.451
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 75.777,
+            "p95": 105.558
+          },
+          "warm_http_ms": {
+            "p50": 1.494,
+            "p95": 6.833
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": 33.59
+    },
+    {
+      "mode": "cn-priority",
+      "window": "3d",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 72.761,
+            "p95": 81.19
+          },
+          "warm_http_ms": {
+            "p50": 1.729,
+            "p95": 2.75
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 69.576,
+            "p95": 91.599
+          },
+          "warm_http_ms": {
+            "p50": 1.507,
+            "p95": 2.214
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 68.103,
+            "p95": 91.804
+          },
+          "warm_http_ms": {
+            "p50": 1.586,
+            "p95": 3.46
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": 13.07
+    },
+    {
+      "mode": "cn-priority",
+      "window": "7d",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 66.782,
+            "p95": 78.641
+          },
+          "warm_http_ms": {
+            "p50": 1.578,
+            "p95": 2.571
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 64.4,
+            "p95": 75.423
+          },
+          "warm_http_ms": {
+            "p50": 1.518,
+            "p95": 1.842
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 64.272,
+            "p95": 78.108
+          },
+          "warm_http_ms": {
+            "p50": 1.674,
+            "p95": 2.087
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -0.68
+    },
+    {
+      "mode": "full",
+      "window": "6h",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 71.512,
+            "p95": 111.291
+          },
+          "warm_http_ms": {
+            "p50": 1.726,
+            "p95": 2.281
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 69.48,
+            "p95": 93.419
+          },
+          "warm_http_ms": {
+            "p50": 1.463,
+            "p95": 1.963
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 73.187,
+            "p95": 90.67
+          },
+          "warm_http_ms": {
+            "p50": 1.632,
+            "p95": 5.479
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -18.53
+    },
+    {
+      "mode": "full",
+      "window": "24h",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 69.711,
+            "p95": 86.235
+          },
+          "warm_http_ms": {
+            "p50": 1.507,
+            "p95": 2.072
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 66.891,
+            "p95": 72.888
+          },
+          "warm_http_ms": {
+            "p50": 1.383,
+            "p95": 2.516
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 71.546,
+            "p95": 92.313
+          },
+          "warm_http_ms": {
+            "p50": 1.497,
+            "p95": 3.15
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": 7.05
+    },
+    {
+      "mode": "full",
+      "window": "3d",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 72.899,
+            "p95": 97.089
+          },
+          "warm_http_ms": {
+            "p50": 1.582,
+            "p95": 2.841
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 69.161,
+            "p95": 86.433
+          },
+          "warm_http_ms": {
+            "p50": 1.396,
+            "p95": 2.561
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 70.422,
+            "p95": 89.287
+          },
+          "warm_http_ms": {
+            "p50": 1.548,
+            "p95": 2.918
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": -8.04
+    },
+    {
+      "mode": "full",
+      "window": "7d",
+      "query_count": 3,
+      "results": {
+        "r31": {
+          "cold_http_ms": {
+            "p50": 66.931,
+            "p95": 78.075
+          },
+          "warm_http_ms": {
+            "p50": 1.713,
+            "p95": 2.74
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-same-db": {
+          "cold_http_ms": {
+            "p50": 64.677,
+            "p95": 77.457
+          },
+          "warm_http_ms": {
+            "p50": 1.541,
+            "p95": 3.097
+          },
+          "worker_pending_peak": 0
+        },
+        "r32-v041": {
+          "cold_http_ms": {
+            "p50": 67.716,
+            "p95": 85.921
+          },
+          "warm_http_ms": {
+            "p50": 1.689,
+            "p95": 3.904
+          },
+          "worker_pending_peak": 0
+        }
+      },
+      "v041_cold_p95_delta_pct": 10.05
+    }
+  ],
+  "bulk": {
+    "r31": {
+      "cn-priority": {
+        "load_ms_median": 88.271,
+        "match_p50_median": 11.279,
+        "match_p95_median": 17.045,
+        "batch": 500,
+        "qps_p50": 44330.2
+      },
+      "full": {
+        "load_ms_median": 107.383,
+        "match_p50_median": 12.862,
+        "match_p95_median": 16.999,
+        "batch": 500,
+        "qps_p50": 38874.2
+      }
+    },
+    "r32-same-db": {
+      "cn-priority": {
+        "load_ms_median": 92.146,
+        "match_p50_median": 10.301,
+        "match_p95_median": 14.428,
+        "batch": 500,
+        "qps_p50": 48539.0
+      },
+      "full": {
+        "load_ms_median": 112.558,
+        "match_p50_median": 11.88,
+        "match_p95_median": 15.809,
+        "batch": 500,
+        "qps_p50": 42087.5
+      }
+    },
+    "r32-v041": {
+      "cn-priority": {
+        "load_ms_median": 70.769,
+        "match_p50_median": 9.993,
+        "match_p95_median": 13.947,
+        "batch": 500,
+        "qps_p50": 50035.0
+      },
+      "full": {
+        "load_ms_median": 103.284,
+        "match_p50_median": 11.362,
+        "match_p95_median": 16.061,
+        "batch": 500,
+        "qps_p50": 44006.3
+      }
+    }
+  },
+  "rss": {
+    "r31": {
+      "trials_bytes": [
+        541569024,
+        519442432,
+        522371072
+      ],
+      "median_bytes": 522371072
+    },
+    "r32-same-db": {
+      "trials_bytes": [
+        469663744,
+        466063360,
+        474669056
+      ],
+      "median_bytes": 469663744
+    },
+    "r32-v041": {
+      "trials_bytes": [
+        463241216,
+        469405696,
+        486907904
+      ],
+      "median_bytes": 469405696
+    }
+  },
+  "database": {
+    "v040": {
+      "full": {
+        "sqlite_bytes": 2756608,
+        "records": 5126
+      },
+      "cn-priority": {
+        "sqlite_bytes": 1933312,
+        "records": 3559
+      }
+    },
+    "v041": {
+      "full": {
+        "sqlite_bytes": 2764800,
+        "records": 5142
+      },
+      "cn-priority": {
+        "sqlite_bytes": 1945600,
+        "records": 3575
+      }
+    }
+  },
+  "real_qnap": "NOT TESTED",
+  "limitations": [
+    "Medians of three per-trial p50/p95 values, not pooled p95 or statistical significance.",
+    "Off-mode timing varies too; do not attribute every API delta to DQI.",
+    "Sampled whole-process RSS includes DuckDB/JIT/Workers.",
+    "No real NAS DNS/hardware/browser render measured."
+  ],
+  "gate": "WARN: some final-code cold P95 cells regress >5%; no production acceptance, publish or default/profile change."
+}

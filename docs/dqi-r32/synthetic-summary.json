@@ -1,0 +1,1449 @@
+{
+  "format": "dqi-r32-frozen-comparison-v1",
+  "generated_at": "2026-11-02T12:29:09.714Z",
+  "input_sha256": "c861d962b6e8fbf62fe3a621a3bb32c450faf93b4e17bbe817709436bbb5b2f9",
+  "input_scope": "SYNTHETIC",
+  "real_qnap_status": "NOT TESTED",
+  "source_window": {
+    "start24": "2026-11-01T12:00:24.793Z",
+    "start7": "2026-10-26T12:00:24.793Z",
+    "end": "2026-11-02T12:00:24.793Z"
+  },
+  "exclusions": {
+    "activeRules": 5,
+    "applied": true,
+    "sql_sha256": "145ca5a434442391207a38a108ee4b2f4bbb12b060cdbb739898df714d21f7d9"
+  },
+  "reports": {
+    "old_cn-priority": {
+      "classification_id": "dqi-class-93926f4e33d674fd81e10f00b5e3d13062e36d7142077707174056962e5396e3",
+      "load_ms": 117.8673980000001,
+      "match_ms": 7.12915299999986,
+      "rss_bytes": 254156800,
+      "database_version": "0.4.0-candidate",
+      "sqlite_bytes": 1933312,
+      "windows": {
+        "raw_24h": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 7216,
+          "distribution": {
+            "resolved": {
+              "domains": 12,
+              "queries": 3683
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 8,
+              "queries": 2867
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 666
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 1017
+            },
+            "app": {
+              "domains": 4,
+              "queries": 2666
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 4,
+              "queries": 2666
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 1017
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2000,
+            "conflict": 250,
+            "candidateOnly": 1433
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 3,
+            "conflict": 5,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 57.14,
+            "weighted_pct": 51.04
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 57.14,
+            "weighted_pct": 51.04
+          },
+          "accuracy": null
+        },
+        "raw_7d": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 11100,
+          "distribution": {
+            "resolved": {
+              "domains": 12,
+              "queries": 5700
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 8,
+              "queries": 4400
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 1000
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 1700
+            },
+            "app": {
+              "domains": 4,
+              "queries": 4000
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 4,
+              "queries": 4000
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 1700
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 3000,
+            "conflict": 500,
+            "candidateOnly": 2200
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 3,
+            "conflict": 5,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 57.14,
+            "weighted_pct": 51.35
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 57.14,
+            "weighted_pct": 51.35
+          },
+          "accuracy": null
+        },
+        "included_24h": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 4046,
+          "distribution": {
+            "resolved": {
+              "domains": 11,
+              "queries": 2233
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 8,
+              "queries": 1813
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 619
+            },
+            "app": {
+              "domains": 3,
+              "queries": 1614
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 3,
+              "queries": 1614
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 619
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 1614,
+            "conflict": 250,
+            "candidateOnly": 369
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 3,
+            "conflict": 5,
+            "candidateOnly": 3
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 57.89,
+            "weighted_pct": 55.19
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 57.89,
+            "weighted_pct": 55.19
+          },
+          "accuracy": null
+        },
+        "included_7d": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 6343,
+          "distribution": {
+            "resolved": {
+              "domains": 11,
+              "queries": 3522
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 8,
+              "queries": 2821
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 1103
+            },
+            "app": {
+              "domains": 3,
+              "queries": 2419
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 3,
+              "queries": 2419
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 1103
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2419,
+            "conflict": 500,
+            "candidateOnly": 603
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 3,
+            "conflict": 5,
+            "candidateOnly": 3
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 57.89,
+            "weighted_pct": 55.53
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 57.89,
+            "weighted_pct": 55.53
+          },
+          "accuracy": null
+        }
+      },
+      "human_holdout": {
+        "status": "NOT TESTED",
+        "precision_pct": null,
+        "false_positive_pct": null,
+        "new_rule_misassignment_pct": null
+      }
+    },
+    "old_full": {
+      "classification_id": "dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d",
+      "load_ms": 126.653863,
+      "match_ms": 1.6542970000000423,
+      "rss_bytes": 256102400,
+      "database_version": "0.4.0-candidate",
+      "sqlite_bytes": 2756608,
+      "windows": {
+        "raw_24h": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 7216,
+          "distribution": {
+            "resolved": {
+              "domains": 13,
+              "queries": 4350
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 7,
+              "queries": 2200
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 666
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 1017
+            },
+            "app": {
+              "domains": 5,
+              "queries": 3333
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 5,
+              "queries": 3333
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 1017
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2667,
+            "conflict": 250,
+            "candidateOnly": 1433
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 4,
+            "conflict": 5,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 61.9,
+            "weighted_pct": 60.28
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 61.9,
+            "weighted_pct": 60.28
+          },
+          "accuracy": null
+        },
+        "raw_7d": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 11100,
+          "distribution": {
+            "resolved": {
+              "domains": 13,
+              "queries": 6700
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 7,
+              "queries": 3400
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 1000
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 1700
+            },
+            "app": {
+              "domains": 5,
+              "queries": 5000
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 5,
+              "queries": 5000
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 1700
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 4000,
+            "conflict": 500,
+            "candidateOnly": 2200
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 4,
+            "conflict": 5,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 61.9,
+            "weighted_pct": 60.36
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 61.9,
+            "weighted_pct": 60.36
+          },
+          "accuracy": null
+        },
+        "included_24h": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 4046,
+          "distribution": {
+            "resolved": {
+              "domains": 12,
+              "queries": 2502
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 7,
+              "queries": 1544
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 619
+            },
+            "app": {
+              "domains": 4,
+              "queries": 1883
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 4,
+              "queries": 1883
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 619
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 1883,
+            "conflict": 250,
+            "candidateOnly": 369
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 4,
+            "conflict": 5,
+            "candidateOnly": 3
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 63.16,
+            "weighted_pct": 61.84
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 63.16,
+            "weighted_pct": 61.84
+          },
+          "accuracy": null
+        },
+        "included_7d": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 6343,
+          "distribution": {
+            "resolved": {
+              "domains": 12,
+              "queries": 3925
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 7,
+              "queries": 2418
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 8,
+              "queries": 1103
+            },
+            "app": {
+              "domains": 4,
+              "queries": 2822
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 4,
+              "queries": 2822
+            },
+            "provider_only": {
+              "domains": 8,
+              "queries": 1103
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 0,
+              "queries": 0
+            },
+            "service": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2822,
+            "conflict": 500,
+            "candidateOnly": 603
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 4,
+            "conflict": 5,
+            "candidateOnly": 3
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 63.16,
+            "weighted_pct": 61.88
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 63.16,
+            "weighted_pct": 61.88
+          },
+          "accuracy": null
+        }
+      },
+      "human_holdout": {
+        "status": "NOT TESTED",
+        "precision_pct": null,
+        "false_positive_pct": null,
+        "new_rule_misassignment_pct": null
+      }
+    },
+    "new_cn-priority": {
+      "classification_id": "dqi-class-b6889859ffdf67a7b487c6fbc7725faf60a5bf2ccd24094681dde2b7d6105e26",
+      "load_ms": 80.53447899999992,
+      "match_ms": 0.9544610000000375,
+      "rss_bytes": 256442368,
+      "database_version": "0.4.1-candidate",
+      "sqlite_bytes": 1945600,
+      "windows": {
+        "raw_24h": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 7216,
+          "distribution": {
+            "resolved": {
+              "domains": 14,
+              "queries": 3783
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 6,
+              "queries": 2767
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 666
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 767
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 50
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 50
+            },
+            "app": {
+              "domains": 8,
+              "queries": 2866
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 8,
+              "queries": 2866
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 767
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 100
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2100,
+            "conflict": 200,
+            "candidateOnly": 1483
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 5,
+            "conflict": 4,
+            "candidateOnly": 5
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 66.67,
+            "weighted_pct": 52.43
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 66.67,
+            "weighted_pct": 52.43
+          },
+          "accuracy": null
+        },
+        "raw_7d": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 11100,
+          "distribution": {
+            "resolved": {
+              "domains": 14,
+              "queries": 5900
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 6,
+              "queries": 4200
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 1000
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 1200
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 100
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 100
+            },
+            "app": {
+              "domains": 8,
+              "queries": 4400
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 8,
+              "queries": 4400
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 1200
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 200
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 3200,
+            "conflict": 400,
+            "candidateOnly": 2300
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 5,
+            "conflict": 4,
+            "candidateOnly": 5
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 66.67,
+            "weighted_pct": 53.15
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 66.67,
+            "weighted_pct": 53.15
+          },
+          "accuracy": null
+        },
+        "included_24h": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 4046,
+          "distribution": {
+            "resolved": {
+              "domains": 13,
+              "queries": 2333
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 6,
+              "queries": 1713
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 369
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 50
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 50
+            },
+            "app": {
+              "domains": 7,
+              "queries": 1814
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 7,
+              "queries": 1814
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 369
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 100
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 1714,
+            "conflict": 200,
+            "candidateOnly": 419
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 5,
+            "conflict": 4,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 68.42,
+            "weighted_pct": 57.66
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 68.42,
+            "weighted_pct": 57.66
+          },
+          "accuracy": null
+        },
+        "included_7d": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 6343,
+          "distribution": {
+            "resolved": {
+              "domains": 13,
+              "queries": 3722
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 6,
+              "queries": 2621
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 603
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 100
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 100
+            },
+            "app": {
+              "domains": 7,
+              "queries": 2819
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 7,
+              "queries": 2819
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 603
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 200
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2619,
+            "conflict": 400,
+            "candidateOnly": 703
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 5,
+            "conflict": 4,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 68.42,
+            "weighted_pct": 58.68
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 68.42,
+            "weighted_pct": 58.68
+          },
+          "accuracy": null
+        }
+      },
+      "human_holdout": {
+        "status": "NOT TESTED",
+        "precision_pct": null,
+        "false_positive_pct": null,
+        "new_rule_misassignment_pct": null
+      }
+    },
+    "new_full": {
+      "classification_id": "dqi-class-0b5f0d5476ae2773a5fc9b7f3aff17533fd3316404e15310987accae5e19cb51",
+      "load_ms": 125.11474999999996,
+      "match_ms": 2.183086000000003,
+      "rss_bytes": 265224192,
+      "database_version": "0.4.1-candidate",
+      "sqlite_bytes": 2764800,
+      "windows": {
+        "raw_24h": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 7216,
+          "distribution": {
+            "resolved": {
+              "domains": 15,
+              "queries": 4450
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 5,
+              "queries": 2100
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 666
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 767
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 50
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 50
+            },
+            "app": {
+              "domains": 9,
+              "queries": 3533
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 9,
+              "queries": 3533
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 767
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 100
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 2767,
+            "conflict": 200,
+            "candidateOnly": 1483
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 6,
+            "conflict": 4,
+            "candidateOnly": 5
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 71.43,
+            "weighted_pct": 61.67
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 71.43,
+            "weighted_pct": 61.67
+          },
+          "accuracy": null
+        },
+        "raw_7d": {
+          "unique_domains": 21,
+          "input_qname_groups": 21,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 11100,
+          "distribution": {
+            "resolved": {
+              "domains": 15,
+              "queries": 6900
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 5,
+              "queries": 3200
+            },
+            "invalid": {
+              "domains": 1,
+              "queries": 1000
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 1200
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 100
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 100
+            },
+            "app": {
+              "domains": 9,
+              "queries": 5400
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 9,
+              "queries": 5400
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 1200
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 200
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 4200,
+            "conflict": 400,
+            "candidateOnly": 2300
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 6,
+            "conflict": 4,
+            "candidateOnly": 5
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 71.43,
+            "weighted_pct": 62.16
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 71.43,
+            "weighted_pct": 62.16
+          },
+          "accuracy": null
+        },
+        "included_24h": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 4046,
+          "distribution": {
+            "resolved": {
+              "domains": 14,
+              "queries": 2602
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 5,
+              "queries": 1444
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 369
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 50
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 50
+            },
+            "app": {
+              "domains": 8,
+              "queries": 2083
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 8,
+              "queries": 2083
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 369
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 100
+            },
+            "service": {
+              "domains": 1,
+              "queries": 50
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 1983,
+            "conflict": 200,
+            "candidateOnly": 419
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 6,
+            "conflict": 4,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 73.68,
+            "weighted_pct": 64.31
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 73.68,
+            "weighted_pct": 64.31
+          },
+          "accuracy": null
+        },
+        "included_7d": {
+          "unique_domains": 19,
+          "input_qname_groups": 19,
+          "normalization": "DQI canonical valid names; invalid raw groups retained separately",
+          "queries": 6343,
+          "distribution": {
+            "resolved": {
+              "domains": 14,
+              "queries": 4125
+            },
+            "ambiguous": {
+              "domains": 0,
+              "queries": 0
+            },
+            "unmatched": {
+              "domains": 5,
+              "queries": 2218
+            },
+            "invalid": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "layers": {
+            "provider": {
+              "domains": 3,
+              "queries": 603
+            },
+            "advertising": {
+              "domains": 1,
+              "queries": 100
+            },
+            "telemetry": {
+              "domains": 1,
+              "queries": 100
+            },
+            "app": {
+              "domains": 8,
+              "queries": 3222
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            }
+          },
+          "layer_groups": {
+            "app_specific": {
+              "domains": 8,
+              "queries": 3222
+            },
+            "provider_only": {
+              "domains": 3,
+              "queries": 603
+            },
+            "infrastructure": {
+              "domains": 0,
+              "queries": 0
+            },
+            "advertising_telemetry": {
+              "domains": 2,
+              "queries": 200
+            },
+            "service": {
+              "domains": 1,
+              "queries": 100
+            },
+            "unlayered": {
+              "domains": 0,
+              "queries": 0
+            }
+          },
+          "existing_builtin_query_comparison": {
+            "agree": 3022,
+            "conflict": 400,
+            "candidateOnly": 703
+          },
+          "existing_builtin_domain_comparison": {
+            "agree": 6,
+            "conflict": 4,
+            "candidateOnly": 4
+          },
+          "coverage_including_ambiguous": {
+            "distinct_pct": 73.68,
+            "weighted_pct": 65.03
+          },
+          "unique_resolution_only": {
+            "distinct_pct": 73.68,
+            "weighted_pct": 65.03
+          },
+          "accuracy": null
+        }
+      },
+      "human_holdout": {
+        "status": "NOT TESTED",
+        "precision_pct": null,
+        "false_positive_pct": null,
+        "new_rule_misassignment_pct": null
+      }
+    }
+  },
+  "independent_precision": {
+    "status": "NOT TESTED",
+    "value": null,
+    "reason": "Requires independent human-labelled observations; rule self-resolution is not accuracy"
+  },
+  "limitations": "Coverage denominator includes invalid inputs explicitly. Counts are DNS requests after/before statistics exclusions, NOT actual=total-blocked. Layers form one primary attribution per query; parent associations do not add weights. Domain review files are private and must not be uploaded."
+}

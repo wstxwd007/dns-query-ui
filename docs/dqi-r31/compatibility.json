@@ -1,0 +1,73 @@
+{
+  "main_schema": 4111,
+  "core_files": [
+    {
+      "file": "behavior-analytics.mjs",
+      "sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0",
+      "unchanged": true
+    },
+    {
+      "file": "domain-intelligence.mjs",
+      "sha256": "3ae325eaac285360a45b9bb1d85e37cb9e809513484143b25d41cc20ee87eb8f",
+      "unchanged": true
+    },
+    {
+      "file": "domain-intelligence/catalog.mjs",
+      "sha256": "181fe8fe60ac0245461944faa9242a56028fd24dd08d729744134c273242de2a",
+      "unchanged": true
+    },
+    {
+      "file": "domain-learning.mjs",
+      "sha256": "f00bc0e624910d682db67162c34f08a435e9ba8edda5ed05e931514c8e4ccb92",
+      "unchanged": true
+    },
+    {
+      "file": "duck-log-store.mjs",
+      "sha256": "4b2c95c6931a87ebdd6d66e063704beb1ae37d7e90f72b2c1f1759ef7d8bab8c",
+      "unchanged": true
+    },
+    {
+      "file": "log-worker.mjs",
+      "sha256": "1e488d5d3e22ee05bf035e8a9440ade28118fa6bacc1d41cd2cd25633841b335",
+      "unchanged": true
+    },
+    {
+      "file": "log-worker-client.mjs",
+      "sha256": "7b949af9cf59f567d21f708232507e85c6f7f8a92a9736e739a4c11e1ba0cd70",
+      "unchanged": true
+    },
+    {
+      "file": "diagnostic-rules.mjs",
+      "sha256": "6a0644672afa23ee225dbc34e8f4bbfc5450538a0f395afba1d6c9ca1598bbf1",
+      "unchanged": true
+    },
+    {
+      "file": "telegram-notifier.mjs",
+      "sha256": "8be0d5991fbad37233c72f7643710519bacc46c2759d2444896f1b83ff1928e2",
+      "unchanged": true
+    },
+    {
+      "file": "dqi-trust.mjs",
+      "sha256": "7af0ffd029f657604e6d3f022910afa8748ebc3446cb46f5f145a6c20c0f8dea",
+      "unchanged": true
+    },
+    {
+      "file": "dqi-coverage-export.mjs",
+      "sha256": "21777456f84e0a6b93eae3e891ce368157bd8b4372fb48f731ebe07f3bfcdc41",
+      "unchanged": true
+    },
+    {
+      "file": "dqi-coverage-probe.mjs",
+      "sha256": "d427e5e91c736ff07b17d2c427ebaba68f2dac9eb3cf2c5af3612d0b93269a55",
+      "unchanged": true
+    },
+    {
+      "file": "package-lock.json",
+      "sha256": "6e0e5c09a9479beec92118639d4a876aad4fb86d36028acded39b8b9915920c9",
+      "unchanged": true
+    }
+  ],
+  "restricted_import_policy_unchanged_sha256": "3b1a022ce61e0f1bb52a05fcebf9222ecb5bd5bbd5ee77fd8fec90a1893bd6a6",
+  "server_diff_scope": "Only new local one-shot gate and versioned DQI directories; no ingestion/statistics/Guardian branch changed",
+  "production_qnap": "NOT TESTED"
+}

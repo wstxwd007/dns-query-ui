@@ -1,0 +1,6 @@
+{
+  "baseline_commit": "88a4e67",
+  "original_file": "behavior-analytics.mjs",
+  "original_sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0",
+  "normalization": "remove first comment line; restore ../../domain-intelligence.mjs import to ./domain-intelligence.mjs"
+}

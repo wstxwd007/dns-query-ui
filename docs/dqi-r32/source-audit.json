@@ -1,0 +1,108 @@
+{
+  "format": "dqi-r32-source-audit-v1",
+  "reviewed_at": "2026-11-02",
+  "new_external_sources_imported": false,
+  "imported_sources": [
+    {
+      "source_id": "v2fly",
+      "commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "input": "supplied R3.1 pinned vendor tree and blob inventory; no latest download",
+      "license_id": "MIT",
+      "notice_sha256": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
+      "redistributable": false,
+      "review_manifest": "inputs/v041/include-overrides.json#source_review_manifest"
+    }
+  ],
+  "external_checks": [
+    {
+      "repo": "destan19/OpenAppFilter",
+      "retrieved_at": "2026-11-02T11:30:41.716205+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "fanchmwrt/fanchmwrt",
+      "retrieved_at": "2026-11-02T11:30:41.717655+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "v2fly/domain-list-community",
+      "retrieved_at": "2026-11-02T11:30:41.718457+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "MetaCubeX/meta-rules-dat",
+      "retrieved_at": "2026-11-02T11:30:41.719104+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "blackmatrix7/ios_rule_script",
+      "retrieved_at": "2026-11-02T11:30:41.719752+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "privacy-protection-tools/anti-AD",
+      "retrieved_at": "2026-11-02T11:30:45.501441+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "felixonmars/dnsmasq-china-list",
+      "retrieved_at": "2026-11-02T11:30:45.502112+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "duckduckgo/tracker-radar",
+      "retrieved_at": "2026-11-02T11:30:45.503061+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "repo": "Loyalsoldier/v2ray-rules-dat",
+      "retrieved_at": "2026-11-02T11:30:45.504381+00:00",
+      "data_imported": false,
+      "files": {},
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://www.openappfilter.com/en/download.html",
+      "retrieved_at": "2026-11-02T11:30:53.787402+00:00",
+      "sha256": "e527acb57664c6ae184a4fa66c2b9b945df952a981318fdd6382dfe4fc0f57e7",
+      "bytes": 13345,
+      "data_imported": false
+    }
+  ],
+  "official_oaf_format": {
+    "url": "https://www.openappfilter.com/en/download.html",
+    "raw_html_sha256": "e527acb57664c6ae184a4fa66c2b9b945df952a981318fdd6382dfe4fc0f57e7",
+    "feature_data_sha256": null,
+    "feature_data_downloaded": false,
+    "repository_head_commit": null,
+    "head_status": "NOT TESTED: direct GitHub API 403 and connector unavailable; official web material reviewed",
+    "decision": "Do not import or redistribute upstream feature data without explicit authorization; independent parser accepts authorized/self-authored literals only"
+  },
+  "fanchmwrt": {
+    "url": "https://github.com/fanchmwrt/fanchmwrt",
+    "current_head_commit": null,
+    "raw_license_sha256": null,
+    "status": "NOT TESTED for exact raw commit/hash; primary README web observations from different branches show data/personal-use restrictions",
+    "decision": "BLOCKED: no sufficient feature-data redistribution grant"
+  },
+  "privacy": {
+    "household_data_used": false,
+    "raw_dns_uploaded": false
+  }
+}

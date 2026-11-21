@@ -1,0 +1,97 @@
+{
+  "ok": true,
+  "baseline_commit": "a9989cb",
+  "schema": 4111,
+  "unchanged": [
+    {
+      "file": "server.mjs",
+      "unchanged": true,
+      "sha256": "3de72af7523660e4a5155f7354c010a19798812c499af9902ab89b60d19b4f7a"
+    },
+    {
+      "file": "behavior-analytics.mjs",
+      "unchanged": true,
+      "sha256": "9a9abab4ed56e05db6f6878ca09ee0ee8ef62fad35e035e2d3dd51f025b213c9"
+    },
+    {
+      "file": "duck-log-store.mjs",
+      "unchanged": true,
+      "sha256": "cb8d106b94796ebe56fd937dcca500f5a52a619bb8d07e82d0b88ae1243f7ce9"
+    },
+    {
+      "file": "log-worker-client.mjs",
+      "unchanged": true,
+      "sha256": "e565a0f1010ea26d75679fde9ead8238236f29ee73eb23a77fa884e416f8d154"
+    },
+    {
+      "file": "log-worker.mjs",
+      "unchanged": true,
+      "sha256": "1e488d5d3e22ee05bf035e8a9440ade28118fa6bacc1d41cd2cd25633841b335"
+    },
+    {
+      "file": "domain-intelligence.mjs",
+      "unchanged": true,
+      "sha256": "3ae325eaac285360a45b9bb1d85e37cb9e809513484143b25d41cc20ee87eb8f"
+    },
+    {
+      "file": "domain-learning.mjs",
+      "unchanged": true,
+      "sha256": "f00bc0e624910d682db67162c34f08a435e9ba8edda5ed05e931514c8e4ccb92"
+    },
+    {
+      "file": "diagnostic-rules.mjs",
+      "unchanged": true,
+      "sha256": "6a0644672afa23ee225dbc34e8f4bbfc5450538a0f395afba1d6c9ca1598bbf1"
+    },
+    {
+      "file": "dqi-readonly-adapter.mjs",
+      "unchanged": true,
+      "sha256": "d9cb9b199db6175fa7dc87a5448b8746b4c4bde2760ab0709a44fae51b61ce3a"
+    },
+    {
+      "file": "dqi-manager.mjs",
+      "unchanged": true,
+      "sha256": "6853baa4c0eed9974d4ecf8b55df834e4826528168686d3235f95e5435f80763"
+    },
+    {
+      "file": "dqi-behavior-overlay.mjs",
+      "unchanged": true,
+      "sha256": "b399ff723348170a89a4afd8976b88ec065fa290386d2b56bc5df9dd481c4a4f"
+    },
+    {
+      "file": "dqi-trust.mjs",
+      "unchanged": true,
+      "sha256": "7af0ffd029f657604e6d3f022910afa8748ebc3446cb46f5f145a6c20c0f8dea"
+    },
+    {
+      "file": "dqi-local-validation.mjs",
+      "unchanged": true,
+      "sha256": "7617b7fcf81ec5db039bd1ba8c7fa5607b3d4b369e997193606aff2a66cf808d"
+    },
+    {
+      "file": "dqi-coverage-export.mjs",
+      "unchanged": true,
+      "sha256": "21777456f84e0a6b93eae3e891ce368157bd8b4372fb48f731ebe07f3bfcdc41"
+    },
+    {
+      "file": "package.json",
+      "unchanged": true,
+      "sha256": "65f06a07f262d5bb9530d72c12239423b1e620ed3ef44a6519e579aa045fc652"
+    },
+    {
+      "file": "package-lock.json",
+      "unchanged": true,
+      "sha256": "6e0e5c09a9479beec92118639d4a876aad4fb86d36028acded39b8b9915920c9"
+    },
+    {
+      "file": "tools/qnap-dns-r32.sh",
+      "unchanged": true,
+      "sha256": "bcf2b60c1752d42cd0931e2dcfb1903b98d6392a7bf17b4f986298d573cd9e15"
+    }
+  ],
+  "candidate_fixtures_and_classification_pins": "byte-identical",
+  "dependencies": "byte-identical",
+  "statistical_api_and_guardian_decisions": "unchanged original source + regression tests",
+  "production_access": false,
+  "docker_or_release_publication": false
+}

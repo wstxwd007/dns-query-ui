@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "parents": {
+    "Alibaba Cloud": "Alibaba",
+    "OneDrive": "Microsoft",
+    "Tencent Cloud": "Tencent",
+    "Tencent Games": "Tencent",
+    "Xbox": "Microsoft"
+  }
+}

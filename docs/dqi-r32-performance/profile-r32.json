@@ -1,0 +1,1607 @@
+{
+  "format": "r321-behavior-query-profile-v1",
+  "fixture": {
+    "synthetic": true,
+    "queries": 10000,
+    "exclusionRules": 5,
+    "frozen_epoch_ms": 1793620823793,
+    "input_sha256": "2f15a90a980f13c75eff4d54a6e0472192cc2fdcd9ab92a5b878da07b3aad109"
+  },
+  "project_sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0",
+  "windows": {
+    "6h": {
+      "samples": [
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 29.084877000000006,
+            "queueMs": 0,
+            "executionMs": 28
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 49.36637700000006,
+            "queueMs": 28,
+            "executionMs": 20
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 119.23660299999983,
+            "queueMs": 48,
+            "executionMs": 70
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 59.74758500000007,
+            "queueMs": 0,
+            "executionMs": 59
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 81.23110399999996,
+            "queueMs": 58,
+            "executionMs": 22
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 128.50557400000002,
+            "queueMs": 80,
+            "executionMs": 47
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 41.72571200000016,
+            "queueMs": 0,
+            "executionMs": 41
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 82.30144500000006,
+            "queueMs": 41,
+            "executionMs": 41
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 153.8167430000001,
+            "queueMs": 82,
+            "executionMs": 71
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 50.094792999999754,
+            "queueMs": 0,
+            "executionMs": 48
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 77.69162099999994,
+            "queueMs": 49,
+            "executionMs": 27
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 134.86749499999996,
+            "queueMs": 76,
+            "executionMs": 58
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 26.469951000000037,
+            "queueMs": 0,
+            "executionMs": 26
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 51.392947999999706,
+            "queueMs": 26,
+            "executionMs": 25
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 101.06361900000002,
+            "queueMs": 51,
+            "executionMs": 49
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 38.31911600000012,
+            "queueMs": 0,
+            "executionMs": 37
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 62.02905600000031,
+            "queueMs": 37,
+            "executionMs": 23
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 762.9825380000002,
+            "queueMs": 61,
+            "executionMs": 701
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 51.21365100000003,
+            "queueMs": 0,
+            "executionMs": 50
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 79.71554699999979,
+            "queueMs": 50,
+            "executionMs": 29
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 152.77857399999994,
+            "queueMs": 79,
+            "executionMs": 73
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 105.04091299999982,
+            "queueMs": 0,
+            "executionMs": 104
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 166.1449560000001,
+            "queueMs": 104,
+            "executionMs": 61
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 299.36672799999997,
+            "queueMs": 165,
+            "executionMs": 108
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 75.56925000000001,
+            "queueMs": 0,
+            "executionMs": 73
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 97.05150800000001,
+            "queueMs": 73,
+            "executionMs": 22
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 171.84301800000003,
+            "queueMs": 94,
+            "executionMs": 75
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 39.61214999999993,
+            "queueMs": 0,
+            "executionMs": 38
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 94.27256699999998,
+            "queueMs": 38,
+            "executionMs": 54
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 160.04033000000027,
+            "queueMs": 93,
+            "executionMs": 67
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 30.15038400000003,
+            "queueMs": 0,
+            "executionMs": 27
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 53.93010000000004,
+            "queueMs": 27,
+            "executionMs": 26
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 130.3985990000001,
+            "queueMs": 53,
+            "executionMs": 76
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 152.49421800000027,
+            "queueMs": 0,
+            "executionMs": 149
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 193.8602060000003,
+            "queueMs": 149,
+            "executionMs": 44
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 429.46266700000024,
+            "queueMs": 193,
+            "executionMs": 236
+          }
+        ]
+      ],
+      "business_sha256": "d11436b99d0c55c1fff14bd87516680c10795e9fc7cfc171557aec82743c89df",
+      "total_ms": {
+        "p50": 154.17072899999994,
+        "p95": 764.1832829999998
+      },
+      "phases": {
+        "current": {
+          "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 41,
+            "p95": 149
+          },
+          "queue_ms": {
+            "p50": 0,
+            "p95": 0
+          }
+        },
+        "baseline": {
+          "sql_sha256": "66b6768e4799a656ba0c67bf83e16169380796fb3c99c8cc6fc03d3f3cfed046",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 26,
+            "p95": 61
+          },
+          "queue_ms": {
+            "p50": 41,
+            "p95": 149
+          }
+        },
+        "domains": {
+          "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+          "params": 598,
+          "rows": 13,
+          "execution_ms": {
+            "p50": 71,
+            "p95": 701
+          },
+          "queue_ms": {
+            "p50": 79,
+            "p95": 193
+          }
+        }
+      }
+    },
+    "24h": {
+      "samples": [
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 30.18308900000011,
+            "queueMs": 0,
+            "executionMs": 29
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 88.89112000000023,
+            "queueMs": 29,
+            "executionMs": 55
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 213.43665799999962,
+            "queueMs": 88,
+            "executionMs": 117
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 53.04325700000027,
+            "queueMs": 0,
+            "executionMs": 52
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 108.50784999999996,
+            "queueMs": 52,
+            "executionMs": 56
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 152.65200100000038,
+            "queueMs": 108,
+            "executionMs": 44
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 36.539958999999726,
+            "queueMs": 0,
+            "executionMs": 36
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 62.8609890000007,
+            "queueMs": 36,
+            "executionMs": 26
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 151.2540509999999,
+            "queueMs": 62,
+            "executionMs": 88
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 30.78736099999969,
+            "queueMs": 0,
+            "executionMs": 30
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 51.543454999999994,
+            "queueMs": 30,
+            "executionMs": 21
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 100.66280199999983,
+            "queueMs": 50,
+            "executionMs": 49
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 28.771362999999837,
+            "queueMs": 0,
+            "executionMs": 28
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 48.2604850000007,
+            "queueMs": 28,
+            "executionMs": 19
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 99.557683,
+            "queueMs": 48,
+            "executionMs": 51
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 27.769191999999748,
+            "queueMs": 0,
+            "executionMs": 27
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 77.17389000000003,
+            "queueMs": 27,
+            "executionMs": 49
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 129.68516900000031,
+            "queueMs": 77,
+            "executionMs": 52
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 44.17557899999974,
+            "queueMs": 0,
+            "executionMs": 44
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 95.1930339999999,
+            "queueMs": 44,
+            "executionMs": 51
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 189.36432200000036,
+            "queueMs": 95,
+            "executionMs": 94
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 61.12034700000004,
+            "queueMs": 0,
+            "executionMs": 60
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 106.32306200000039,
+            "queueMs": 60,
+            "executionMs": 45
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 166.1244889999998,
+            "queueMs": 106,
+            "executionMs": 59
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 33.63767999999982,
+            "queueMs": 0,
+            "executionMs": 33
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 68.41317700000036,
+            "queueMs": 33,
+            "executionMs": 35
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 130.7946750000001,
+            "queueMs": 68,
+            "executionMs": 62
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 35.331811000000016,
+            "queueMs": 0,
+            "executionMs": 35
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 60.827322999999524,
+            "queueMs": 35,
+            "executionMs": 25
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 136.10022600000048,
+            "queueMs": 60,
+            "executionMs": 75
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 82.7592539999996,
+            "queueMs": 0,
+            "executionMs": 82
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 109.270039,
+            "queueMs": 82,
+            "executionMs": 26
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 216.4290000000001,
+            "queueMs": 109,
+            "executionMs": 107
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 51.10710800000015,
+            "queueMs": 0,
+            "executionMs": 51
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 88.27718300000015,
+            "queueMs": 51,
+            "executionMs": 37
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 147.61670700000013,
+            "queueMs": 88,
+            "executionMs": 59
+          }
+        ]
+      ],
+      "business_sha256": "80d2c6e21503ebc6be6eeaea6a093c7ea8a194ee009296dec32adc9387a813a2",
+      "total_ms": {
+        "p50": 148.41302300000007,
+        "p95": 237.75085599999966
+      },
+      "phases": {
+        "current": {
+          "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 35,
+            "p95": 82
+          },
+          "queue_ms": {
+            "p50": 0,
+            "p95": 0
+          }
+        },
+        "baseline": {
+          "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 35,
+            "p95": 56
+          },
+          "queue_ms": {
+            "p50": 35,
+            "p95": 82
+          }
+        },
+        "domains": {
+          "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+          "params": 598,
+          "rows": 13,
+          "execution_ms": {
+            "p50": 59,
+            "p95": 117
+          },
+          "queue_ms": {
+            "p50": 77,
+            "p95": 109
+          }
+        }
+      }
+    },
+    "3d": {
+      "samples": [
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 34.49547799999982,
+            "queueMs": 0,
+            "executionMs": 33
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 65.01304400000026,
+            "queueMs": 33,
+            "executionMs": 31
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 124.93437500000073,
+            "queueMs": 65,
+            "executionMs": 59
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 90.24289800000042,
+            "queueMs": 0,
+            "executionMs": 90
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 138.22523300000012,
+            "queueMs": 90,
+            "executionMs": 48
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 192.6223800000007,
+            "queueMs": 138,
+            "executionMs": 54
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 45.05700799999977,
+            "queueMs": 0,
+            "executionMs": 45
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 68.66401300000052,
+            "queueMs": 45,
+            "executionMs": 24
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 144.9395540000005,
+            "queueMs": 68,
+            "executionMs": 76
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 35.26861999999983,
+            "queueMs": 0,
+            "executionMs": 35
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 50.990264000000025,
+            "queueMs": 34,
+            "executionMs": 16
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 109.49639099999968,
+            "queueMs": 50,
+            "executionMs": 58
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 47.14104199999929,
+            "queueMs": 0,
+            "executionMs": 46
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 86.26690599999984,
+            "queueMs": 46,
+            "executionMs": 39
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 147.06129899999996,
+            "queueMs": 84,
+            "executionMs": 61
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 52.749196000000666,
+            "queueMs": 0,
+            "executionMs": 52
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 88.41465100000005,
+            "queueMs": 52,
+            "executionMs": 35
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 144.53375199999937,
+            "queueMs": 87,
+            "executionMs": 57
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 34.11899499999981,
+            "queueMs": 0,
+            "executionMs": 34
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 69.72429900000043,
+            "queueMs": 34,
+            "executionMs": 35
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 139.76817799999935,
+            "queueMs": 69,
+            "executionMs": 70
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 34.68001499999991,
+            "queueMs": 0,
+            "executionMs": 34
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 73.25624999999945,
+            "queueMs": 34,
+            "executionMs": 38
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 124.67281300000013,
+            "queueMs": 73,
+            "executionMs": 52
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 58.63596400000006,
+            "queueMs": 0,
+            "executionMs": 58
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 81.06869800000004,
+            "queueMs": 58,
+            "executionMs": 22
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 142.25923300000068,
+            "queueMs": 80,
+            "executionMs": 57
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 25.014115999999376,
+            "queueMs": 0,
+            "executionMs": 25
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 43.13000800000009,
+            "queueMs": 25,
+            "executionMs": 18
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 106.02158899999995,
+            "queueMs": 43,
+            "executionMs": 63
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 40.84430599999996,
+            "queueMs": 0,
+            "executionMs": 39
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 70.43400500000007,
+            "queueMs": 39,
+            "executionMs": 31
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 125.96114200000011,
+            "queueMs": 70,
+            "executionMs": 55
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 32.219828000000234,
+            "queueMs": 0,
+            "executionMs": 31
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 58.46341600000051,
+            "queueMs": 31,
+            "executionMs": 26
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 132.5981780000002,
+            "queueMs": 58,
+            "executionMs": 74
+          }
+        ]
+      ],
+      "business_sha256": "efb0996b44380919a461fe5e3d2a982bf1fc13bb376c53f208fce4eeea01e350",
+      "total_ms": {
+        "p50": 133.36277700000028,
+        "p95": 193.69825200000014
+      },
+      "phases": {
+        "current": {
+          "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 35,
+            "p95": 90
+          },
+          "queue_ms": {
+            "p50": 0,
+            "p95": 0
+          }
+        },
+        "baseline": {
+          "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 31,
+            "p95": 48
+          },
+          "queue_ms": {
+            "p50": 34,
+            "p95": 90
+          }
+        },
+        "domains": {
+          "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+          "params": 598,
+          "rows": 13,
+          "execution_ms": {
+            "p50": 58,
+            "p95": 76
+          },
+          "queue_ms": {
+            "p50": 69,
+            "p95": 138
+          }
+        }
+      }
+    },
+    "7d": {
+      "samples": [
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 56.622268000000076,
+            "queueMs": 0,
+            "executionMs": 50
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 65.14756799999941,
+            "queueMs": 50,
+            "executionMs": 15
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 115.25064400000065,
+            "queueMs": 65,
+            "executionMs": 50
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 38.70201300000008,
+            "queueMs": 0,
+            "executionMs": 38
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 54.37786299999971,
+            "queueMs": 38,
+            "executionMs": 16
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 102.00920500000029,
+            "queueMs": 54,
+            "executionMs": 48
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 34.68755200000123,
+            "queueMs": 0,
+            "executionMs": 34
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 51.609888000000865,
+            "queueMs": 34,
+            "executionMs": 17
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 107.09261100000003,
+            "queueMs": 51,
+            "executionMs": 56
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 35.085871000001134,
+            "queueMs": 0,
+            "executionMs": 34
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 49.48741599999994,
+            "queueMs": 35,
+            "executionMs": 15
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 108.86372200000005,
+            "queueMs": 49,
+            "executionMs": 59
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 70.69348700000046,
+            "queueMs": 0,
+            "executionMs": 70
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 91.05448699999943,
+            "queueMs": 70,
+            "executionMs": 20
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 171.87842900000032,
+            "queueMs": 91,
+            "executionMs": 81
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 44.74264299999959,
+            "queueMs": 0,
+            "executionMs": 41
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 72.27033200000005,
+            "queueMs": 41,
+            "executionMs": 28
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 121.03950299999997,
+            "queueMs": 69,
+            "executionMs": 49
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 64.62068499999987,
+            "queueMs": 0,
+            "executionMs": 64
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 84.47389699999985,
+            "queueMs": 64,
+            "executionMs": 20
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 136.42553899999984,
+            "queueMs": 84,
+            "executionMs": 51
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 51.079428999999436,
+            "queueMs": 0,
+            "executionMs": 51
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 74.8022979999987,
+            "queueMs": 51,
+            "executionMs": 24
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 141.31181599999945,
+            "queueMs": 74,
+            "executionMs": 66
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 68.37591500000053,
+            "queueMs": 0,
+            "executionMs": 68
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 100.99097900000015,
+            "queueMs": 68,
+            "executionMs": 33
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 166.05106800000067,
+            "queueMs": 101,
+            "executionMs": 65
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 50.22902500000055,
+            "queueMs": 0,
+            "executionMs": 50
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 62.97227899999962,
+            "queueMs": 50,
+            "executionMs": 13
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 131.58166999999958,
+            "queueMs": 63,
+            "executionMs": 68
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 44.05479500000001,
+            "queueMs": 0,
+            "executionMs": 42
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 63.11233600000014,
+            "queueMs": 42,
+            "executionMs": 19
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 130.81900400000086,
+            "queueMs": 61,
+            "executionMs": 67
+          }
+        ],
+        [
+          {
+            "query": "current",
+            "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+            "params": 6,
+            "rows": 3,
+            "wall_ms": 58.45224199999939,
+            "queueMs": 0,
+            "executionMs": 58
+          },
+          {
+            "query": "baseline",
+            "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+            "params": 6,
+            "rows": 0,
+            "wall_ms": 100.66090800000165,
+            "queueMs": 58,
+            "executionMs": 42
+          },
+          {
+            "query": "domains",
+            "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+            "params": 598,
+            "rows": 13,
+            "wall_ms": 227.37291200000072,
+            "queueMs": 100,
+            "executionMs": 126
+          }
+        ]
+      ],
+      "business_sha256": "a7d9124776a7fffc490d8c68c396f487941ebbfd6542f462c2cdcb1700f1cb7c",
+      "total_ms": {
+        "p50": 131.4319830000004,
+        "p95": 228.65929499999947
+      },
+      "phases": {
+        "current": {
+          "sql_sha256": "be31aa648895b7661947366041e1dc23374991cf531067a33d61ff7710cc24d9",
+          "params": 6,
+          "rows": 3,
+          "execution_ms": {
+            "p50": 50,
+            "p95": 70
+          },
+          "queue_ms": {
+            "p50": 0,
+            "p95": 0
+          }
+        },
+        "baseline": {
+          "sql_sha256": "4e9b7a995dda214c8248304c2b605db38be9a6bf48f65773ce6685b5b9fb7df9",
+          "params": 6,
+          "rows": 0,
+          "execution_ms": {
+            "p50": 19,
+            "p95": 42
+          },
+          "queue_ms": {
+            "p50": 50,
+            "p95": 70
+          }
+        },
+        "domains": {
+          "sql_sha256": "95d8c7d662c72577f7d9bed7994dca35fb7f4f7b0314be4f2f6795bff1fc7949",
+          "params": 598,
+          "rows": 13,
+          "execution_ms": {
+            "p50": 59,
+            "p95": 126
+          },
+          "queue_ms": {
+            "p50": 65,
+            "p95": 101
+          }
+        }
+      }
+    }
+  },
+  "rss": 308056064,
+  "real_qnap": "NOT TESTED"
+}

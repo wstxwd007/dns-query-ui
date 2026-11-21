@@ -1,0 +1,30 @@
+[
+  {
+    "profile": "cn-priority",
+    "version": "0.4.1-candidate",
+    "schema": 3,
+    "build_id": "dqi-ef527a766c2d2b2a70d0",
+    "classification_id": "dqi-class-b6889859ffdf67a7b487c6fbc7725faf60a5bf2ccd24094681dde2b7d6105e26",
+    "record_count": 3575,
+    "bundle_manifest_sha256": "586395406259a8af4b5abebd049cb623848de6d795d1cf18fc99db005f45bdc0",
+    "sqlite_sha256": "7916fc622b43836499f84248d974e001328cf083167ade90622a53fcf12d5410",
+    "sqlite_bytes": 1945600,
+    "signed": false,
+    "candidate_only": true,
+    "approved_for_safety": false
+  },
+  {
+    "profile": "full",
+    "version": "0.4.1-candidate",
+    "schema": 3,
+    "build_id": "dqi-27fbfccd6346e7344ee5",
+    "classification_id": "dqi-class-0b5f0d5476ae2773a5fc9b7f3aff17533fd3316404e15310987accae5e19cb51",
+    "record_count": 5142,
+    "bundle_manifest_sha256": "0b85821a289d803112cd47c4665cf592a0f7171ad59fa34801216973e98b2f5e",
+    "sqlite_sha256": "6c9751e9db687ffc8a7049109dd378a89ae584d31413226bfb9400fa4cf2f251",
+    "sqlite_bytes": 2764800,
+    "signed": false,
+    "candidate_only": true,
+    "approved_for_safety": false
+  }
+]

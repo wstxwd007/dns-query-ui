@@ -1,0 +1,622 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-11-02",
+  "groups": {
+    "amap": {
+      "service": "Amap",
+      "category": "maps",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "01495f44167284b3401a8a87f931d2fe08b2ccf8ba82b2e453dd92366e762791",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/amap",
+      "include_directives": []
+    },
+    "youku": {
+      "service": "Youku",
+      "category": "video",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "d8b151ffeea153d2d17996052a764e26770241c4af3436d258c45a0b3585dcf6",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/youku",
+      "include_directives": []
+    },
+    "dingtalk": {
+      "service": "DingTalk",
+      "category": "collaboration",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "3e067a02023add491519aa6d0d6714b74e073c01e6572de42e01cca69582da45",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/dingtalk",
+      "include_directives": []
+    },
+    "eleme": {
+      "service": "Ele.me",
+      "category": "food-delivery",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "76d1bcd9b375a6314c3c187c19f601cd2397972f61ebc116d0ba652a75cf393c",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/eleme",
+      "include_directives": []
+    },
+    "cainiao": {
+      "service": "Cainiao",
+      "category": "logistics",
+      "entity_type": "service",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "4d016fd68d6ce234fb78ab626ea8dc42019541cb1b2a4d29695967e91d65c09b",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/cainiao",
+      "include_directives": []
+    },
+    "aliyun-drive": {
+      "service": "Aliyun Drive",
+      "category": "cloud-storage",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "afaf7e01daf74c8d773dc944c7c073cdd18d8fc2730403333aafc8921bdd00c4",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/aliyun-drive",
+      "include_directives": []
+    },
+    "uc": {
+      "service": "UC Browser",
+      "category": "browser",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "e78c4bdd1ecceaa4d3a88724799666545537eab02806df8fc604dae5cd30bfff",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/uc",
+      "include_directives": []
+    },
+    "umeng": {
+      "service": "Umeng",
+      "category": "analytics",
+      "entity_type": "analytics",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "950cbae7918e1e1569e496227542c32af2000ea8f8c5a92a289ba0da7349becd",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/umeng",
+      "include_directives": []
+    },
+    "kugou": {
+      "service": "Kugou",
+      "category": "music",
+      "entity_type": "app",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "5e62419673a2c2989e9a8fdbf61c72b98f0fe5659fad5576ab014becf47026a8",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/kugou",
+      "include_directives": []
+    },
+    "kuwo": {
+      "service": "Kuwo",
+      "category": "music",
+      "entity_type": "app",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "ce24cdd3c4f01f5d6a3f010fb667d36d6188a1e5d9033cc96e99743fe19d0caa",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/kuwo",
+      "include_directives": []
+    },
+    "sogou": {
+      "service": "Sogou",
+      "category": "search",
+      "entity_type": "service",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "fe0b530a520f73c4e99f5d313820edc49c1808d968723ba9622688e7b4dc30d1",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/sogou",
+      "include_directives": []
+    },
+    "ximalaya": {
+      "service": "Ximalaya",
+      "category": "audio",
+      "entity_type": "app",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "5050e8e11daaadbb117590abaf5dfa55be3103fed8820a2abb67778dfcab20b3",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/ximalaya",
+      "include_directives": []
+    },
+    "tencent-tme": {
+      "service": "Tencent Music",
+      "category": "music",
+      "entity_type": "service",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "171b2d11edf43722426ffbfcaefba339a63a48a46a50f12a949c5bef924c59ab",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent-tme",
+      "include_directives": [
+        {
+          "line": 2,
+          "include": "include:kugou"
+        },
+        {
+          "line": 3,
+          "include": "include:kuwo"
+        },
+        {
+          "line": 4,
+          "include": "include:ximalaya"
+        }
+      ]
+    },
+    "dnspod": {
+      "service": "DNSPod",
+      "category": "dns",
+      "entity_type": "dns",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "b6a8c430eceb4f228cfe7fc184b1a5c98472f0bb49a5a9de6fec07967711419d",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/dnspod",
+      "include_directives": []
+    },
+    "xiaohongshu": {
+      "service": "Xiaohongshu",
+      "category": "social",
+      "entity_type": "app",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "c02829a3660e6ddcc24e53a86b33735accf42613d493757564b59d217a06065d",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/xiaohongshu",
+      "include_directives": [
+        {
+          "line": 1,
+          "include": "include:askdiandian"
+        }
+      ]
+    },
+    "pinduoduo": {
+      "service": "Pinduoduo",
+      "category": "shopping",
+      "entity_type": "app",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "34a408854534aecbe62286522b70be5cc6f630bfbaa7023890a2ab2c89f275df",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/pinduoduo",
+      "include_directives": []
+    },
+    "baidu": {
+      "service": "Baidu",
+      "category": "technology-provider",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "013199f456d620e9da5a77681a29f2be37168676633ae0030b074fe9a607b7be",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/baidu",
+      "include_directives": []
+    },
+    "xiaomi": {
+      "service": "Xiaomi",
+      "category": "device-services",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "b4770fb1dddbc688067f962a05453ddd418e5233ed19b34a8ebb14ed933d2315",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/xiaomi",
+      "include_directives": [
+        {
+          "line": 1,
+          "include": "include:xiaomi-ai"
+        },
+        {
+          "line": 2,
+          "include": "include:xiaomi-iot"
+        }
+      ]
+    },
+    "huawei": {
+      "service": "Huawei",
+      "category": "device-services",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "5e2aa1cc680fea6594c17cf9e26111fe35be8283332e4dc2c3c1917aca335080",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/huawei",
+      "include_directives": [
+        {
+          "line": 1,
+          "include": "include:huawei-dev"
+        },
+        {
+          "line": 2,
+          "include": "include:huaweicloud"
+        }
+      ]
+    },
+    "oppo": {
+      "service": "OPPO",
+      "category": "device-services",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "a55b81d786d0679aac242ab55ac9f8b203adb0f712dc0316fde4b6b41f746265",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/oppo",
+      "include_directives": [
+        {
+          "line": 1,
+          "include": "include:oneplus"
+        }
+      ]
+    },
+    "vivo": {
+      "service": "vivo",
+      "category": "device-services",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Pinned subgroup membership inspected; only domain/full rules, not activity/safety. Attributes are not promoted to purpose.",
+      "source_sha256": "4e73fe271a21896d1dbe37cb0d515ccbcd9df3add4bb982d34c22f04cc470578",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/vivo",
+      "include_directives": []
+    },
+    "bilibili-cdn": {
+      "service": "Bilibili CDN",
+      "category": "infrastructure",
+      "entity_type": "cdn",
+      "provider": "Bilibili",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit pinned subgroup membership; not activity evidence.",
+      "source_sha256": "13f3606396902e6b405afb3c8741ef3a1b574845f366a9181645acb57e60565d",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/bilibili-cdn"
+    },
+    "bilibili-game": {
+      "service": "Bilibili Games",
+      "category": "games",
+      "entity_type": "service",
+      "provider": "Bilibili",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit pinned subgroup membership; not activity evidence.",
+      "source_sha256": "938c52a281731fde2d74020d6d5dc4a69cae004a0bac53705fc5dac4a093dd0b",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/bilibili-game"
+    },
+    "kuaishou": {
+      "service": "Kuaishou",
+      "category": "short-video",
+      "entity_type": "app",
+      "provider": "",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/kuaishou",
+      "source_sha256": "33d2787a5f4085abfa985abae6d756fb97c4811c01b5e762ac72321f7ac20577",
+      "review_note": "Only explicitly reviewed apex names; every other group member and include is excluded by the exact allow-list. Carrier evidence is provider-only, never an App.",
+      "match_mode": "exact"
+    },
+    "chinamobile": {
+      "service": "China Mobile",
+      "category": "carrier",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/chinamobile",
+      "source_sha256": "08162bce687f9b69f874b5afb1eb1cecbce557b3c65e30dec718f1e2e5e756ed",
+      "review_note": "Only explicitly reviewed apex names; every other group member and include is excluded by the exact allow-list. Carrier evidence is provider-only, never an App.",
+      "match_mode": "exact"
+    },
+    "chinaunicom": {
+      "service": "China Unicom",
+      "category": "carrier",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/chinaunicom",
+      "source_sha256": "13f76ff8b59949b10b0695b59e5dc0c198f8a3563a51e40440cefe21562d04c1",
+      "review_note": "Only explicitly reviewed apex names; every other group member and include is excluded by the exact allow-list. Carrier evidence is provider-only, never an App.",
+      "match_mode": "exact"
+    },
+    "chinatelecom": {
+      "service": "China Telecom",
+      "category": "carrier",
+      "entity_type": "provider",
+      "provider": "",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/chinatelecom",
+      "source_sha256": "a7d19406c4e045bcce2e5395dd4f6a965803d36cec0d6f048f780f4da90f4df1",
+      "review_note": "Only explicitly reviewed apex names; every other group member and include is excluded by the exact allow-list. Carrier evidence is provider-only, never an App.",
+      "match_mode": "exact"
+    }
+  },
+  "domain_rules": {
+    "aliyun|alicdn.com": {
+      "service": "Alibaba CDN",
+      "category": "infrastructure",
+      "entity_type": "cdn",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
+      "source_sha256": "d01109fb8cd401f8ae80d37ddbfe72e9bb6dd5e717853fdf8d1871c5878fb863",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/aliyun#L2"
+    },
+    "tencent|qpic.cn": {
+      "service": "Tencent CDN",
+      "category": "infrastructure",
+      "entity_type": "cdn",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L24"
+    },
+    "tencent|qlogo.cn": {
+      "service": "Tencent CDN",
+      "category": "infrastructure",
+      "entity_type": "cdn",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L23"
+    },
+    "tencent|gtimg.com": {
+      "service": "Tencent CDN",
+      "category": "infrastructure",
+      "entity_type": "cdn",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L16"
+    },
+    "tencent|ad.qq.com": {
+      "service": "Tencent Advertising",
+      "category": "advertising",
+      "entity_type": "advertising",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent#L106"
+    },
+    "amap|logs.amap.com": {
+      "service": "Amap Telemetry",
+      "category": "telemetry",
+      "entity_type": "telemetry",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-01",
+      "review_note": "Explicit rule reviewed at pinned upstream line; shared infrastructure/purpose role only, not activity or risk.",
+      "source_sha256": "01495f44167284b3401a8a87f931d2fe08b2ccf8ba82b2e453dd92366e762791",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/amap#L16"
+    },
+    "alibaba|alipay.com": {
+      "service": "Alipay",
+      "category": "payments",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/alibaba",
+      "source_sha256": "88a45906e66809666bf23ff2d7e1ba105be792cf56fbd2ee62d09ccf223052e6",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "alibaba|taobao.com": {
+      "service": "Taobao",
+      "category": "shopping",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/alibaba",
+      "source_sha256": "88a45906e66809666bf23ff2d7e1ba105be792cf56fbd2ee62d09ccf223052e6",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "alibaba|tmall.com": {
+      "service": "Tmall",
+      "category": "shopping",
+      "entity_type": "app",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/alibaba",
+      "source_sha256": "88a45906e66809666bf23ff2d7e1ba105be792cf56fbd2ee62d09ccf223052e6",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "tencent|imqq.com": {
+      "service": "QQ",
+      "category": "messaging",
+      "entity_type": "app",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "tencent|wechat.com": {
+      "service": "WeChat",
+      "category": "messaging",
+      "entity_type": "app",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "tencent|servicewechat.com": {
+      "service": "WeChat Platform",
+      "category": "developer-platform",
+      "entity_type": "service",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "alibaba|adash-c.m.taobao.com": {
+      "service": "Taobao Telemetry",
+      "category": "telemetry",
+      "entity_type": "telemetry",
+      "provider": "Alibaba",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/alibaba",
+      "source_sha256": "88a45906e66809666bf23ff2d7e1ba105be792cf56fbd2ee62d09ccf223052e6",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    },
+    "tencent|ad.weixin.qq.com": {
+      "service": "WeChat Advertising",
+      "category": "advertising",
+      "entity_type": "advertising",
+      "provider": "Tencent",
+      "reviewed_at": "2026-11-02",
+      "reviewer": "R3.2 source-assisted developer review",
+      "decision": "candidate-only exact association; no user activity or safety inference",
+      "allowed_profiles": [
+        "cn-priority",
+        "full"
+      ],
+      "source_id": "v2fly",
+      "license_id": "MIT",
+      "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+      "upstream_url": "https://github.com/v2fly/domain-list-community/blob/333d8a1810d04600bcb00870155a369954ed37f5/data/tencent",
+      "source_sha256": "7fe02356197179b85ccd4a82ce3d2b90e6d5c777f5c1f94b818efdedf9b8e7e4",
+      "review_note": "Exact reviewed FQDN from pinned source; retain provider association. No inherited App identity on subdomains or shared infrastructure. Explicit ads/telemetry tags reviewed only for this exact hostname; purpose remains unknown.",
+      "match_mode": "exact"
+    }
+  },
+  "source_review_manifest": {
+    "schema_version": 1,
+    "source_id": "v2fly",
+    "upstream_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+    "license_id": "MIT",
+    "notice_sha256": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
+    "reviewed_at": "2026-11-02",
+    "reviewer": "R3.2 source-assisted developer review",
+    "decision": "candidate-only; source-level production redistribution approval remains false",
+    "allowed_profiles": [
+      "cn-priority",
+      "full"
+    ],
+    "new_external_sources_imported": false,
+    "unresolved_targets": {
+      "weixin.qq.com": "Only provider parent qq.com in pinned selected source; no independently approved exact-host evidence added.",
+      "map.qq.com": "Only provider parent qq.com; no maps evidence inferred from hostname.",
+      "music.163.com": "Existing NetEase restriction preserved; specific music host lacks approved explicit source rule.",
+      "api.m.jd.com": "Existing exact JD apex policy preserved.",
+      "m.jd.com": "Existing exact JD apex policy preserved."
+    }
+  }
+}

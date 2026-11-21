@@ -1,0 +1,223 @@
+{
+  "candidate_only": true,
+  "group_count": 50,
+  "database_records": 5126,
+  "distinct_domains": 3973,
+  "categories": {
+    "advertising": 1,
+    "analytics": 32,
+    "audio": 5,
+    "browser": 9,
+    "cloud-platform": 576,
+    "cloud-storage": 17,
+    "collaboration": 11,
+    "commerce-service": 1,
+    "communications-service": 48,
+    "device-services": 474,
+    "dns": 14,
+    "food-delivery": 12,
+    "games": 6,
+    "gaming-service": 216,
+    "infrastructure": 18,
+    "local-services": 1,
+    "logistics": 10,
+    "maps": 15,
+    "music": 40,
+    "music-service": 28,
+    "online-meeting": 3,
+    "search": 40,
+    "shopping": 7,
+    "short-video-service": 108,
+    "social": 12,
+    "software-distribution": 8,
+    "streaming-service": 234,
+    "technology-provider": 3148,
+    "telemetry": 1,
+    "video": 31
+  },
+  "purposes": {
+    "corporate": 1,
+    "speed-test": 1,
+    "unknown": 5124
+  },
+  "match_modes": {
+    "exact": 412,
+    "suffix": 4714
+  },
+  "evidence_kinds": {
+    "service": 5126
+  },
+  "overlap_domains_count": 1127,
+  "overlap_examples": [
+    {
+      "domain": "17roco.com",
+      "service_count": 2
+    },
+    {
+      "domain": "1drv.com",
+      "service_count": 2
+    },
+    {
+      "domain": "1drv.ms",
+      "service_count": 2
+    },
+    {
+      "domain": "21vbc.com",
+      "service_count": 2
+    },
+    {
+      "domain": "21vbluecloud.com",
+      "service_count": 2
+    },
+    {
+      "domain": "21vbluecloud.net",
+      "service_count": 2
+    },
+    {
+      "domain": "56xiniao.com",
+      "service_count": 2
+    },
+    {
+      "domain": "97ting.com",
+      "service_count": 2
+    },
+    {
+      "domain": "9xsecndns.cn",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.cn",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.co",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.link",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.vip",
+      "service_count": 2
+    },
+    {
+      "domain": "aadrm.cn",
+      "service_count": 2
+    },
+    {
+      "domain": "aadrm.com",
+      "service_count": 2
+    },
+    {
+      "domain": "aaid.umeng.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acctdns.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acctdns.net",
+      "service_count": 2
+    },
+    {
+      "domain": "acjs.aliyun.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acloudrender.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.api.3g.youku.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.api.mobile.youku.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.mobile.youku.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.qq.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.tencentmusic.com",
+      "service_count": 2
+    }
+  ],
+  "imported_by_group": {
+    "alibaba": 460,
+    "aliyun": 88,
+    "aliyun-drive": 6,
+    "amap": 16,
+    "apple-update": 21,
+    "azure": 146,
+    "baidu": 131,
+    "bilibili": 53,
+    "bilibili-cdn": 14,
+    "bilibili-game": 6,
+    "cainiao": 10,
+    "dingtalk": 11,
+    "discord": 27,
+    "dnspod": 14,
+    "douyin": 71,
+    "eleme": 12,
+    "epicgames": 30,
+    "google": 1097,
+    "google-play": 8,
+    "huawei": 345,
+    "iqiyi": 1,
+    "jd": 1,
+    "kugou": 19,
+    "kuwo": 3,
+    "meituan": 1,
+    "microsoft": 739,
+    "netease": 1,
+    "netflix": 24,
+    "onedrive": 11,
+    "oppo": 45,
+    "pinduoduo": 7,
+    "qcloud": 357,
+    "sogou": 40,
+    "spotify": 28,
+    "steam": 61,
+    "telegram": 21,
+    "tencent": 699,
+    "tencent-games": 84,
+    "tencent-tme": 45,
+    "tiktok": 37,
+    "uc": 9,
+    "umeng": 32,
+    "vivo": 8,
+    "xbox": 41,
+    "xiaohongshu": 12,
+    "xiaomi": 76,
+    "ximalaya": 5,
+    "youku": 31,
+    "youtube": 176,
+    "zoom": 3
+  },
+  "limitations": [
+    "No real DNS data supplied: this is NOT real-device coverage.",
+    "Rules are service associations; categories are NOT observed activities.",
+    "Overlapping classifications are retained, NOT silently overwritten.",
+    "No safety inference from unknown/unmatched domains."
+  ],
+  "resolution_on_rule_domains": {
+    "taxonomy_sha256": "507eeebcfc56926cb331c769d6b5546840ab6fa386ae277767b51c6d36203092",
+    "checked_domain_count": 3973,
+    "total_rule_domain_count": 3973,
+    "all_rule_domains_checked": true,
+    "resolved": 3973,
+    "ambiguous": 0,
+    "unmatched": 0,
+    "multi_association_resolved": 1131,
+    "ambiguous_examples": [],
+    "scope_note": "Only indicator hostnames, not real device DNS volume or classification accuracy."
+  }
+}

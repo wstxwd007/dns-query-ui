@@ -1,0 +1,19 @@
+{
+  "release": "4.11.27-dqi-github-r3-candidate",
+  "operator_private_data_not_included": true,
+  "qnap": {"status": "NOT_RUN", "health": null, "image": null, "uiAssetRevision": null, "r3UiPresent": null, "schemaVersion": null},
+  "same_data_network_env_ingest_settings_preserved": null,
+  "first_start_or_no_cache_builtin_ui_usable": null,
+  "github_cache_offline_database_loaded": null,
+  "connect_timeout_stage_and_error_visible": null,
+  "windows_6h_24h_3d_7d_queryCount_3": null,
+  "scores_and_guardian_unchanged": null,
+  "actual_blocked_health_exclusions_unchanged": null,
+  "no_snapshot_rebuild_required": null,
+  "quality_counts": {"scope": "unique representative domains only", "sampledTotal": null, "resolved": null, "ambiguous": null, "unmatched": null, "invalid": null, "agree": null, "conflict": null, "candidateOnly": null},
+  "ui": {"phone_dark": "NOT_RUN", "phone_light": "NOT_RUN", "desktop": "NOT_RUN", "five_tabs_back_escape": null, "compact_footer_four_logs": null, "collapsed_evidence_filter_pagination": null, "inline_service_newdomain_evidence_consistent": null, "privacy": null, "long_domain_no_overflow": null},
+  "real_archive_performance": {"status": "NOT_RUN", "original_r2_vs_r3_same_machine": false, "cold_and_warm_separated": null, "windows": {"6h": null, "24h": null, "3d": null, "7d": null}, "worker_pending_peak": null, "rss_peak": null, "browser_load_render_ms": null},
+  "rollback_to_r2_with_original_data": "NOT_RUN",
+  "trusted_dqi_safety_enable_allowed": false,
+  "note": "Keep IPs, names, DNS, exclusions, raw API responses and credentials on QNAP. Share only aggregate numbers and status."
+}

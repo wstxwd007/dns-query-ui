@@ -1,0 +1,500 @@
+diff --git a/Dockerfile b/Dockerfile
+index 17d8f7c..cf0d6ec 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -40,7 +40,7 @@ RUN npm ci --omit=dev
+ 
+ COPY dqi-local-labels.mjs build-fingerprint.mjs dqi-local-validation.mjs dqi-comparison.mjs dqi-manager.mjs dqi-reader-worker.mjs dqi-readonly-adapter.mjs dqi-behavior-overlay.mjs dqi-trust.mjs dqi-github-source.mjs dqi-sync-status.mjs ./
+ COPY dqi-coverage-export.mjs dqi-coverage-probe.mjs server.mjs dashboard-trend-query.mjs dashboard-snapshot-query.mjs duck-log-store.mjs diagnostic-rules.mjs log-worker.mjs log-worker-client.mjs ip-intelligence.mjs telegram-notifier.mjs ip2region-xdb.mjs behavior-analytics.mjs domain-intelligence.mjs domain-learning.mjs ./
+-COPY tools/dqi-local-api-benchmark.mjs tools/dqi-local-export.mjs tools/dqi-local-compare.mjs tools/dqi-check-copy.mjs tools/dqi-probe-client.mjs tools/dqi-isolated-server.mjs tools/dqi-synthetic-fixture.mjs tools/dqi-probe-benchmark.mjs tools/dqi-control.mjs tools/dqi-integration-server.mjs tools/dqi-integration-benchmark.mjs ./tools/
++COPY tools/dqi-github-diagnose.mjs tools/dqi-local-api-benchmark.mjs tools/dqi-local-export.mjs tools/dqi-local-compare.mjs tools/dqi-check-copy.mjs tools/dqi-probe-client.mjs tools/dqi-isolated-server.mjs tools/dqi-synthetic-fixture.mjs tools/dqi-probe-benchmark.mjs tools/dqi-control.mjs tools/dqi-integration-server.mjs tools/dqi-integration-benchmark.mjs ./tools/
+ COPY domain-intelligence ./domain-intelligence
+ COPY release-assets.mjs ./
+ COPY vendor ./vendor
+diff --git a/dqi-github-source.mjs b/dqi-github-source.mjs
+index ed002ad..ec18781 100644
+--- a/dqi-github-source.mjs
++++ b/dqi-github-source.mjs
+@@ -7,8 +7,9 @@ import { readFile, writeFile, mkdir, mkdtemp, rename, rm, lstat } from 'node:fs/
+ import { inflateRawSync } from 'node:zlib';
+ import { join, resolve } from 'node:path';
+ import { randomUUID } from 'node:crypto';
++import { tmpdir } from 'node:os';
+ import { githubSyncFailure, saveGithubSyncReceipt } from './dqi-sync-status.mjs';
+-import { inspectCandidateBundle, openCandidateForIsolatedTest, BUNDLE_FILES, V040_BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
++import { inspectCandidateBundle, openCandidateForIsolatedTest, openCandidateForOfflineValidation, BUNDLE_FILES, V040_BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
+ 
+ export const DQI_GITHUB_REPO='wstxwd007/dns-query-intelligence';
+ export const DQI_ARTIFACT_NAMES=Object.freeze({
+@@ -22,7 +23,7 @@ const ALLOWED_FILES=new Set(['candidate-bundle.json',...V040_BUNDLE_FILES]);
+ function fail(code){throw Object.assign(new Error(code),{code});}
+ function equalSafePath(name){return /^[A-Za-z0-9._/-]+$/.test(name)&&!name.startsWith('/')&&!name.split('/').some(p=>['','..','.'].includes(p));}
+ function githubRedirect(url){
+-  const u=new URL(url);
++  let u;try{u=new URL(url);}catch{return false;}
+   const host=u.hostname.toLowerCase();
+   return u.protocol==='https:' && (host==='objects.githubusercontent.com'||host.endsWith('.actions.githubusercontent.com')
+     ||host.endsWith('.githubusercontent.com')||host.endsWith('.blob.core.windows.net'));
+@@ -62,13 +63,17 @@ export function readDqiArtifactZip(bytes){
+   if(files.size!==expected.length||expected.some(name=>!files.has(name)))fail('DQI_GITHUB_ZIP_INCOMPLETE');
+   return files;
+ }
++// Preserve the same actionable HTTP error at list, run, redirect and CDN stages.
++function checkHttpResponse(res,download=false){
++  if(res.ok)return;
++  if(download&&[401,403,404,410].includes(res.status))fail('DQI_GITHUB_DOWNLOAD_UNAVAILABLE');
++  const remaining=res.headers?.get('x-ratelimit-remaining');
++  fail(res.status===401?'DQI_GITHUB_AUTH_FAILED':res.status===429||(res.status===403&&(remaining==='0'||res.headers?.get('retry-after')))?'DQI_GITHUB_RATE_LIMITED':res.status===403?'DQI_GITHUB_READ_PERMISSION_DENIED':res.status===404?'DQI_GITHUB_REPOSITORY_NOT_ACCESSIBLE':res.status===410?'DQI_GITHUB_ARTIFACT_EXPIRED':res.status>=500?'DQI_GITHUB_SERVICE_UNAVAILABLE':'DQI_GITHUB_API_FAILED');
++}
+ async function jsonResponse(url,token,fetchImpl){
+   const res=await fetchImpl(url,{headers:{'accept':'application/vnd.github+json','authorization':'Bearer '+token,
+     'x-github-api-version':'2022-11-28','user-agent':'dns-query-ui-dqi-github-reader'},redirect:'error',signal:AbortSignal.timeout(15000)});
+-  if(!res.ok){
+-    const remaining=res.headers?.get('x-ratelimit-remaining');
+-    fail(res.status===401?'DQI_GITHUB_AUTH_FAILED':res.status===429||(res.status===403&&(remaining==='0'||res.headers?.get('retry-after')))?'DQI_GITHUB_RATE_LIMITED':res.status===403?'DQI_GITHUB_READ_PERMISSION_DENIED':res.status===404?'DQI_GITHUB_REPOSITORY_NOT_ACCESSIBLE':res.status===410?'DQI_GITHUB_ARTIFACT_EXPIRED':res.status>=500?'DQI_GITHUB_SERVICE_UNAVAILABLE':'DQI_GITHUB_API_FAILED');
+-  }
++  checkHttpResponse(res);
+   // Real fetch Responses are bounded before parsing. Test doubles may expose json only.
+   try{if(res.body){const bytes=await readBytes(res,2*1024*1024);return JSON.parse(bytes.toString('utf8'));}return await res.json();}catch(e){if(e.code)throw e;fail('DQI_GITHUB_API_INVALID');}
+ }
+@@ -78,45 +83,44 @@ async function readBytes(response,limit){
+   const blocks=[];let size=0;for await(const block of response.body){size+=block.length;if(size>limit)fail('DQI_GITHUB_ZIP_LIMIT');blocks.push(block);}
+   return Buffer.concat(blocks,size);
+ }
+-async function downloadArtifact(url,token,fetchImpl,onStage=()=>{}){
+-  const api= new URL(url);
+-  if(api.protocol!=='https:'||api.hostname!=='api.github.com'||!api.pathname.startsWith('/repos/'+DQI_GITHUB_REPO+'/actions/artifacts/'))fail('DQI_GITHUB_URL_INVALID');
++async function downloadArtifact(url,token,fetchImpl,onStage=()=>{},artifactId){
+   onStage('artifact_redirect');
++  let api;try{api=new URL(url);}catch{fail('DQI_GITHUB_URL_INVALID');}
++  if(api.protocol!=='https:'||api.hostname!=='api.github.com'||api.port||api.username||api.password||api.search||api.hash||api.pathname!=='/repos/'+DQI_GITHUB_REPO+'/actions/artifacts/'+artifactId+'/zip')fail('DQI_GITHUB_URL_INVALID');
+   const r=await fetchImpl(url,{headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json',
+     'x-github-api-version':'2022-11-28','user-agent':'dns-query-ui-dqi-github-reader'},redirect:'manual',signal:AbortSignal.timeout(30000)});
+-  if(r.status!==302&&r.status!==301&&r.status!==307)fail('DQI_GITHUB_DOWNLOAD_FAILED');
++  if(![301,302,307].includes(r.status)){checkHttpResponse(r);fail('DQI_GITHUB_DOWNLOAD_FAILED');}
+   const location=r.headers.get('location');if(!location||!githubRedirect(location))fail('DQI_GITHUB_URL_INVALID');
+   onStage('download');
+   const data=await fetchImpl(location,{redirect:'error',signal:AbortSignal.timeout(30000)}); // NEVER forward PAT to CDN
++  checkHttpResponse(data,true);
+   return readBytes(data,MAX_ARCHIVE);
+ }
+ async function tokenFromFile(tokenFile){
+   if(!tokenFile||!resolve(tokenFile).startsWith('/data/')||resolve(tokenFile)!==tokenFile)fail('DQI_GITHUB_TOKEN_PATH');
+-  const st=await lstat(tokenFile);
++  let st;try{st=await lstat(tokenFile);}catch(error){fail(error.code==='ENOENT'?'DQI_GITHUB_TOKEN_MISSING':'DQI_GITHUB_TOKEN_UNREADABLE');}
+   if(!st.isFile()||st.isSymbolicLink()||st.size>512||(st.mode&0o077)!==0)fail('DQI_GITHUB_TOKEN_PERMISSIONS');
+-  const token=(await readFile(tokenFile,'utf8')).trim();
++  let token;try{token=(await readFile(tokenFile,'utf8')).trim();}catch{fail('DQI_GITHUB_TOKEN_UNREADABLE');}
+   if(!/^(ghp_|github_pat_)[A-Za-z0-9_]{20,}$/.test(token))fail('DQI_GITHUB_TOKEN_INVALID');
+   return token;
+ }
+ function localRoot(root){return typeof root==='string'&&/^\/data\/[a-zA-Z0-9_./-]+$/.test(root)&&resolve(root)===root&&!root.split('/').includes('..');}
+-/**
+- * Each refresh is user-authorized by the DQI_GITHUB_EVIDENCE_PREVIEW=1 runtime flag.
+- * A profile's last-good directory is preserved until a fully validated replacement exists.
+- * Refuse newer classification IDs until reviewed pins in the adapter are updated.
+- */
+-export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/data/dqi-github.token',profile='cn-priority',dataVersion='0.3.3',fetchImpl=fetch,onStage=()=>{},tokenReader=tokenFromFile}={}){
+-  let operation='configuration';
+-  const markStage=value=>{operation=value;onStage(value);};
+-  try{
++async function fetchCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage}){
+   if(process.env.DQI_GITHUB_EVIDENCE_PREVIEW!=='1')fail('DQI_GITHUB_NOT_ENABLED');
+-  if(!localRoot(root)||!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0','0.4.1'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
++  if(!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0','0.4.1'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
+   markStage('token_read');
+   const token=await tokenReader(tokenFile);
+   const name=(dataVersion==='0.4.1'?DQI_V041_ARTIFACT_NAMES:dataVersion==='0.4.0'?DQI_V040_ARTIFACT_NAMES:DQI_ARTIFACT_NAMES)[profile];
+   const endpoint=`https://api.github.com/repos/${DQI_GITHUB_REPO}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
+   markStage('artifact_list');
+-  const j=await jsonResponse(endpoint,token,fetchImpl);
+-  if(!Array.isArray(j.artifacts))fail('DQI_GITHUB_API_INVALID');
++  const artifacts=[];
++  for(let page=1;page<=3;page++){
++    const j=await jsonResponse(endpoint+(page===1?'':'&page='+page),token,fetchImpl);
++    if(!Array.isArray(j.artifacts)||j.artifacts.length>100)fail('DQI_GITHUB_API_INVALID');
++    artifacts.push(...j.artifacts);
++    if(j.artifacts.length<100||Number.isSafeInteger(j.total_count)&&artifacts.length>=j.total_count)break;
++  }
++  const j={artifacts};
+   // Do not rely on caller-controlled workflow labels. Only the expected artifact name/profile and a successful main workflow are valid.
+   const candidates=j.artifacts.filter(a=>a.name===name&&!a.expired&&Number.isSafeInteger(a.id)&&a.id>0
+     &&typeof a.created_at==='string'&&typeof a.archive_download_url==='string'
+@@ -131,9 +135,42 @@ export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/dat
+     if(run.name==='V2Fly candidate database (manual review only)'&&run.conclusion==='success'&&run.head_branch==='main') {selected=c;break;}
+   }
+   if(!selected)fail('DQI_GITHUB_RUN_UNVERIFIED');
+-  const bytes=await downloadArtifact(selected.archive_download_url,token,fetchImpl,markStage);
++  const bytes=await downloadArtifact(selected.archive_download_url,token,fetchImpl,markStage,selected.id);
+   markStage('unpack');
+   const files=readDqiArtifactZip(bytes);
++  return {files,selected};
++}
++
++/** Explicit, local read-only diagnosis. Uses the identical authenticated download
++ * chain and pinned offline validator, then removes its private temporary copy.
++ * Never changes current/previous cache, receipt, active reader or DNS state. */
++export async function diagnoseDqiGitHub({tokenFile='/data/dqi-github.token',profile='cn-priority',dataVersion='0.3.3',fetchImpl=fetch,tokenReader=tokenFromFile}={}){
++  let operation='configuration',stageRoot;
++  const stages=[],started=performance.now(),markStage=value=>{operation=value;stages.push({stage:value,elapsedMs:Math.round(performance.now()-started)});};
++  try{
++    const {files,selected}=await fetchCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage});
++    stageRoot=await mkdtemp(join(tmpdir(),'dqi-github-diagnose-'));
++    for(const [name,data] of files){const target=join(stageRoot,name);await mkdir(resolve(target,'..'),{recursive:true,mode:0o700});await writeFile(target,data,{mode:0o600,flag:'wx'});}
++    markStage('validate');
++    const reader=openCandidateForOfflineValidation({bundleRoot:stageRoot,profile});
++    let metadata;try{metadata=reader.metadata;if(metadata.databaseVersion!==dataVersion+'-candidate')fail('DQI_GITHUB_PROFILE_VERSION_MISMATCH');}finally{reader.close();}
++    markStage('complete');
++    return {format:'dqi-github-local-diagnosis-v1',ok:true,profile,dataVersion,stages,artifactId:selected.id,classificationId:metadata.classificationId,recordCount:metadata.recordCount,candidateOnly:true,signatureVerified:false,cacheChanged:false};
++  }catch(error){const e=githubSyncFailure(error,operation);return {format:'dqi-github-local-diagnosis-v1',ok:false,profile:Object.hasOwn(DQI_ARTIFACT_NAMES,profile)?profile:null,dataVersion:['0.3.3','0.4.0','0.4.1'].includes(dataVersion)?dataVersion:null,stages,errorCode:e.code,stage:e.stage,operation:e.operation,networkCode:e.networkCode,cacheChanged:false};}
++  finally{if(stageRoot)await rm(stageRoot,{recursive:true,force:true});}
++}
++
++/**
++ * Each refresh is user-authorized by the DQI_GITHUB_EVIDENCE_PREVIEW=1 runtime flag.
++ * A profile's last-good directory is preserved until a fully validated replacement exists.
++ * Refuse newer classification IDs until reviewed pins in the adapter are updated.
++ */
++export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/data/dqi-github.token',profile='cn-priority',dataVersion='0.3.3',fetchImpl=fetch,onStage=()=>{},tokenReader=tokenFromFile}={}){
++  let operation='configuration';
++  const markStage=value=>{operation=value;onStage(value);};
++  try{
++  if(!localRoot(root))fail('DQI_GITHUB_CONFIG_INVALID');
++  const {files,selected}=await fetchCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage});
+   await mkdir(root,{recursive:true,mode:0o700});
+   const stages=join(root,'.staging-');const stage=await mkdtemp(stages);
+   try{
+diff --git a/dqi-sync-status.mjs b/dqi-sync-status.mjs
+index 36da6a6..73562a4 100644
+--- a/dqi-sync-status.mjs
++++ b/dqi-sync-status.mjs
+@@ -3,13 +3,14 @@ import {readFile, writeFile, rename, unlink, lstat} from 'node:fs/promises';
+ import {join} from 'node:path';
+ import {randomUUID} from 'node:crypto';
+ const DATE = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
++const TLS_CODES = new Set(['CERT_HAS_EXPIRED','CERT_NOT_YET_VALID','DEPTH_ZERO_SELF_SIGNED_CERT','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID']);
+ const NETWORK_CODES = new Set(['UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','UND_ERR_SOCKET','ENOTFOUND','ECONNREFUSED','ECONNRESET','ETIMEDOUT']);
+ export function githubSyncFailure(error, operation) {
+-  let current=error, networkCode=NETWORK_CODES.has(error?.networkCode)?error.networkCode:null;
+-  for(let n=0;current&&n<5;n++,current=current.cause) if(NETWORK_CODES.has(current.code)){networkCode=current.code;break;}
++  let current=error, networkCode=NETWORK_CODES.has(error?.networkCode)||TLS_CODES.has(error?.networkCode)?error.networkCode:null;
++  for(let n=0;current&&n<5;n++,current=current.cause) if(NETWORK_CODES.has(current.code)||TLS_CODES.has(current.code)){networkCode=current.code;break;}
+   const connecting=['UND_ERR_CONNECT_TIMEOUT','ETIMEDOUT','ECONNREFUSED'].includes(networkCode);
+-  const stage=connecting?'connect':networkCode==='ENOTFOUND'?'dns':operation;
+-  const code=connecting?(networkCode==='ECONNREFUSED'?'DQI_GITHUB_CONNECT_FAILED':'DQI_GITHUB_CONNECT_TIMEOUT'):networkCode?'DQI_GITHUB_NETWORK_FAILED'
++  const stage=TLS_CODES.has(networkCode)?'tls':connecting?'connect':networkCode==='ENOTFOUND'?'dns':operation;
++  const code=TLS_CODES.has(networkCode)?'DQI_GITHUB_TLS_FAILED':connecting?(networkCode==='ECONNREFUSED'?'DQI_GITHUB_CONNECT_FAILED':'DQI_GITHUB_CONNECT_TIMEOUT'):networkCode?'DQI_GITHUB_NETWORK_FAILED'
+     :/^DQI_[A-Z_]+$/.test(error?.code||'')?error.code:error?.name==='TimeoutError'?'DQI_GITHUB_TIMEOUT':'DQI_GITHUB_SYNC_FAILED';
+   return Object.assign(new Error(code),{code,stage,operation,networkCode});
+ }
+diff --git a/src/components/DqiSettings.svelte b/src/components/DqiSettings.svelte
+index 859de90..7cde9d3 100644
+--- a/src/components/DqiSettings.svelte
++++ b/src/components/DqiSettings.svelte
+@@ -3,8 +3,8 @@
+   import { apiWithTimeout, localTime, number } from "../lib/api";
+   let status:any=$state(null),loading=$state(false),error=$state("");
+   async function refresh(){loading=true;error="";try{status=await apiWithTimeout<any>("/api/dqi/status",undefined,3000);}catch{error="外部证据状态暂不可用，原有识别继续工作。";}finally{loading=false;}}
+-  const stages:Record<string,string>={configuration:'配置',token_read:'读取凭据',artifact_list:'获取产物列表',run_verify:'核验工作流',artifact_redirect:'获取下载地址',download:'下载',unpack:'解包',validate:'内容校验',cache_publish:'发布本机缓存',activate:'加载数据库',connect:'网络连接',dns:'域名解析',complete:'完成'};
+-  const failureMessages:Record<string,string>={DQI_GITHUB_AUTH_FAILED:'凭据无效或已撤销；请在本机检查令牌。',DQI_GITHUB_READ_PERMISSION_DENIED:'GitHub 拒绝读取；检查目标仓库的 Actions 只读权限。',DQI_GITHUB_RATE_LIMITED:'GitHub 已限流；等待限制解除后再尝试。',DQI_GITHUB_REPOSITORY_NOT_ACCESSIBLE:'仓库不可访问；私有仓库的 404 也可能表示读取权限不足。',DQI_GITHUB_ARTIFACT_EXPIRED:'候选产物已过期；已有完整本地缓存仍可使用。',DQI_GITHUB_ARTIFACT_MISSING:'没有找到当前版本和 profile 的候选产物。',DQI_GITHUB_RUN_UNVERIFIED:'工作流名称、main 分支或成功状态未通过核验。',DQI_GITHUB_SERVICE_UNAVAILABLE:'GitHub 服务暂不可用；保留本机已加载缓存。',DQI_GITHUB_CONFIG_INVALID:'候选版本或本机 profile 目录配置不匹配。',DQI_GITHUB_API_INVALID:'GitHub 返回的产物信息格式无法校验。'};
++  const stages:Record<string,string>={configuration:'配置',token_read:'读取凭据',artifact_list:'获取产物列表',run_verify:'核验工作流',artifact_redirect:'获取下载地址',download:'下载',unpack:'解包',validate:'内容校验',cache_publish:'发布本机缓存',activate:'加载数据库',tls:'TLS 证书校验',connect:'网络连接',dns:'域名解析',complete:'完成'};
++  const failureMessages:Record<string,string>={DQI_GITHUB_DOWNLOAD_UNAVAILABLE:'候选下载地址不可用或已失效；重新同步以获取新地址，不据此判断令牌权限。',DQI_GITHUB_CONNECT_TIMEOUT:'连接 GitHub 超时；在 NAS 本机核对出站网络、代理和防火墙。',DQI_GITHUB_CONNECT_FAILED:'无法建立 GitHub 连接；核对出站网络和代理。',DQI_GITHUB_NETWORK_FAILED:'GitHub 网络请求中断；本机已校验缓存仍可使用。',DQI_GITHUB_TIMEOUT:'GitHub 请求超时；核对 NAS 网络后再尝试。',DQI_GITHUB_TLS_FAILED:'TLS 证书校验失败；核对 NAS 时间和 CA 信任链，请勿关闭证书校验。',DQI_GITHUB_TOKEN_MISSING:'本机凭据文件不存在；按升级说明配置只读令牌。',DQI_GITHUB_TOKEN_UNREADABLE:'本机凭据文件无法读取；核对容器挂载和访问权限。',DQI_GITHUB_TOKEN_PERMISSIONS:'凭据必须是本机普通文件，权限为 0600。',DQI_GITHUB_TOKEN_INVALID:'本机凭据格式无效；核对只读 GitHub 令牌。',DQI_GITHUB_AUTH_FAILED:'凭据无效或已撤销；请在本机检查令牌。',DQI_GITHUB_READ_PERMISSION_DENIED:'GitHub 拒绝读取；检查目标仓库的 Actions 只读权限。',DQI_GITHUB_RATE_LIMITED:'GitHub 已限流；等待限制解除后再尝试。',DQI_GITHUB_REPOSITORY_NOT_ACCESSIBLE:'仓库不可访问；私有仓库的 404 也可能表示读取权限不足。',DQI_GITHUB_ARTIFACT_EXPIRED:'候选产物已过期；已有完整本地缓存仍可使用。',DQI_GITHUB_ARTIFACT_MISSING:'没有找到当前版本和 profile 的候选产物。',DQI_GITHUB_RUN_UNVERIFIED:'工作流名称、main 分支或成功状态未通过核验。',DQI_GITHUB_SERVICE_UNAVAILABLE:'GitHub 服务暂不可用；保留本机已加载缓存。',DQI_GITHUB_CONFIG_INVALID:'候选版本或本机 profile 目录配置不匹配。',DQI_GITHUB_API_INVALID:'GitHub 返回的产物信息格式无法校验。'};
+   onMount(refresh);
+ </script>
+ <section class="settings-card compact-settings-card dqi-settings" aria-label="外部服务证据设置">
+@@ -16,7 +16,7 @@
+       <div><dt>缓存生成时间</dt><dd>{status.github.cache?.generatedAt ? localTime(status.github.cache.generatedAt) : '未记录'}</dd></div>
+       <div><dt>上次在线成功</dt><dd>{status.github.lastOnlineSuccess?.at ? localTime(status.github.lastOnlineSuccess.at) : '未记录（不影响已校验缓存使用）'}</dd></div>
+       <div><dt>最近在线尝试</dt><dd>{status.github.lastAttempt ? `${localTime(status.github.lastAttempt.at)} · ${status.github.lastAttempt.status === 'success' ? '成功' : status.github.lastAttempt.status === 'running' ? '进行中' : '失败'}` : '尚无记录'}</dd></div>
+-      {#if status.github.lastAttempt?.status === 'failed'}<div><dt>失败阶段</dt><dd>{stages[status.github.lastAttempt.stage]||'同步'} · {status.github.lastAttempt.errorCode}<small>操作：{stages[status.github.lastAttempt.operation]||'同步'}；已加载数据库可继续提供候选证据。</small>{#if failureMessages[status.github.lastAttempt.errorCode]}<small>{failureMessages[status.github.lastAttempt.errorCode]}</small>{/if}</dd></div>{/if}
++      {#if status.github.lastAttempt?.status === 'failed'}<div><dt>失败阶段</dt><dd>{stages[status.github.lastAttempt.stage]||'同步'} · {status.github.lastAttempt.errorCode}<small>操作：{stages[status.github.lastAttempt.operation]||'同步'}；已加载数据库可继续提供候选证据。</small>{#if failureMessages[status.github.lastAttempt.reasonCode||status.github.lastAttempt.errorCode]}<small>{failureMessages[status.github.lastAttempt.reasonCode||status.github.lastAttempt.errorCode]}</small>{/if}</dd></div>{/if}
+     </dl>
+   {/if}
+   {#if status}<div class="dqi-profile-status">{#each status.profiles||[] as profile}<article><strong>{profile.profile}</strong><span>{profile.status === "active" ? "正在预览" : profile.status === "available" ? "已校验候选" : profile.status === "unavailable" ? "候选不可用" : "未加载"}</span><dl><div><dt>分类记录</dt><dd>{profile.recordCount ? number(profile.recordCount) : "—"}</dd></div><div><dt>数据生成时间</dt><dd>{profile.updatedAt ? localTime(profile.updatedAt) : "—"}</dd></div><div><dt>来源提交</dt><dd><code>{profile.sourceCommit||"—"}</code></dd></div><div><dt>分类标识</dt><dd><code>{profile.classificationId||"—"}</code></dd></div></dl></article>{/each}</div>
+diff --git a/tests/dqi-github-closeout.test.mjs b/tests/dqi-github-closeout.test.mjs
+new file mode 100644
+index 0000000..6978f21
+--- /dev/null
++++ b/tests/dqi-github-closeout.test.mjs
+@@ -0,0 +1,68 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFile,readdir} from 'node:fs/promises';
++import {tmpdir} from 'node:os';
++import {createHash} from 'node:crypto';
++import {diagnoseDqiGitHub,DQI_ARTIFACT_NAMES,DQI_V040_ARTIFACT_NAMES,DQI_V041_ARTIFACT_NAMES} from '../dqi-github-source.mjs';
++import {githubSyncFailure} from '../dqi-sync-status.mjs';
++const token='github_pat_'+'SYNTHETIC'.repeat(6),repo='wstxwd007/dns-query-intelligence';
++const artifact=(name,id=81)=>({id,name,expired:false,created_at:'2026-11-03T00:00:00Z',archive_download_url:`https://api.github.com/repos/${repo}/actions/artifacts/${id}/zip`,workflow_run:{id:42,head_branch:'main'}});
++const run={name:'V2Fly candidate database (manual review only)',conclusion:'success',head_branch:'main'};
++async function probe(t,{version='0.4.1',profile='full',intercept}={}){
++ process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';t.after(()=>delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW);
++ const short=version.replaceAll('.',''),name=({'0.3.3':DQI_ARTIFACT_NAMES,'0.4.0':DQI_V040_ARTIFACT_NAMES,'0.4.1':DQI_V041_ARTIFACT_NAMES})[version][profile];
++ const bytes=await readFile(new URL('./fixtures/github-artifacts/'+short+'-'+profile+'.zip',import.meta.url)),calls=[];
++ const report=await diagnoseDqiGitHub({dataVersion:version,profile,tokenReader:async()=>token,fetchImpl:async(url,options)=>{
++  calls.push({url,options});const override=await intercept?.(url,options);if(override)return override;
++  if(url.includes('/actions/artifacts?'))return Response.json({total_count:1,artifacts:[artifact(name)]});
++  if(url.includes('/actions/runs/'))return Response.json(run);
++  if(url.endsWith('/81/zip'))return new Response(null,{status:302,headers:{location:'https://fixture.blob.core.windows.net/archive?PRIVATE_SIGNED_URL'}});
++  if(url.includes('fixture.blob.core.windows.net'))return new Response(bytes);
++  throw Error('Unexpected fixture request');
++ }});
++ return {report,calls,bytes,name};
++}
++test('GitHub chain validates all six real candidate ZIPs without cache writes or PAT forwarding',async t=>{
++ const before=(await readdir(tmpdir())).filter(x=>x.startsWith('dqi-github-diagnose-')).sort();
++ const hashes=JSON.parse(await readFile(new URL('./fixtures/github-artifacts/SHA256.json',import.meta.url)));
++ for(const version of ['0.3.3','0.4.0','0.4.1'])for(const profile of ['cn-priority','full']){
++  const {report,calls,bytes}=await probe(t,{version,profile});assert.equal(report.ok,true,JSON.stringify(report));assert.equal(report.cacheChanged,false);assert.equal(report.signatureVerified,false);assert.equal(calls.length,4);
++  const expected=hashes[version.replaceAll('.','')+'-'+profile+'.zip'];assert.equal(createHash('sha256').update(bytes).digest('hex'),expected.sha256);assert.equal(report.classificationId,expected.classification_id);
++  assert.deepEqual(report.stages.map(x=>x.stage),['token_read','artifact_list','run_verify','artifact_redirect','download','unpack','validate','complete']);
++  for(const c of calls.slice(0,3))assert.equal(c.options.headers.authorization,'Bearer '+token);
++  assert.equal(calls[3].options.headers,undefined);assert.equal(calls[3].options.redirect,'error');
++  assert.doesNotMatch(JSON.stringify(report),/SYNTHETIC|PRIVATE_SIGNED|archive_download_url|192\.0\.2|\/data|Bearer/);
++ }
++ assert.deepEqual((await readdir(tmpdir())).filter(x=>x.startsWith('dqi-github-diagnose-')).sort(),before);
++});
++test('HTTP failures retain actionable reason and actual operation at list, run, redirect and download',async t=>{
++ const cases=[[401,{},'AUTH_FAILED'],[403,{},'READ_PERMISSION_DENIED'],[403,{'x-ratelimit-remaining':'0'},'RATE_LIMITED'],[429,{},'RATE_LIMITED'],[404,{},'REPOSITORY_NOT_ACCESSIBLE'],[410,{},'ARTIFACT_EXPIRED'],[503,{},'SERVICE_UNAVAILABLE']];
++ for(const [part,operation]of [['artifacts?','artifact_list'],['runs/','run_verify'],['81/zip','artifact_redirect'],['fixture.blob','download']])for(const [status,headers,code]of cases){
++  const {report}=await probe(t,{intercept:url=>url.includes(part)?new Response('PRIVATE_ERROR',{status,headers}):null});assert.equal(report.ok,false);assert.equal(report.errorCode,'DQI_GITHUB_'+(operation==='download'&&[401,403,404,410].includes(status)?'DOWNLOAD_UNAVAILABLE':code));assert.equal(report.operation,operation);assert.equal(report.cacheChanged,false);assert.doesNotMatch(JSON.stringify(report),/PRIVATE_ERROR/);
++ }
++});
++test('bounded list pagination finds a second-page reviewed artifact, never trusts Link URLs',async t=>{
++ let pages=0;const name=DQI_V041_ARTIFACT_NAMES.full;
++ const {report,calls}=await probe(t,{intercept:url=>{if(!url.includes('artifacts?'))return null;pages++;return Response.json({total_count:101,artifacts:pages===1?Array.from({length:100},(_,i)=>({...artifact(name,i+100),expired:true})):[artifact(name)]},{headers:{link:'<https://evil.example/steal>; rel="next"'}});}});
++ assert.equal(report.ok,true);assert.equal(pages,2);assert.ok(calls[1].url.endsWith('&page=2'));assert.ok(calls.every(c=>!c.url.includes('evil.example')));
++ let bounded=0;const x=await probe(t,{intercept:url=>url.includes('artifacts?')?(bounded++,Response.json({total_count:1000,artifacts:Array.from({length:100},(_,i)=>({...artifact(name,i+100),expired:true}))})):null});assert.equal(x.report.errorCode,'DQI_GITHUB_ARTIFACT_EXPIRED');assert.equal(bounded,3);
++});
++test('unverified runs, mismatched download IDs, hostile redirects and corrupt ZIPs fail closed',async t=>{
++ for(const intercept of[
++  url=>url.includes('runs/')?Response.json({...run,head_branch:'feature'}):null,
++  url=>url.includes('artifacts?')?Response.json({artifacts:[{...artifact(DQI_V041_ARTIFACT_NAMES.full),archive_download_url:`https://api.github.com/repos/${repo}/actions/artifacts/999/zip`}]}):null,
++  url=>url.endsWith('/81/zip')?new Response(null,{status:302,headers:{location:'https://evil.example/steal'}}):null,
++  url=>url.includes('fixture.blob')?new Response('broken archive'):null,
++ ]){
++  const {report}=await probe(t,{intercept});assert.equal(report.ok,false);assert.equal(report.cacheChanged,false);assert.ok(!report.stages.some(x=>x.stage==='complete'));
++ }
++});
++test('TLS, timeout and token failures are sanitized and classified without changing trust',async t=>{
++ for(const code of ['CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','ERR_TLS_CERT_ALTNAME_INVALID']){
++  const original=Object.assign(new TypeError('PRIVATE_TOKEN_AND_HOST'),{cause:{code}}),first=githubSyncFailure(original,'artifact_list'),twice=githubSyncFailure(first,first.operation);assert.equal(twice.code,'DQI_GITHUB_TLS_FAILED');assert.equal(twice.stage,'tls');assert.equal(twice.networkCode,code);assert.doesNotMatch(JSON.stringify(twice),/PRIVATE/);
++ }
++ const {report}=await probe(t,{intercept:()=>{throw Object.assign(new TypeError('SECRET'),{cause:{code:'CERT_HAS_EXPIRED'}});}});assert.equal(report.errorCode,'DQI_GITHUB_TLS_FAILED');assert.equal(report.stage,'tls');
++ process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';t.after(()=>delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW);
++ const missing=await diagnoseDqiGitHub({tokenFile:'/data/guaranteed-missing-dqi-test-token'});assert.equal(missing.errorCode,'DQI_GITHUB_TOKEN_MISSING');assert.equal(missing.operation,'token_read');
++ delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW;let read=false;const disabled=await diagnoseDqiGitHub({tokenReader:()=>{read=true;}});assert.equal(disabled.errorCode,'DQI_GITHUB_NOT_ENABLED');assert.equal(read,false);
++});
+diff --git a/tests/dqi-ui.test.mjs b/tests/dqi-ui.test.mjs
+index 10f87fb..1601bf7 100644
+--- a/tests/dqi-ui.test.mjs
++++ b/tests/dqi-ui.test.mjs
+@@ -130,3 +130,11 @@ test('R32 project changes and closing disclosures abort pending evidence and ign
+  box.open=false;box.dispatchEvent(new Event('toggle'));await settle(tick);assert.equal(target.querySelectorAll('.recognition-content').length,0);
+  }finally{await unmount(app);}
+ });
++
++test('R32 sync failures show Chinese reason hints alongside raw network codes and retained cache',async()=>{
++ const {Settings,mount,tick,unmount}=await components();
++ for(const [stage,errorCode,reasonCode,hint]of [['connect','UND_ERR_CONNECT_TIMEOUT','DQI_GITHUB_CONNECT_TIMEOUT',/核对出站网络、代理和防火墙/],['tls','CERT_HAS_EXPIRED','DQI_GITHUB_TLS_FAILED',/核对 NAS 时间和 CA 信任链/]]){
++  const {document}=installFakeDom({width:390});globalThis.fetch=async()=>Response.json({enabled:true,profiles:[],github:{configured:true,databaseLoaded:true,cache:{loadedFrom:'cache'},lastAttempt:{at:'2026-11-03T00:00:00Z',status:'failed',stage,operation:'artifact_list',errorCode,reasonCode}}});
++  const target=document.createElement('div');document.body.appendChild(target);const app=mount(Settings,{target});try{await settle(tick);assert.match(target.textContent,hint);assert.match(target.textContent,/已加载（离线缓存）/);assert.ok(target.textContent.includes(errorCode));}finally{await unmount(app);}
++ }
++});
+diff --git a/tests/fixtures/github-artifacts/033-cn-priority.zip b/tests/fixtures/github-artifacts/033-cn-priority.zip
+new file mode 100644
+index 0000000..9395e67
+Binary files /dev/null and b/tests/fixtures/github-artifacts/033-cn-priority.zip differ
+diff --git a/tests/fixtures/github-artifacts/033-full.zip b/tests/fixtures/github-artifacts/033-full.zip
+new file mode 100644
+index 0000000..063ff1b
+Binary files /dev/null and b/tests/fixtures/github-artifacts/033-full.zip differ
+diff --git a/tests/fixtures/github-artifacts/040-cn-priority.zip b/tests/fixtures/github-artifacts/040-cn-priority.zip
+new file mode 100644
+index 0000000..05699ca
+Binary files /dev/null and b/tests/fixtures/github-artifacts/040-cn-priority.zip differ
+diff --git a/tests/fixtures/github-artifacts/040-full.zip b/tests/fixtures/github-artifacts/040-full.zip
+new file mode 100644
+index 0000000..d2dcaf0
+Binary files /dev/null and b/tests/fixtures/github-artifacts/040-full.zip differ
+diff --git a/tests/fixtures/github-artifacts/041-cn-priority.zip b/tests/fixtures/github-artifacts/041-cn-priority.zip
+new file mode 100644
+index 0000000..a9b4717
+Binary files /dev/null and b/tests/fixtures/github-artifacts/041-cn-priority.zip differ
+diff --git a/tests/fixtures/github-artifacts/041-full.zip b/tests/fixtures/github-artifacts/041-full.zip
+new file mode 100644
+index 0000000..676c633
+Binary files /dev/null and b/tests/fixtures/github-artifacts/041-full.zip differ
+diff --git a/tests/fixtures/github-artifacts/SHA256.json b/tests/fixtures/github-artifacts/SHA256.json
+new file mode 100644
+index 0000000..d824dfb
+--- /dev/null
++++ b/tests/fixtures/github-artifacts/SHA256.json
+@@ -0,0 +1,32 @@
++{
++  "033-cn-priority.zip": {
++    "sha256": "c4ae1be561905a14f88f9767f1b27b219e1c404d0536661647e4f9e34fc6c534",
++    "classification_id": "dqi-class-30ced861406251cf2047932bcdf938dbee7309526bd7a0cb9846079004fb0a86",
++    "profile": "cn-priority"
++  },
++  "033-full.zip": {
++    "sha256": "6f3cd93eb4691c5c9ce28d80dd9a8b8350daf55d8b0672e3525441a0229c6e35",
++    "classification_id": "dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d",
++    "profile": "full"
++  },
++  "040-cn-priority.zip": {
++    "sha256": "ae05a76120dd3c9a1c464bd7936211ae7be1978a8b6fc6ba913d397b734c0d45",
++    "classification_id": "dqi-class-93926f4e33d674fd81e10f00b5e3d13062e36d7142077707174056962e5396e3",
++    "profile": "cn-priority"
++  },
++  "040-full.zip": {
++    "sha256": "2f106a4d5d1e0fdad1303c4fa1b52ecc954d0e7f85646ab72608ad309d64b4dc",
++    "classification_id": "dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d",
++    "profile": "full"
++  },
++  "041-cn-priority.zip": {
++    "sha256": "e2ccc24743c3f0c526fb9ac815d0213e0ba226be57878fcc9f75de359c7724e8",
++    "classification_id": "dqi-class-b6889859ffdf67a7b487c6fbc7725faf60a5bf2ccd24094681dde2b7d6105e26",
++    "profile": "cn-priority"
++  },
++  "041-full.zip": {
++    "sha256": "74a1fb591d428e5066bb36ee2f168826c6e7a07a2b34730e93da435961982b3e",
++    "classification_id": "dqi-class-0b5f0d5476ae2773a5fc9b7f3aff17533fd3316404e15310987accae5e19cb51",
++    "profile": "full"
++  }
++}
+diff --git a/tests/local-performance-report.test.mjs b/tests/local-performance-report.test.mjs
+new file mode 100644
+index 0000000..103ab79
+--- /dev/null
++++ b/tests/local-performance-report.test.mjs
+@@ -0,0 +1,17 @@
++import test from 'node:test';import assert from 'node:assert/strict';
++import {runLocalApiBenchmark} from '../tools/dqi-local-api-benchmark.mjs';
++test('NAS local performance report separates cache HIT, MISS and unknown and never retains DNS/client payload',async()=>{
++ let calls=0;const result=await runLocalApiBenchmark({port:4567,pid:99999999,user:'fixture',password:'PRIVATE_SECRET',samples:5,fetchImpl:async(url,options)=>{
++  assert.match(url,/^http:\/\/127\.0\.0\.1:4567\/api\/behavior\?window=(6h|24h|3d|7d)/);assert.equal(options.redirect,'error');assert.equal(options.method,undefined);
++  const i=calls++%10,refresh=i%2===0,cache=refresh?'MISS':i===1?'MISS':i===3?'unknown':'HIT';
++  return Response.json({performance:{queryCount:3},clients:[{clientIp:'192.0.2.55',note:'PRIVATE_DEVICE',domain:'private.example.org'}],dqiOverlay:{status:'ok'}},{headers:cache==='unknown'?{}:{'x-dns-behavior-cache':cache}});
++ }});assert.equal(calls,40);assert.equal(result.format,'dqi-local-api-performance-v2');
++ for(const value of Object.values(result.results)){assert.equal(value.refresh_ms.samples,5);assert.equal(value.reuse_hit_ms.samples,3);assert.equal(value.reuse_miss_ms.samples,1);assert.equal(value.reuse_unknown_ms.samples,1);assert.equal(value.records.length,10);assert.equal(value.server_rss_peak_sampled,null);assert.equal(value.queryCount,3);}
++ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_SECRET|PRIVATE_DEVICE|192\.0\.2|private\.example/);
++});
++test('NAS local performance report validates configuration and rejects incomplete or changed query measurements',async()=>{
++ for(const config of [{port:0},{port:65536},{pid:0},{samples:1},{samples:41}])await assert.rejects(runLocalApiBenchmark({user:'x',password:'y',...config}),/INVALID_LOCAL_CONFIG/);
++ await assert.rejects(runLocalApiBenchmark(),/LOCAL_BASIC_AUTH_REQUIRED/);
++ await assert.rejects(runLocalApiBenchmark({user:'x',password:'y',fetchImpl:async()=>new Response(null,{status:503})}),/LOCAL_HTTP_FAILED/);
++ let count=0;await assert.rejects(runLocalApiBenchmark({user:'x',password:'y',fetchImpl:async()=>Response.json({performance:{queryCount:++count}})}),/LOCAL_QUERY_COUNT_CHANGED/);
++});
+diff --git a/tools/dqi-github-diagnose.mjs b/tools/dqi-github-diagnose.mjs
+new file mode 100644
+index 0000000..5cb61d9
+--- /dev/null
++++ b/tools/dqi-github-diagnose.mjs
+@@ -0,0 +1,9 @@
++// Explicit NAS-local read-only online diagnosis. Does not load or export DNS data.
++import {diagnoseDqiGitHub} from '../dqi-github-source.mjs';
++if(process.argv.slice(2).join(' ')!=='--online'){
++  console.log('用法：node /app/tools/dqi-github-diagnose.mjs --online\n显式执行后仅读取 GitHub 候选数据并在临时目录校验，不切换缓存、不上传 DNS 数据。使用当前容器的 DQI_GITHUB_* 配置和本机只读令牌。');
++}else{
++  const result=await diagnoseDqiGitHub({profile:process.env.DQI_GITHUB_PROFILE==='full'?'full':'cn-priority',dataVersion:process.env.DQI_GITHUB_DATA_VERSION||'0.3.3'});
++  console.log(JSON.stringify({...result,runtime:{node:process.version,proxyEnvironmentPresent:Boolean(process.env.HTTPS_PROXY||process.env.https_proxy||process.env.HTTP_PROXY||process.env.http_proxy),nodeEnvironmentProxyEnabled:process.env.NODE_USE_ENV_PROXY==='1',additionalCaConfigured:Boolean(process.env.NODE_EXTRA_CA_CERTS)},realQnap:'NOT TESTED unless operator confirms this command ran locally on NAS'},null,2));
++  if(!result.ok)process.exitCode=1;
++}
+diff --git a/tools/dqi-local-api-benchmark.mjs b/tools/dqi-local-api-benchmark.mjs
+index 2870b79..09a6e4e 100644
+--- a/tools/dqi-local-api-benchmark.mjs
++++ b/tools/dqi-local-api-benchmark.mjs
+@@ -1,19 +1,30 @@
+-// Run inside either R3 or R3.1 container. Loopback read-only requests; prints counts/timings only.
++// NAS-container local, read-only. Output contains timings/counts only; never DNS/IP/device fields.
+ import {readFile} from 'node:fs/promises';
+-const port=Number(process.env.PORT||80),pid=Number(process.env.DQI_SERVER_PID||1);
+-if(!Number.isInteger(port)||port<1||port>65535||!Number.isSafeInteger(pid)||pid<1)throw Error('INVALID_LOCAL_CONFIG');
+-const auth=process.env.APP_USER&&process.env.APP_PASSWORD?'Basic '+Buffer.from(process.env.APP_USER+':'+process.env.APP_PASSWORD).toString('base64'):null;
+-if(!auth)throw Error('LOCAL_BASIC_AUTH_REQUIRED');
+-const percentile=(x,p)=>{const v=[...x].sort((a,b)=>a-b);return +v[Math.ceil(v.length*p)-1].toFixed(3);};
+-async function rss(){try{return Number((await readFile('/proc/'+pid+'/status','utf8')).match(/^VmRSS:\s+(\d+)/m)?.[1])*1024||null;}catch{return null;}}
+-const results={},headers={authorization:auth};
+-try{
++import {pathToFileURL} from 'node:url';
++const percentile=(x,p)=>x.length?[...x].sort((a,b)=>a-b)[Math.ceil(x.length*p)-1]:null;
++const summary=x=>({samples:x.length,p50:percentile(x,.5),p95:percentile(x,.95)});
++export async function runLocalApiBenchmark({port=80,pid=1,user,password,samples=10,fetchImpl=fetch}={}){
++ if(!Number.isInteger(port)||port<1||port>65535||!Number.isSafeInteger(pid)||pid<1||!Number.isInteger(samples)||samples<5||samples>40)throw Error('INVALID_LOCAL_CONFIG');
++ if(!user||!password)throw Error('LOCAL_BASIC_AUTH_REQUIRED');
++ const auth='Basic '+Buffer.from(user+':'+password).toString('base64'),results={};
++ const rss=async()=>{try{return Number((await readFile('/proc/'+pid+'/status','utf8')).match(/^VmRSS:\s+(\d+)/m)?.[1])*1024||null;}catch{return null;}};
+  for(const window of['6h','24h','3d','7d']){
+-  const cold=[],warm=[],memory=[];let queryCount=null,overlayStatus='off',cache={};
+-  for(let i=0;i<10;i++)for(const refresh of[true,false]){
+-   const started=performance.now();const r=await fetch('http://127.0.0.1:'+port+'/api/behavior?window='+window+(refresh?'&refresh=1':''),{headers,redirect:'error',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error();const value=await r.json();(refresh?cold:warm).push(performance.now()-started);queryCount=value.performance?.queryCount??null;overlayStatus=value.dqiOverlay?.status||'off';const hit=r.headers.get('x-dns-behavior-cache')||'unknown';cache[hit]=(cache[hit]||0)+1;const sampled=await rss();if(sampled)memory.push(sampled);
++  const refresh=[],reuseHit=[],reuseMiss=[],reuseUnknown=[],memory=[],records=[];let queryCount=null,overlayStatus='off';
++  for(let i=0;i<samples;i++)for(const bypass of[true,false]){
++   const start=performance.now(),r=await fetchImpl('http://127.0.0.1:'+port+'/api/behavior?window='+window+(bypass?'&refresh=1':''),{headers:{authorization:auth},redirect:'error',signal:AbortSignal.timeout(30000)});
++   if(!r.ok)throw Error('LOCAL_HTTP_FAILED');const body=await r.json(),elapsed=performance.now()-start;
++   const count=body.performance?.queryCount??null,cache=r.headers.get('x-dns-behavior-cache')||'unknown',overlay=body.dqiOverlay?.status||'off';
++   if(queryCount!==null&&count!==queryCount)throw Error('LOCAL_QUERY_COUNT_CHANGED');queryCount=count;overlayStatus=overlay;
++   // A subsequent request is not automatically a cache HIT. Retain MISS/unknown separately.
++   (bypass?refresh:cache==='HIT'?reuseHit:cache==='MISS'?reuseMiss:reuseUnknown).push(elapsed);
++   records.push({requested:bypass?'refresh':'reuse',cache,elapsed_ms:elapsed,queryCount:count,overlayStatus:overlay});
++   const sampled=await rss();if(sampled)memory.push(sampled);
+   }
+-  results[window]={requests:20,queryCount,overlayStatus,cache,cold_ms:{p50:percentile(cold,.5),p95:percentile(cold,.95)},warm_ms:{p50:percentile(warm,.5),p95:percentile(warm,.95)},server_rss_peak_sampled:memory.length?Math.max(...memory):null};
++  results[window]={requests:records.length,queryCount,overlayStatus,refresh_ms:summary(refresh),reuse_hit_ms:summary(reuseHit),reuse_miss_ms:summary(reuseMiss),reuse_unknown_ms:summary(reuseUnknown),server_rss_peak_sampled:memory.length?Math.max(...memory):null,records};
+  }
+- console.log(JSON.stringify({format:'dqi-r31-local-api-performance-v1',generated_at:new Date().toISOString(),node:process.version,results,real_qnap_status:'NOT TESTED until operator confirms NAS environment and signs comparison',limitations:'Sequential same-machine timings; sampled RSS depends on correct local server PID. No domain/client response body retained or transmitted.'},null,2));
+-}catch{console.error('LOCAL_API_BENCHMARK_FAILED');process.exitCode=1;}
++ return {format:'dqi-local-api-performance-v2',generated_at:new Date().toISOString(),node:process.version,results,real_qnap_status:'NOT TESTED until operator confirms NAS environment and signs comparison',limitations:'Refresh bypasses application cache only, not OS cache. HIT/MISS/unknown retained separately; no outlier removal. Sequential local requests, sampled RSS requires the correct server PID. No response domains/client/device fields retained or transmitted.'};
++}
++if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
++ try{console.log(JSON.stringify(await runLocalApiBenchmark({port:Number(process.env.PORT||80),pid:Number(process.env.DQI_SERVER_PID||1),user:process.env.APP_USER,password:process.env.APP_PASSWORD,samples:Number(process.env.DQI_PERFORMANCE_SAMPLES||10)}),null,2));}
++ catch(error){console.error(/^LOCAL_[A-Z_]+$|^INVALID_LOCAL_CONFIG$/.test(error?.message||'')?error.message:'LOCAL_API_BENCHMARK_FAILED');process.exitCode=1;}
++}
+diff --git a/tools/dqi-r32-http-diagnose.mjs b/tools/dqi-r32-http-diagnose.mjs
+new file mode 100644
+index 0000000..4ec9b88
+--- /dev/null
++++ b/tools/dqi-r32-http-diagnose.mjs
+@@ -0,0 +1,41 @@
++// Concurrent LOCAL source instances, SERIAL alternating HTTP pairs. Public synthetic only.
++import{mkdtemp,rm,writeFile,readFile}from'node:fs/promises';import path from'node:path';import{pathToFileURL}from'node:url';import{once}from'node:events';import{monitorEventLoopDelay}from'node:perf_hooks';import{canonicalBehaviorPayload}from'../tests/helpers/canonical-behavior.mjs';import{createHash}from'node:crypto';import{seedPerformanceFixture}from'./dqi-r321-fixture.mjs';
++const roots={baseline:path.resolve(process.argv[2]),candidate:path.resolve(process.argv[3])},output=path.resolve(process.argv[4]),trial=Number(process.argv[5]||1),iterations=12,asOf=process.argv[6]||new Date(Math.floor(Date.now()/60000)*60000).toISOString();const temp=await mkdtemp('/tmp/dqi-isolated-r321-interleaved-'),apps={},fixtures={};process.env.DQI_ISOLATED_TEST='1';
++const jobs=[],loopDelay=monitorEventLoopDelay({resolution:10});loopDelay.enable();
++const numericCounters=async file=>{try{return Object.fromEntries((await readFile(file,'utf8')).trim().split('\n').map(line=>line.trim().split(/\s+/)).filter(([k,v])=>/^[a-z_]+$/.test(k)&&/^\d+$/.test(v)).map(([k,v])=>[k,Number(v)]));}catch{return null;}};
++const hostSample=async()=>({cpu:await numericCounters('/sys/fs/cgroup/cpu.stat'),memory:await numericCounters('/sys/fs/cgroup/memory.events')});
++const counterDelta=(a,b)=>a&&b?Object.fromEntries(Object.keys(b).map(k=>[k,b[k]-(a[k]||0)])):null;
++const instrument=(app,variant)=>{const originalCall=app.logs.call.bind(app.logs),originalAll=app.logs.all.bind(app.logs);app.logs.call=async(method,...args)=>{const start=performance.now();try{return await originalCall(method,...args);}finally{jobs.push({variant,method,start,end:performance.now()});}};
++const read=method=>async(sql,params=[])=>{const start=performance.now();try{const {result,timing}=await app.logs.queryTimed(method,sql,params);jobs.push({variant,method,start,end:performance.now(),...timing,sqlSha256:createHash('sha256').update(sql).digest('hex'),parameters:params.length,rows:result.length});return result;}catch(e){jobs.push({variant,method,start,end:performance.now(),failed:true});throw e;}};
++app.logs.behaviorAll=read('behaviorAll');app.logs.all=(sql,params,scope,bounded)=>scope||bounded?originalAll(sql,params,scope,bounded):read('all')(sql,params);};
++try{
++ for(const variant of['baseline','candidate']){
++  const{createAppServer}=await import(pathToFileURL(path.join(roots[variant],'server.mjs'))),home=path.join(temp,variant),sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,path.join(roots[variant],'tests/fixtures/dqi-v041',p)]));
++  const app=createAppServer({configPath:path.join(home,'settings.sqlite'),logDatabasePath:path.join(home,'hot.duckdb'),archiveDirectory:path.join(home,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,username:'synthetic',password:'local-only',coverageProbe:{enabled:true,candidate:'isolated-v1',token:'t'.repeat(32)},dqi:{sources,storageRoot:path.join(home,'intelligence')}});apps[variant]=app;await app.logs.ready;instrument(app,variant);fixtures[variant]=await seedPerformanceFixture(app,{count:10000,asOf});
++  for(const[type,value]of[['domain','img.qpic.cn'],['raw_qname_exact','bad name'],['client','192.0.2.5'],['qtype','AAAA'],['diagnostic','blocked']])app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,asOf);
++  app.listen(0,'127.0.0.1');await once(app,'listening');
++ }
++ if(fixtures.baseline.input_sha256!==fixtures.candidate.input_sha256)throw Error('Fixture mismatch');
++ const headers={authorization:'Basic '+Buffer.from('synthetic:local-only').toString('base64')},phases={};
++ for(const[modeIndex,mode]of['off','cn-priority','full'].entries()){
++  for(const app of Object.values(apps))await app.dqi.control(mode==='off'?'disable':'enable',mode==='off'?undefined:mode);phases[mode]={};
++  for(const[windowIndex,window]of['6h','24h','3d','7d'].entries()){
++   const warmup=[],samples=[];
++   for(let i=-2;i<iterations;i++){
++    const order=(i+trial+modeIndex+windowIndex)%2===0?['baseline','candidate']:['candidate','baseline'],pair={order};
++    for(const variant of order){const app=apps[variant],measurements=[];
++     for(const refresh of[true,false]){const hostBefore=await hostSample(),cpuBefore=process.cpuUsage();loopDelay.reset();const start=performance.now(),response=await fetch('http://127.0.0.1:'+app.address().port+'/api/behavior?window='+window+(refresh?'&refresh=1':''),{headers,signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error('HTTP failed');const body=await response.json();if(mode!=='off'&&body.dqiOverlay?.status!=='ok')throw Error('DQI unavailable');
++      const clients=body.clients.map(c=>({clientIp:c.clientIp,current:c.current,baseline:c.baseline,score:c.score,guardian:c.guardian,services:c.services,newDomains:c.newDomains}));
++      // Quantities and formal decisions are compared. DQI elapsed and range endpoints differ by request time.
++      const stripDqi=x=>Array.isArray(x)?x.map(stripDqi):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([k])=>!['dqi','dqiOverlay'].includes(k)).map(([k,v])=>[k,stripDqi(v)])):x;
++      const elapsedMs=performance.now()-start,cpu=process.cpuUsage(cpuBefore),hostAfter=await hostSample();const measurement={cpuMs:(cpu.user+cpu.system)/1000,eventLoopMaxMs:loopDelay.max/1e6,eventLoopP99Ms:loopDelay.percentile(99)/1e6,cgroupCpuDelta:counterDelta(hostBefore.cpu,hostAfter.cpu),cgroupMemoryDelta:counterDelta(hostBefore.memory,hostAfter.memory),jobs:jobs.filter(j=>j.start>=start&&j.start<=start+elapsedMs).map(j=>({...j,startOffsetMs:j.start-start})),requested:refresh?'refresh':'reuse',cache:response.headers.get('x-dns-behavior-cache'),elapsed_ms:elapsedMs,queryCount:body.performance?.queryCount,formal_sha256:createHash('sha256').update(JSON.stringify(canonicalBehaviorPayload({clients:stripDqi(clients)}))).digest('hex'),total:body.clients.reduce((n,c)=>n+c.current.total,0),actual:body.clients.reduce((n,c)=>n+c.current.actual,0),blocked:body.clients.reduce((n,c)=>n+c.current.blocked,0)};
++      if(measurement.queryCount!==3||!body.clients.length||measurement.actual!==measurement.total-measurement.blocked)throw Error('Invalid statistics');measurements.push(measurement);
++     }pair[variant]=measurements;
++    }
++    if(pair.baseline[0].formal_sha256!==pair.candidate[0].formal_sha256)throw Error('Interleaved HTTP formal decisions differ');(i<0?warmup:samples).push(pair);
++   }phases[mode][window]={warmup,samples};
++  }
++ }
++ const code=Object.fromEntries(await Promise.all(Object.entries(roots).map(async([v,root])=>[v,Object.fromEntries(await Promise.all(['server.mjs','behavior-analytics.mjs','duck-log-store.mjs','log-worker-client.mjs'].map(async file=>[file,createHash('sha256').update(await readFile(path.join(root,file))).digest('hex')])))])));
++ await writeFile(output,JSON.stringify({format:'r32-instrumented-local-http-v1',trial,iterations,fixture:fixtures.baseline,code,phases,real_qnap:'NOT TESTED',limitations:'Instrumented reads add profiling overhead. One fixed diagnostic protocol; not a production latency budget. Two local services; serial AB/BA requests; no OS cache flush. Startup/warmup retained separately. Memory is shared and not a per-version comparison.'},null,2)+'\n');console.log(JSON.stringify({ok:true,trial,iterations,formal_decisions_equal:true}));
++}finally{loopDelay.disable();for(const app of Object.values(apps)){if(app.listening)await new Promise(r=>app.close(r));await app.closeStorage();}await rm(temp,{recursive:true,force:true});delete process.env.DQI_ISOLATED_TEST;}

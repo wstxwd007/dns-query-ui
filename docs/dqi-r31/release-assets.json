@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "repeated_build_identical": true,
+  "version": "4.11.27",
+  "revision": "7dc28f1a48a8",
+  "files": {
+    "dns-query.svg": "0641f9856ba8d059a766d3537ae326b9d20bd9eed42fbade297c8c5e93d0c4b0",
+    "index.html": "d61185cd66e63d478cab04b722d8334e1a8707f7c1310fdeab6a4e5b961f1aa7",
+    "assets/app-v4.11.27.js": "cef1869154c88c4639709366a2d5756fba2727418ebcda72319ee2ac0d09429c",
+    "assets/app-v4.11.27.css": "5ff5820ef4f0b837896a1371e48a73a8c7b8af46b699b4675d4fa2239d03d0c9"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "format": "r32-test-results-v1",
+  "baseline_app": {
+    "passed": 174,
+    "failed": 0
+  },
+  "baseline_dqi": {
+    "passed": 66,
+    "failed": 0
+  },
+  "final_app": {
+    "passed": 188,
+    "failed": 0,
+    "skipped": 0
+  },
+  "final_dqi": {
+    "passed": 74,
+    "failed": 0,
+    "skipped": 0
+  },
+  "standalone_python": {
+    "passed": 74,
+    "failed": 0
+  },
+  "standalone_bundle_count": 6,
+  "golden_old": 229,
+  "golden_new_unique": 72,
+  "golden_new_assertions_two_profiles": 144,
+  "oracle_samples": {
+    "v033": 1861,
+    "v040": 1231,
+    "v041": 1331
+  },
+  "build_release": "PASS",
+  "source_public_consistency": "PASS",
+  "performance_gate": "WARN; see final measurement report",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "not_tested": [
+    "Real QNAP DNS 24h/7d coverage",
+    "Independent human precision/FPR/new-rule misassignment",
+    "QNAP performance/upgrade/rollback",
+    "Docker build/runtime/architecture",
+    "Real browser screenshot/touch/rotation/screen-reader",
+    "Private GitHub online artifact_list root cause"
+  ],
+  "raw_dns_uploaded": false,
+  "production_modified": false,
+  "release_or_image_published": false
+}

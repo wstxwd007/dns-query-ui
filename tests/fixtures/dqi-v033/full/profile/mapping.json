@@ -1,0 +1,110 @@
+{
+  "alibaba": {
+    "category": "technology-provider",
+    "service": "Alibaba"
+  },
+  "aliyun": {
+    "category": "cloud-platform",
+    "service": "Alibaba Cloud"
+  },
+  "apple-update": {
+    "category": "technology-provider",
+    "service": "Apple"
+  },
+  "azure": {
+    "category": "cloud-platform",
+    "service": "Microsoft Azure"
+  },
+  "bilibili": {
+    "category": "streaming-service",
+    "service": "Bilibili"
+  },
+  "discord": {
+    "category": "communications-service",
+    "service": "Discord"
+  },
+  "douyin": {
+    "category": "short-video-service",
+    "service": "Douyin"
+  },
+  "epicgames": {
+    "category": "gaming-service",
+    "service": "Epic Games"
+  },
+  "google": {
+    "category": "technology-provider",
+    "service": "Google"
+  },
+  "google-play": {
+    "category": "software-distribution",
+    "service": "Google Play"
+  },
+  "iqiyi": {
+    "category": "streaming-service",
+    "service": "iQIYI"
+  },
+  "jd": {
+    "category": "commerce-service",
+    "service": "JD"
+  },
+  "meituan": {
+    "category": "local-services",
+    "service": "Meituan"
+  },
+  "microsoft": {
+    "category": "technology-provider",
+    "service": "Microsoft"
+  },
+  "netease": {
+    "category": "technology-provider",
+    "service": "NetEase"
+  },
+  "netflix": {
+    "category": "streaming-service",
+    "service": "Netflix"
+  },
+  "onedrive": {
+    "category": "cloud-storage",
+    "service": "OneDrive"
+  },
+  "qcloud": {
+    "category": "cloud-platform",
+    "service": "Tencent Cloud"
+  },
+  "spotify": {
+    "category": "music-service",
+    "service": "Spotify"
+  },
+  "steam": {
+    "category": "gaming-service",
+    "service": "Steam"
+  },
+  "telegram": {
+    "category": "communications-service",
+    "service": "Telegram"
+  },
+  "tencent": {
+    "category": "technology-provider",
+    "service": "Tencent"
+  },
+  "tencent-games": {
+    "category": "gaming-service",
+    "service": "Tencent Games"
+  },
+  "tiktok": {
+    "category": "short-video-service",
+    "service": "TikTok"
+  },
+  "xbox": {
+    "category": "gaming-service",
+    "service": "Xbox"
+  },
+  "youtube": {
+    "category": "streaming-service",
+    "service": "YouTube"
+  },
+  "zoom": {
+    "category": "online-meeting",
+    "service": "Zoom"
+  }
+}

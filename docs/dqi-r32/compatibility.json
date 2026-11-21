@@ -1,0 +1,111 @@
+{
+  "format": "r32-r31-business-compatibility-audit-v1",
+  "main_schema": 4111,
+  "dqi_schema": 3,
+  "app_version": "v4.11.27",
+  "settings_migration": false,
+  "dependency_lock_unchanged": true,
+  "dqi_default_data_version": "0.3.3 (unchanged)",
+  "business_files": [
+    {
+      "file": "behavior-analytics.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0"
+    },
+    {
+      "file": "dqi-behavior-overlay.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "b399ff723348170a89a4afd8976b88ec065fa290386d2b56bc5df9dd481c4a4f"
+    },
+    {
+      "file": "dqi-local-validation.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "7617b7fcf81ec5db039bd1ba8c7fa5607b3d4b369e997193606aff2a66cf808d"
+    },
+    {
+      "file": "dqi-coverage-export.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "21777456f84e0a6b93eae3e891ce368157bd8b4372fb48f731ebe07f3bfcdc41"
+    },
+    {
+      "file": "dqi-coverage-probe.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "d427e5e91c736ff07b17d2c427ebaba68f2dac9eb3cf2c5af3612d0b93269a55"
+    },
+    {
+      "file": "dqi-trust.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "7af0ffd029f657604e6d3f022910afa8748ebc3446cb46f5f145a6c20c0f8dea"
+    },
+    {
+      "file": "duck-log-store.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "4b2c95c6931a87ebdd6d66e063704beb1ae37d7e90f72b2c1f1759ef7d8bab8c"
+    },
+    {
+      "file": "log-worker.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "1e488d5d3e22ee05bf035e8a9440ade28118fa6bacc1d41cd2cd25633841b335"
+    },
+    {
+      "file": "log-worker-client.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "7b949af9cf59f567d21f708232507e85c6f7f8a92a9736e739a4c11e1ba0cd70"
+    },
+    {
+      "file": "diagnostic-rules.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "6a0644672afa23ee225dbc34e8f4bbfc5450538a0f395afba1d6c9ca1598bbf1"
+    },
+    {
+      "file": "domain-intelligence.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "3ae325eaac285360a45b9bb1d85e37cb9e809513484143b25d41cc20ee87eb8f"
+    },
+    {
+      "file": "domain-learning.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "f00bc0e624910d682db67162c34f08a435e9ba8edda5ed05e931514c8e4ccb92"
+    },
+    {
+      "file": "telegram-notifier.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "8be0d5991fbad37233c72f7643710519bacc46c2759d2444896f1b83ff1928e2"
+    },
+    {
+      "file": "dashboard-trend-query.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "f97b30c21072201b931bd9df67b17c52ed7081e2ba2c537e14c688c00044e026"
+    },
+    {
+      "file": "dashboard-snapshot-query.mjs",
+      "byte_identical_to_r31": true,
+      "sha256": "dcb6a16a5f9fb3f22e30e8e02a68f74c64a14885249abf26877b9ffc9a8ad09a"
+    },
+    {
+      "file": "package-lock.json",
+      "byte_identical_to_r31": true,
+      "sha256": "6e0e5c09a9479beec92118639d4a876aad4fb86d36028acded39b8b9915920c9"
+    },
+    {
+      "file": "src/lib/api.ts",
+      "byte_identical_to_r31": true,
+      "sha256": "6b2afc2513f1ff81ec38f1ee166c96dcedc96be26a0265687f5719c93735399a"
+    },
+    {
+      "file": "src/lib/privacy.ts",
+      "byte_identical_to_r31": true,
+      "sha256": "79a8de6bc75d2c44990e7981b66eca33635d3a70235f90860cf1502e2ba0f76b"
+    }
+  ],
+  "server_allowed_changes": [
+    "add health/build metadata",
+    "add v041 separate cache path",
+    "add build identity to existing once-local export response"
+  ],
+  "server_full_diff": "app-r32.patch",
+  "raw_dns_uploaded": false,
+  "qnap_connected": false,
+  "production_published": false,
+  "real_qnap": "NOT TESTED"
+}

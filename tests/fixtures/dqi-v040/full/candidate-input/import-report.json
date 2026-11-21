@@ -1,0 +1,767 @@
+{
+  "candidate_only": true,
+  "source_commit": "333d8a1810d04600bcb00870155a369954ed37f5",
+  "import_policy": {
+    "schema_version": 1,
+    "restricted_groups": {
+      "jd": {
+        "domains": [
+          "jd.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://www.jd.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      },
+      "meituan": {
+        "domains": [
+          "meituan.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://www.meituan.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      },
+      "iqiyi": {
+        "domains": [
+          "iqiyi.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://m.iqiyi.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      },
+      "netease": {
+        "domains": [
+          "netease.com"
+        ],
+        "output_mode": "exact",
+        "reviewed_at": "2026-10-30",
+        "official_url": "https://www.netease.com/",
+        "review": "Only the upstream apex rule is reused, narrowed to exact. No subdomain, CDN, cloud or user activity inference."
+      }
+    }
+  },
+  "import_policy_sha256": "095f429c24420d196266c469f81c9a1c8f37bf6c399bf8c6117823cc124c98a4",
+  "groups": {
+    "alibaba": {
+      "seen_supported": 464,
+      "emitted": 460,
+      "deduplicated": 0,
+      "invalid": 4,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 13
+    },
+    "aliyun": {
+      "seen_supported": 88,
+      "emitted": 88,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "aliyun-drive": {
+      "seen_supported": 6,
+      "emitted": 6,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "amap": {
+      "seen_supported": 16,
+      "emitted": 16,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "apple-update": {
+      "seen_supported": 21,
+      "emitted": 21,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "azure": {
+      "seen_supported": 154,
+      "emitted": 146,
+      "deduplicated": 0,
+      "invalid": 1,
+      "excluded_by_psl": 7,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "baidu": {
+      "seen_supported": 132,
+      "emitted": 131,
+      "deduplicated": 0,
+      "invalid": 1,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "bilibili": {
+      "seen_supported": 53,
+      "emitted": 53,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 2
+    },
+    "bilibili-cdn": {
+      "seen_supported": 14,
+      "emitted": 14,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "bilibili-game": {
+      "seen_supported": 6,
+      "emitted": 6,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "cainiao": {
+      "seen_supported": 10,
+      "emitted": 10,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "dingtalk": {
+      "seen_supported": 11,
+      "emitted": 11,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "discord": {
+      "seen_supported": 28,
+      "emitted": 27,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 1,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "dnspod": {
+      "seen_supported": 14,
+      "emitted": 14,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "douyin": {
+      "seen_supported": 71,
+      "emitted": 71,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "eleme": {
+      "seen_supported": 12,
+      "emitted": 12,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "epicgames": {
+      "seen_supported": 30,
+      "emitted": 30,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 3
+      },
+      "include_directives": 1
+    },
+    "google": {
+      "seen_supported": 1123,
+      "emitted": 1097,
+      "deduplicated": 0,
+      "invalid": 14,
+      "excluded_by_psl": 12,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 2
+      },
+      "include_directives": 18
+    },
+    "google-play": {
+      "seen_supported": 8,
+      "emitted": 8,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 2
+      },
+      "include_directives": 0
+    },
+    "huawei": {
+      "seen_supported": 346,
+      "emitted": 345,
+      "deduplicated": 1,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 2
+    },
+    "iqiyi": {
+      "seen_supported": 20,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 19,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "jd": {
+      "seen_supported": 255,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 254,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "kugou": {
+      "seen_supported": 19,
+      "emitted": 19,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "kuwo": {
+      "seen_supported": 3,
+      "emitted": 3,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "meituan": {
+      "seen_supported": 19,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 18,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 1
+    },
+    "microsoft": {
+      "seen_supported": 760,
+      "emitted": 739,
+      "deduplicated": 2,
+      "invalid": 8,
+      "excluded_by_psl": 11,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 13
+    },
+    "netease": {
+      "seen_supported": 54,
+      "emitted": 1,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 53,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "netflix": {
+      "seen_supported": 24,
+      "emitted": 24,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 4
+      },
+      "include_directives": 0
+    },
+    "onedrive": {
+      "seen_supported": 11,
+      "emitted": 11,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "oppo": {
+      "seen_supported": 45,
+      "emitted": 45,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 1
+    },
+    "pinduoduo": {
+      "seen_supported": 7,
+      "emitted": 7,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "qcloud": {
+      "seen_supported": 357,
+      "emitted": 357,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 2
+    },
+    "sogou": {
+      "seen_supported": 40,
+      "emitted": 40,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "spotify": {
+      "seen_supported": 28,
+      "emitted": 28,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "steam": {
+      "seen_supported": 61,
+      "emitted": 61,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "telegram": {
+      "seen_supported": 21,
+      "emitted": 21,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "tencent": {
+      "seen_supported": 701,
+      "emitted": 699,
+      "deduplicated": 1,
+      "invalid": 0,
+      "excluded_by_psl": 1,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 14
+    },
+    "tencent-games": {
+      "seen_supported": 85,
+      "emitted": 84,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 1,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "tencent-tme": {
+      "seen_supported": 45,
+      "emitted": 45,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 3
+    },
+    "tiktok": {
+      "seen_supported": 37,
+      "emitted": 37,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "uc": {
+      "seen_supported": 9,
+      "emitted": 9,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "umeng": {
+      "seen_supported": 32,
+      "emitted": 32,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "vivo": {
+      "seen_supported": 8,
+      "emitted": 8,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "xbox": {
+      "seen_supported": 42,
+      "emitted": 41,
+      "deduplicated": 0,
+      "invalid": 1,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 3
+    },
+    "xiaohongshu": {
+      "seen_supported": 12,
+      "emitted": 12,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 1
+    },
+    "xiaomi": {
+      "seen_supported": 76,
+      "emitted": 76,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 2
+    },
+    "ximalaya": {
+      "seen_supported": 5,
+      "emitted": 5,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "youku": {
+      "seen_supported": 31,
+      "emitted": 31,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "youtube": {
+      "seen_supported": 178,
+      "emitted": 176,
+      "deduplicated": 0,
+      "invalid": 1,
+      "excluded_by_psl": 1,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    },
+    "zoom": {
+      "seen_supported": 3,
+      "emitted": 3,
+      "deduplicated": 0,
+      "invalid": 0,
+      "excluded_by_psl": 0,
+      "policy_filtered": 0,
+      "filtered_by_include": 0,
+      "unsupported": {
+        "keyword": 0,
+        "regexp": 0
+      },
+      "include_directives": 0
+    }
+  },
+  "records": 5126,
+  "purpose_overrides": 2,
+  "classification_semantics": "explicit product subgroup plus provider membership; entity_type distinct from purpose; no activity/safety verdict",
+  "notes": [
+    "V2Fly routes are only weak service evidence, NEVER a safety verdict",
+    "keyword and regexp rules skipped, not converted to exact/suffix",
+    "affiliation-based extra memberships not resolved; coverage intentionally limited",
+    "V2Fly @!cn is treated as a literal routing attribute, never a safety or geolocation verdict",
+    "candidate must not be publicly published or used by QNAP production"
+  ],
+  "parser_totals": {
+    "domain_or_full_seen": 5595,
+    "duplicate_within_group": 4,
+    "include_directives": 76,
+    "public_suffix_excluded": 34,
+    "unimportable_name": 30,
+    "unsupported_regexp": 11
+  },
+  "origin_reviews_applied": 833
+}

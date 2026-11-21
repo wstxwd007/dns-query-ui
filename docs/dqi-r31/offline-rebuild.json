@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "profile": "full",
+  "classification_id": "dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d",
+  "content_sha256": "4280ab080719354195680ab637b316e1f062d55a46393b0f5acd864e0fed0fea",
+  "semantic_reproducibility": true,
+  "byte_for_byte": false,
+  "reason": "timestamps vary; semantic identity excludes retrieval/creation time"
+}

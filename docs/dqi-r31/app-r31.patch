@@ -1,0 +1,1207 @@
+diff --git a/Dockerfile b/Dockerfile
+index bfdaf0a..fc6311b 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -30,9 +30,9 @@ ENV NODE_ENV=production \
+ COPY package.json package-lock.json ./
+ RUN npm ci --omit=dev
+ 
+-COPY dqi-comparison.mjs dqi-manager.mjs dqi-reader-worker.mjs dqi-readonly-adapter.mjs dqi-behavior-overlay.mjs dqi-trust.mjs dqi-github-source.mjs dqi-sync-status.mjs ./
++COPY dqi-local-validation.mjs dqi-comparison.mjs dqi-manager.mjs dqi-reader-worker.mjs dqi-readonly-adapter.mjs dqi-behavior-overlay.mjs dqi-trust.mjs dqi-github-source.mjs dqi-sync-status.mjs ./
+ COPY dqi-coverage-export.mjs dqi-coverage-probe.mjs server.mjs dashboard-trend-query.mjs dashboard-snapshot-query.mjs duck-log-store.mjs diagnostic-rules.mjs log-worker.mjs log-worker-client.mjs ip-intelligence.mjs telegram-notifier.mjs ip2region-xdb.mjs behavior-analytics.mjs domain-intelligence.mjs domain-learning.mjs ./
+-COPY tools/dqi-check-copy.mjs tools/dqi-probe-client.mjs tools/dqi-isolated-server.mjs tools/dqi-synthetic-fixture.mjs tools/dqi-probe-benchmark.mjs tools/dqi-control.mjs tools/dqi-integration-server.mjs tools/dqi-integration-benchmark.mjs ./tools/
++COPY tools/dqi-local-api-benchmark.mjs tools/dqi-local-export.mjs tools/dqi-local-compare.mjs tools/dqi-check-copy.mjs tools/dqi-probe-client.mjs tools/dqi-isolated-server.mjs tools/dqi-synthetic-fixture.mjs tools/dqi-probe-benchmark.mjs tools/dqi-control.mjs tools/dqi-integration-server.mjs tools/dqi-integration-benchmark.mjs ./tools/
+ COPY domain-intelligence ./domain-intelligence
+ COPY release-assets.mjs ./
+ COPY vendor ./vendor
+diff --git a/README.md b/README.md
+index 4bc80db..749777f 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,5 @@
++> 本包为 R3.1 定向修改交付，主版本 v4.11.27 / Schema 4111。最新说明见 [R3.1 开发报告](docs/dqi-r31/REPORT.zh-CN.md) 和 [QNAP 升级回滚](docs/dqi-r31/QNAP-UPGRADE.zh-CN.md)。以下保留原 R3 项目文档。
++
+ > 当前交付：**v4.11.27 GitHub DQI R3 Candidate**。基于完整 GitHub R2 源码，贯通服务/新域名/候选依据，修复移动深色控件，增加去重代表样本分母和独立同步状态。原采集、统计、评分、Guardian、Schema 4111 保持。部署/回滚请先读 [R3 QNAP 说明](docs/dqi-r3/QNAP-UPGRADE.zh-CN.md)；下方历史交付说明不作为 R3 升级步骤。
+ 
+ > 当前交付：**v4.11.27 DQI Intelligence Integration Candidate R1**。独立隔离镜像标签 `wstxwd007/dns-query-ui:4.11.27-dqi-integration-r1-candidate`；默认关闭，未签名库仅供隔离预览，生产 DQI 不能启用。部署、协议及回退说明见 `docs/dqi-integration/README.zh-CN.md`；下方旧版步骤仅作历史背景。
+diff --git a/dqi-behavior-overlay.mjs b/dqi-behavior-overlay.mjs
+index d0272c6..b0bf372 100644
+--- a/dqi-behavior-overlay.mjs
++++ b/dqi-behavior-overlay.mjs
+@@ -27,7 +27,8 @@ export function overlayBehaviorEvidence(payload, reader, {maxDomains = 5000} = {
+     const dqi = {status: r.status, primaryService: r.primary_service, primaryCategory: r.primary_category,
+       associatedServices: r.associated_services, purpose: r.purpose, matchedEvidenceCount: r.matched_evidence_count,
+       classificationId: reader.classification_id, profile: reader.profile, integrityVerified: true, authenticated: false,
+-      normalizedDomain: r.domain, sampleKey: key};
++      normalizedDomain: r.domain, sampleKey: key,
++      entityType:r.primary_entity_type|| (r.primary_category==='technology-provider'?'provider':'unlayered'),provider:r.provider||null,originGroups:r.origin_groups||[]};
+     evidence.set(key, {...dqi, comparison: compareDqiAttribution(dqi, descriptors.get(key)?.descriptor)});
+   }
+   const get = name => evidence.get(sampleKey(name));
+diff --git a/dqi-comparison.mjs b/dqi-comparison.mjs
+index c640716..946e524 100644
+--- a/dqi-comparison.mjs
++++ b/dqi-comparison.mjs
+@@ -1,7 +1,7 @@
+ // Display-only attribution comparison. Never imported by scoring or Guardian.
+ // Equivalence is explicit; a provider/parent or shared CDN is not an App alias.
+ const aliases = [
+-  ['bilibili', '哔哩哔哩'], ['jd', '京东'], ['iqiyi', '爱奇艺'], ['douyin', '抖音'],
++  ['amap','高德地图'], ['youku','优酷'], ['dingtalk','钉钉'], ['eleme','Ele.me','饿了么'], ['cainiao','菜鸟'], ['aliyun-drive','Aliyun Drive','阿里云盘'], ['bilibili', '哔哩哔哩'], ['jd', '京东'], ['iqiyi', '爱奇艺'], ['douyin', '抖音'],
+   ['youtube'], ['netflix'], ['steam'], ['epicgames', 'Epic Games', 'epic-games'],
+   ['xbox'], ['microsoft', 'Microsoft 服务'], ['microsoftazure', 'azure', 'Microsoft Azure'],
+   ['alibabacloud', 'aliyun', 'Alibaba Cloud', '阿里云'], ['tencentcloud', 'tencent-cloud', 'Tencent Cloud', '腾讯云'],
+diff --git a/dqi-github-source.mjs b/dqi-github-source.mjs
+index cb352d2..db9a617 100644
+--- a/dqi-github-source.mjs
++++ b/dqi-github-source.mjs
+@@ -8,15 +8,16 @@ import { inflateRawSync } from 'node:zlib';
+ import { join, resolve } from 'node:path';
+ import { randomUUID } from 'node:crypto';
+ import { githubSyncFailure, saveGithubSyncReceipt } from './dqi-sync-status.mjs';
+-import { inspectCandidateBundle, openCandidateForIsolatedTest, BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
++import { inspectCandidateBundle, openCandidateForIsolatedTest, BUNDLE_FILES, V040_BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
+ 
+ export const DQI_GITHUB_REPO='wstxwd007/dns-query-intelligence';
+ export const DQI_ARTIFACT_NAMES=Object.freeze({
+   'cn-priority':'dqi-v033-cn-priority-candidate-not-for-production',
+   full:'dqi-v033-full-candidate-not-for-production'
+ });
++export const DQI_V040_ARTIFACT_NAMES=Object.freeze({'cn-priority':'dqi-v040-cn-priority-candidate-not-for-production',full:'dqi-v040-full-candidate-not-for-production'});
+ const MAX_ARCHIVE=16*1024*1024,MAX_FILES=32,MAX_TOTAL=64*1024*1024;
+-const ALLOWED_FILES=new Set(['candidate-bundle.json',...BUNDLE_FILES]);
++const ALLOWED_FILES=new Set(['candidate-bundle.json',...V040_BUNDLE_FILES]);
+ function fail(code){throw Object.assign(new Error(code),{code});}
+ function equalSafePath(name){return /^[A-Za-z0-9._/-]+$/.test(name)&&!name.startsWith('/')&&!name.split('/').some(p=>['','..','.'].includes(p));}
+ function githubRedirect(url){
+@@ -55,14 +56,20 @@ export function readDqiArtifactZip(bytes){
+     if(data.length!==plain||crc32(data)!==crc)fail('DQI_GITHUB_ZIP_CORRUPT');
+     files.set(name,data);
+   }
+-  if(files.size!==ALLOWED_FILES.size||[...ALLOWED_FILES].some(name=>!files.has(name)))fail('DQI_GITHUB_ZIP_INCOMPLETE');
++  let binding;try{binding=JSON.parse(files.get('candidate-bundle.json')?.toString('utf8'));}catch{fail('DQI_GITHUB_ZIP_CONTENT');}
++  const expected=['candidate-bundle.json',...(binding?.format==='dqi-candidate-bundle-v3'?V040_BUNDLE_FILES:BUNDLE_FILES)];
++  if(files.size!==expected.length||expected.some(name=>!files.has(name)))fail('DQI_GITHUB_ZIP_INCOMPLETE');
+   return files;
+ }
+ async function jsonResponse(url,token,fetchImpl){
+   const res=await fetchImpl(url,{headers:{'accept':'application/vnd.github+json','authorization':'Bearer '+token,
+     'x-github-api-version':'2022-11-28','user-agent':'dns-query-ui-dqi-github-reader'},redirect:'error',signal:AbortSignal.timeout(15000)});
+-  if(!res.ok)fail(res.status===401||res.status===403?'DQI_GITHUB_AUTH_FAILED':'DQI_GITHUB_API_FAILED');
+-  return res.json();
++  if(!res.ok){
++    const remaining=res.headers?.get('x-ratelimit-remaining');
++    fail(res.status===401?'DQI_GITHUB_AUTH_FAILED':res.status===429||(res.status===403&&(remaining==='0'||res.headers?.get('retry-after')))?'DQI_GITHUB_RATE_LIMITED':res.status===403?'DQI_GITHUB_READ_PERMISSION_DENIED':res.status===404?'DQI_GITHUB_REPOSITORY_NOT_ACCESSIBLE':res.status===410?'DQI_GITHUB_ARTIFACT_EXPIRED':res.status>=500?'DQI_GITHUB_SERVICE_UNAVAILABLE':'DQI_GITHUB_API_FAILED');
++  }
++  // Real fetch Responses are bounded before parsing. Test doubles may expose json only.
++  try{if(res.body){const bytes=await readBytes(res,2*1024*1024);return JSON.parse(bytes.toString('utf8'));}return await res.json();}catch(e){if(e.code)throw e;fail('DQI_GITHUB_API_INVALID');}
+ }
+ async function readBytes(response,limit){
+   if(!response.ok||!response.body)fail('DQI_GITHUB_DOWNLOAD_FAILED');
+@@ -96,15 +103,15 @@ function localRoot(root){return typeof root==='string'&&/^\/data\/[a-zA-Z0-9_./-
+  * A profile's last-good directory is preserved until a fully validated replacement exists.
+  * Refuse newer classification IDs until reviewed pins in the adapter are updated.
+  */
+-export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/data/dqi-github.token',profile='cn-priority',fetchImpl=fetch,onStage=()=>{},tokenReader=tokenFromFile}={}){
++export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/data/dqi-github.token',profile='cn-priority',dataVersion='0.3.3',fetchImpl=fetch,onStage=()=>{},tokenReader=tokenFromFile}={}){
+   let operation='configuration';
+   const markStage=value=>{operation=value;onStage(value);};
+   try{
+   if(process.env.DQI_GITHUB_EVIDENCE_PREVIEW!=='1')fail('DQI_GITHUB_NOT_ENABLED');
+-  if(!localRoot(root)||!Object.hasOwn(DQI_ARTIFACT_NAMES,profile))fail('DQI_GITHUB_CONFIG_INVALID');
++  if(!localRoot(root)||!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
+   markStage('token_read');
+   const token=await tokenReader(tokenFile);
+-  const name=DQI_ARTIFACT_NAMES[profile];
++  const name=(dataVersion==='0.4.0'?DQI_V040_ARTIFACT_NAMES:DQI_ARTIFACT_NAMES)[profile];
+   const endpoint=`https://api.github.com/repos/${DQI_GITHUB_REPO}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
+   markStage('artifact_list');
+   const j=await jsonResponse(endpoint,token,fetchImpl);
+@@ -112,9 +119,9 @@ export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/dat
+   // Do not rely on caller-controlled workflow labels. Only the expected artifact name/profile and a successful main workflow are valid.
+   const candidates=j.artifacts.filter(a=>a.name===name&&!a.expired&&Number.isSafeInteger(a.id)&&a.id>0
+     &&typeof a.created_at==='string'&&typeof a.archive_download_url==='string'
+-    &&a.workflow_run?.head_branch==='main');
++    &&Number.isFinite(Date.parse(a.created_at))&&Number.isSafeInteger(a.workflow_run?.id)&&a.workflow_run.id>0&&a.workflow_run?.head_branch==='main');
+   candidates.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+-  if(!candidates.length)fail('DQI_GITHUB_ARTIFACT_MISSING');
++  if(!candidates.length)fail(j.artifacts.some(a=>a.name===name&&a.expired)?'DQI_GITHUB_ARTIFACT_EXPIRED':j.artifacts.some(a=>a.name===name)?'DQI_GITHUB_RUN_UNVERIFIED':'DQI_GITHUB_ARTIFACT_MISSING');
+   // Prefer successfully completed artifacts; Actions may expose artifacts before run conclusion.
+   let selected=null;
+   for(const c of candidates.slice(0,10)){
+@@ -136,6 +143,7 @@ export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/dat
+     // Validates full source inventory, schema, hash and pinned classification identity; not a publisher signature.
+     operation='validate';onStage(operation);
+     const check=inspectCandidateBundle(stage,profile);
++    if(check.manifest.version!==dataVersion+'-candidate')fail('DQI_GITHUB_PROFILE_VERSION_MISMATCH');
+     const reader=openCandidateForIsolatedTest({bundleRoot:stage,profile,githubPreview:true});
+     reader.close();
+     operation='cache_publish';onStage(operation);
+diff --git a/dqi-manager.mjs b/dqi-manager.mjs
+index 9d91b4b..c8be229 100644
+--- a/dqi-manager.mjs
++++ b/dqi-manager.mjs
+@@ -7,16 +7,17 @@ import { TRUSTED_DQI_PUBLISHERS } from './dqi-trust.mjs';
+ import { readGithubSyncReceipt, githubSyncFailure } from './dqi-sync-status.mjs';
+ import {syncDqiFromGitHub} from './dqi-github-source.mjs';
+ export const DQI_CONTROL_PATH='/api/internal/dqi-intelligence';
+-export function createDqiManager({paths,storageRoot,sources={},eligible=false,githubPreview=false,githubRoot='/data/dqi-github',githubTokenFile='/data/dqi-github.token',githubProfile='cn-priority',requestTimeoutMs=1000,loadTimeoutMs=5000,workerUrl=new URL('./dqi-reader-worker.mjs',import.meta.url),githubSyncImpl=syncDqiFromGitHub,githubReceiptImpl=readGithubSyncReceipt}={}){
++export function createDqiManager({paths,storageRoot,sources={},eligible=false,githubPreview=false,githubRoot='/data/dqi-github',githubTokenFile='/data/dqi-github.token',githubProfile='cn-priority',githubDataVersion='0.3.3',requestTimeoutMs=1000,loadTimeoutMs=5000,workerUrl=new URL('./dqi-reader-worker.mjs',import.meta.url),githubSyncImpl=syncDqiFromGitHub,githubReceiptImpl=readGithubSyncReceipt}={}){
++  const expectedRoot=githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
+   const localGitHub=githubPreview===true&&process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'
+-    &&githubRoot==='/data/dqi-github'&&storageRoot==='/data/dqi-github/managed'
+-    &&sources['cn-priority']==='/data/dqi-github/cn-priority'&&sources.full==='/data/dqi-github/full';
++    &&['0.3.3','0.4.0'].includes(githubDataVersion)&&githubRoot===expectedRoot&&storageRoot===expectedRoot+'/managed'
++    &&sources['cn-priority']===expectedRoot+'/cn-priority'&&sources.full===expectedRoot+'/full';
+   const isolatedAllowed=eligible&&process.env.DQI_ISOLATED_TEST==='1'&&storageRoot&&isolatedStorage([...paths,storageRoot+'/pointer.json']);
+   const allowed=Boolean(localGitHub||isolatedAllowed);
+   const expiresAt=localGitHub?Infinity:Date.now()+1800000;
+   const candidateAvailable=()=>allowed&&Date.now()<expiresAt;
+   function expire(){if(enabled&&!candidateAvailable()){lastError='DQI_SESSION_EXPIRED';void stop(lastError);}}
+-  let worker=null,nextId=1,enabled=false,active=null,operation=false,lastError=null,githubLastSync=null,overlayCache=new WeakMap();
++  let worker=null,nextId=1,enabled=false,active=null,operation=false,lastError=githubPreview===true&&process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'&&!localGitHub?'DQI_GITHUB_CONFIG_INVALID':null,githubLastSync=null,overlayCache=new WeakMap();
+   let profiles=['cn-priority','full'].map(profile=>({profile,status:sources[profile]?'not-loaded':'not-configured'}));
+   const pending=new Map(),cache=new Map();
+   let githubAttempt=null,cacheLoadedFrom=null,closed=false,kickoff=null,periodic=null;
+@@ -48,7 +49,7 @@ export function createDqiManager({paths,storageRoot,sources={},eligible=false,gi
+   }
+   const manager={
+     status(){expire();return {enabled,mode:enabled?(localGitHub?'github-candidate-evidence':'isolated-preview'):'disabled',isolatedAvailable:Boolean(isolatedAllowed)&&candidateAvailable(),
+-      github:{configured:Boolean(localGitHub),source:'wstxwd007/dns-query-intelligence',candidateOnly:true,
++      github:{configured:Boolean(localGitHub),dataVersion:githubDataVersion,source:'wstxwd007/dns-query-intelligence',candidateOnly:true,
+         signed:false,authentication:'GitHub API token (read-only)',lastSync:githubLastSync,
+         databaseLoaded:Boolean(enabled&&active),
+         cache:{generatedAt:active?.updatedAt||null,loadedFrom:cacheLoadedFrom,classificationId:active?.classificationId||null},
+@@ -78,7 +79,7 @@ export function createDqiManager({paths,storageRoot,sources={},eligible=false,gi
+       operation=true;
+       githubAttempt={at:new Date().toISOString(),status:'running',stage:'configuration',operation:'configuration',errorCode:null,reasonCode:null};
+       try {
+-        const report=await githubSyncImpl({root:githubRoot,tokenFile:githubTokenFile,profile:githubProfile,onStage:stage=>{githubAttempt={...githubAttempt,stage,operation:stage};}});
++        const report=await githubSyncImpl({root:githubRoot,tokenFile:githubTokenFile,profile:githubProfile,dataVersion:githubDataVersion,onStage:stage=>{githubAttempt={...githubAttempt,stage,operation:stage};}});
+         if(closed)throw error('DQI_MANAGER_CLOSED');
+         githubLastSync={at:report.at||new Date().toISOString(),artifactId:report.artifactId,profile:githubProfile,
+           artifactCreatedAt:report.createdAt,cacheGeneratedAt:report.cacheGeneratedAt,classificationId:report.classificationId};
+diff --git a/dqi-reader-worker.mjs b/dqi-reader-worker.mjs
+index 909ac45..7db4fdc 100644
+--- a/dqi-reader-worker.mjs
++++ b/dqi-reader-worker.mjs
+@@ -29,10 +29,10 @@ function enable(profile){
+   if(!sources[profile])fail('DQI_SOURCE_MISSING');
+   mkdirSync(releases,{recursive:true,mode:0o700});
+   // Verify immutable source inventory BEFORE copying; no links or arbitrary HTTP paths.
+-  inspectCandidateBundle(sources[profile],profile);
++  const {inventory}=inspectCandidateBundle(sources[profile],profile);
+   const stage=mkdtempSync(path.join(root,'.staging-'));let candidate;
+   try{
+-    for(const name of ['candidate-bundle.json',...BUNDLE_FILES]){
++    for(const name of ['candidate-bundle.json',...inventory]){
+       const dest=path.join(stage,name);mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});cpSync(path.join(sources[profile],name),dest);
+     }
+     candidate=openCandidateForIsolatedTest({bundleRoot:stage,profile,isolated:!githubPreview,allowUnsignedCandidate:!githubPreview,githubPreview});
+diff --git a/dqi-readonly-adapter.mjs b/dqi-readonly-adapter.mjs
+index 3924354..d967a5d 100644
+--- a/dqi-readonly-adapter.mjs
++++ b/dqi-readonly-adapter.mjs
+@@ -1,5 +1,5 @@
+ /**
+- * DNS Query Intelligence v0.3.3 evidence adapter (isolated candidate validation only).
++ * DNS Query Intelligence v0.3.3 / v0.4.0 candidate evidence adapter (isolated candidate validation only).
+  * Node.js 24+ native SQLite. No network, writes, app configuration, telemetry or risk scoring.
+  * The primary DNS Query UI integration must be reviewed against its full current source.
+  */
+@@ -13,10 +13,10 @@ import { isIP } from 'node:net';
+ const HEX64 = /^[a-f0-9]{64}$/i;
+ const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+ export const MAX_INPUT = 500;
+-const EXPECTED_SCHEMA = 2;
++const OFFLINE_VALIDATION=Symbol('read-only candidate validation; never a trusted classifier');
+ const APPROVED_IDS = Object.freeze({
+-  'cn-priority': 'dqi-class-30ced861406251cf2047932bcdf938dbee7309526bd7a0cb9846079004fb0a86',
+-  full: 'dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d'
++  'cn-priority': ['dqi-class-30ced861406251cf2047932bcdf938dbee7309526bd7a0cb9846079004fb0a86', 'dqi-class-93926f4e33d674fd81e10f00b5e3d13062e36d7142077707174056962e5396e3'],
++  full: ['dqi-class-36a2637a47843690b0a419ccb92e04f7cf8f7e38f202f9c9b207567af4838d8d', 'dqi-class-dc76419998688641ba63810ee31e952f3a83ccf54722b43d3c0bcae6164e453d']
+ });
+ 
+ function deny(code) { throw Object.assign(new Error(`DQI_${code}`), { code: `DQI_${code}` }); }
+@@ -29,6 +29,7 @@ export const BUNDLE_FILES = Object.freeze([
+   'candidate-input/import-policy.json','candidate-input/records.jsonl','candidate-db/SHA256SUMS',
+   'upstream/V2FLY-COMMIT','upstream/PSL-SHA256SUMS','upstream/public_suffix_list.dat','upstream/V2FLY-LICENSE'
+ ]);
++export const V040_BUNDLE_FILES=Object.freeze([...BUNDLE_FILES,'profile/include-overrides.json','profile/service-roles.json','candidate-input/license-manifest.json','upstream/SOURCE-FILES.json']);
+ export function safeFile(root, relative) {
+   if (typeof relative!=='string' || !/^[a-zA-Z0-9._/-]+$/.test(relative) || relative.startsWith('/') || relative.split('/').some(p=>!p||p==='..'||p==='.')) deny('UNSAFE_PATH');
+   const file=resolve(root,relative);
+@@ -106,7 +107,9 @@ export function resolveDqiEvidence(domain, evidence, taxonomy) {
+       if(purposes.size===1)purpose=[...purposes][0];
+     }
+   }
+-  return {domain,status:primary?'resolved':'ambiguous',primary_service:primary,primary_category:category,purpose,
++  let layers={};
++  if(evidence.some(e=>e.entity_type)){const selected=(byService.get(primary)||[]).filter(e=>same(strength(e),max)),roles=new Set(selected.map(e=>e.entity_type)),providers=new Set(selected.map(e=>e.provider).filter(Boolean));layers={primary_entity_type:roles.size===1?[...roles][0]:'unknown',provider:providers.size===1?[...providers][0]:null,origin_groups:[...new Set(evidence.map(e=>e.origin_group).filter(Boolean))].sort()};}
++  return {...layers,domain,status:primary?'resolved':'ambiguous',primary_service:primary,primary_category:category,purpose,
+     associated_services:associated,strongest_services:leaves,matched_evidence_count:evidence.length,
+     unique_service_count:byService.size,threat_evidence_count:threatCount,taxonomy_sha256:taxonomy.taxonomy_sha256};
+ }
+@@ -121,8 +124,8 @@ function pythonRowJSON(row, confidenceIndex=-1) {
+     return JSON.stringify(value);
+   }).join(',')+']';
+ }
+-function semanticIdentity(db,pslHash) {
+-  const hash=createHash('sha256').update('DQI-SEMANTIC-IDENTITY-V2\n'+pslHash+'\n');
++function semanticIdentity(db,pslHash,reviewed=false) {
++  const hash=createHash('sha256').update((reviewed?'DQI-SEMANTIC-IDENTITY-V3\n':'DQI-SEMANTIC-IDENTITY-V2\n')+pslHash+'\n');
+   for(const row of db.prepare('SELECT source_id,upstream_url,license_id,redistributable,upstream_version FROM sources ORDER BY source_id').iterate()) {
+     hash.update('S'+pythonRowJSON(Object.values(row))+'\n');
+   }
+@@ -130,16 +133,18 @@ function semanticIdentity(db,pslHash) {
+       FROM indicators ORDER BY domain,match_mode,evidence_kind,category,service,purpose,source_id,upstream_ref`).iterate()) {
+     hash.update('R'+pythonRowJSON(Object.values(row),7)+'\n');
+   }
++  if(reviewed)for(const row of db.prepare('SELECT i.domain,i.match_mode,i.service,i.upstream_ref,p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON p.indicator_id=i.id ORDER BY i.domain,i.match_mode,i.evidence_kind,i.category,i.service,i.purpose,i.source_id,i.upstream_ref').iterate())hash.update('P'+pythonRowJSON(Object.values(row))+'\n');
+   return hash.digest('hex');
+ }
+ export function inspectCandidateBundle(bundleRoot,profile) {
+   if(!Object.hasOwn(APPROVED_IDS,profile))deny('UNKNOWN_PROFILE');
+   if(lstatSync(bundleRoot).isSymbolicLink())deny('UNSAFE_PATH');
+   const root=realpathSync(bundleRoot),bundle=parseJSON(root,'candidate-bundle.json');
+-  if(bundle.format!=='dqi-candidate-bundle-v2'||bundle.candidate_only!==true||bundle.signed!==false||bundle.profile!==profile
+-      ||bundle.classification_id!==APPROVED_IDS[profile]||!bundle.files||typeof bundle.files!=='object')deny('UNAPPROVED_BUNDLE');
++  const reviewed=bundle.format==='dqi-candidate-bundle-v3',inventory=reviewed?V040_BUNDLE_FILES:BUNDLE_FILES;
++  if(!['dqi-candidate-bundle-v2','dqi-candidate-bundle-v3'].includes(bundle.format)||bundle.candidate_only!==true||bundle.signed!==false||bundle.profile!==profile
++      ||!APPROVED_IDS[profile].includes(bundle.classification_id)||!bundle.files||typeof bundle.files!=='object')deny('UNAPPROVED_BUNDLE');
+   const names=Object.keys(bundle.files).sort();
+-  if(canonicalJSON(names)!==canonicalJSON([...BUNDLE_FILES].sort()))deny('INCOMPLETE_BUNDLE');
++  if(canonicalJSON(names)!==canonicalJSON([...inventory].sort()))deny('INCOMPLETE_BUNDLE');
+   let bytes=0;
+   for(const name of names){
+     const entry=bundle.files[name];
+@@ -152,7 +157,7 @@ export function inspectCandidateBundle(bundleRoot,profile) {
+   const profileReport=parseJSON(root,'profile/profile-report.json'),policy=parseJSON(root,'profile/import-policy.json');
+   const purposes=parseJSON(root,'profile/purposes.json'),hierarchy=parseJSON(root,'profile/service-hierarchy.json');
+   const imported=parseJSON(root,'candidate-input/import-report.json'),quality=parseJSON(root,'candidate-input/quality-report.json');
+-  if(manifest.schema_version!==EXPECTED_SCHEMA||manifest.version!=='0.3.3-candidate'||manifest.sample_data_only!==true
++  if(manifest.schema_version!==(reviewed?3:2)||manifest.version!==(reviewed?'0.4.0-candidate':'0.3.3-candidate')||manifest.sample_data_only!==true
+       ||manifest.build_id!==bundle.build_id||manifest.content_sha256!==bundle.content_sha256||manifest.record_count!==bundle.record_count
+       ||!Number.isFinite(Date.parse(manifest.created_at))||!Number.isSafeInteger(manifest.record_count)||manifest.record_count<1||manifest.record_count>50000)deny('MANIFEST_MISMATCH');
+   const asset=manifest.assets?.[0],dbFile=safeFile(root,'candidate-db/intelligence.sqlite'),data=readFileSync(dbFile);
+@@ -162,11 +167,14 @@ export function inspectCandidateBundle(bundleRoot,profile) {
+   if(hierarchy.schema_version!==1||!hierarchy.parents||Array.isArray(hierarchy.parents)||typeof hierarchy.parents!=='object')deny('TAXONOMY_SCHEMA');
+   const taxonomyHash=digest(Buffer.from(canonicalJSON(hierarchy))),namesSet=new Set(Object.values(mapping).map(x=>x.service));
+   if(taxonomyHash!==bundle.taxonomy_sha256||profileReport.taxonomy_sha256!==taxonomyHash)deny('TAXONOMY_HASH_MISMATCH');
++  const roles=reviewed?parseJSON(root,'profile/service-roles.json'):null;
++  if(reviewed)for(const name of Object.keys(roles.services))namesSet.add(name);
+   for(const [child,parent]of Object.entries(hierarchy.parents)) {
+     if(!namesSet.has(child)||!namesSet.has(parent)||child===parent||ancestor(child,child,hierarchy.parents))deny('TAXONOMY_CYCLE');
+   }
+-  const profileHash=digest(Buffer.from(canonicalJSON({profile,groups:mapping,purpose_overrides:purposes,import_policy:policy})));
+-  if(profileHash!==bundle.profile_sha256||profileHash!==profileReport.profile_sha256||profileReport.format!=='dqi-profile-v2'||profileReport.candidate_only!==true
++  const identity={profile,groups:mapping,purpose_overrides:purposes,import_policy:policy,...(reviewed?{include_overrides:parseJSON(root,'profile/include-overrides.json'),service_roles:roles}:{})};
++  const profileHash=digest(Buffer.from(canonicalJSON(identity)));
++  if(profileHash!==bundle.profile_sha256||profileHash!==profileReport.profile_sha256||profileReport.format!==(reviewed?'dqi-profile-v3':'dqi-profile-v2')||profileReport.candidate_only!==true
+       ||canonicalJSON(Object.keys(mapping).sort())!==canonicalJSON(profileReport.selected_groups)||Object.keys(mapping).length!==profileReport.selected_group_count)deny('PROFILE_HASH_MISMATCH');
+   const classification='dqi-class-'+digest(Buffer.from(canonicalJSON({build_id:bundle.build_id,profile_sha256:profileHash,taxonomy_sha256:taxonomyHash})));
+   if(classification!==bundle.classification_id)deny('CLASSIFICATION_ID_MISMATCH');
+@@ -176,27 +184,28 @@ export function inspectCandidateBundle(bundleRoot,profile) {
+       ||!imported.candidate_only||!quality.candidate_only||quality.resolution_on_rule_domains?.taxonomy_sha256!==taxonomyHash
+       ||canonicalJSON(policy)!==canonicalJSON(parseJSON(root,'candidate-input/import-policy.json'))
+       ||canonicalJSON(policy)!==canonicalJSON(imported.import_policy))deny('SOURCE_IDENTITY_MISMATCH');
+-  return {root,bundle,manifest,dbFile,taxonomy:{parents:hierarchy.parents,taxonomy_sha256:taxonomyHash},profileReport};
++  if(reviewed){const license=parseJSON(root,'candidate-input/license-manifest.json');if(license.candidate_only!==true||license.sources.length!==1||license.sources[0].redistributable!==false||license.sources[0].notice_sha256!==digest(readFileSync(safeFile(root,'upstream/V2FLY-LICENSE'))))deny('SOURCE_IDENTITY_MISMATCH');}
++  return {root,bundle,manifest,dbFile,reviewed,inventory,taxonomy:{parents:hierarchy.parents,taxonomy_sha256:taxonomyHash},profileReport};
+ }
+-export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,allowUnsignedCandidate=false,githubPreview=false}={}) {
++export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,allowUnsignedCandidate=false,githubPreview=false,offlinePermit}={}) {
+   // Candidate evidence is never a trusted production release. This explicit, local
+   // GitHub preview mode only adds service attribution, never policy or risk scores.
+   const realRoot=typeof bundleRoot==='string'?realpathSync(bundleRoot):'';
+   const localGitHub=(githubPreview===true&&process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'
+-    &&(realRoot==='/data/dqi-github/cn-priority'||realRoot==='/data/dqi-github/full'
+-      ||/^\/data\/dqi-github\/(?:managed\/(?:releases\/[A-Za-z0-9_-]+|\.staging-[A-Za-z0-9_-]+)|\.staging-[A-Za-z0-9_-]+)$/.test(realRoot)));
++    &&(realRoot==='/data/dqi-github/cn-priority'||realRoot==='/data/dqi-github/full'||realRoot==='/data/dqi-github/v040/full'||realRoot==='/data/dqi-github/v040/cn-priority'
++      ||/^\/data\/dqi-github\/(?:v040\/)?(?:managed\/(?:releases\/[A-Za-z0-9_-]+|\.staging-[A-Za-z0-9_-]+)|\.staging-[A-Za-z0-9_-]+)$/.test(realRoot)));
+   const isolatedAllowed=isolated&&allowUnsignedCandidate&&process.env.DQI_ISOLATED_TEST==='1';
+-  if(!isolatedAllowed&&!localGitHub)deny('PRODUCTION_REJECTED');
+-  const {bundle,manifest,dbFile,taxonomy}=inspectCandidateBundle(bundleRoot,profile);
++  if(!isolatedAllowed&&!localGitHub&&offlinePermit!==OFFLINE_VALIDATION)deny('PRODUCTION_REJECTED');
++  const {bundle,manifest,dbFile,taxonomy,reviewed,inventory}=inspectCandidateBundle(bundleRoot,profile);
+   const taxonomyHash=taxonomy.taxonomy_sha256;
+   const db=new DatabaseSync(dbFile,{readOnly:true,allowExtension:false});
+   try {
+     db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;');
+     if(db.prepare("SELECT 1 FROM sqlite_schema WHERE type IN ('view','trigger') OR (type='table' AND sql NOT LIKE 'CREATE TABLE %')").get())deny('SQLITE_SCHEMA');
+-    for(const name of ['metadata','sources','indicators'])if(db.prepare('PRAGMA table_xinfo('+name+')').all().some(c=>c.hidden))deny('SQLITE_SCHEMA');
++    for(const name of ['metadata','sources','indicators',...(reviewed?['indicator_provenance']:[])])if(db.prepare('PRAGMA table_xinfo('+name+')').all().some(c=>c.hidden))deny('SQLITE_SCHEMA');
+     if(db.prepare('PRAGMA integrity_check').get()?.integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').get())deny('SQLITE_INTEGRITY');
+     const count=Number(db.prepare('SELECT COUNT(*) AS n FROM indicators').get().n),metadata=Object.fromEntries(db.prepare('SELECT key,value FROM metadata').all().map(r=>[r.key,r.value]));
+-    if(count!==bundle.record_count||metadata.schema_version!=='2'||metadata.database_version!==manifest.version||metadata.sample_data_only!=='true'
++    if(count!==bundle.record_count||metadata.schema_version!==(reviewed?'3':'2')||metadata.database_version!==manifest.version||metadata.sample_data_only!=='true'
+         ||metadata.created_at!==manifest.created_at||metadata.build_id!==bundle.build_id||metadata.content_sha256!==bundle.content_sha256||metadata.psl_sha256!==manifest.psl_sha256)deny('SQLITE_SCHEMA');
+     const sourceRows=db.prepare('SELECT source_id,upstream_url,license_id,redistributable,upstream_version FROM sources ORDER BY source_id').all();
+     const catalog=parseJSON(realpathSync(bundleRoot),'candidate-input/sources.json');
+@@ -208,18 +217,26 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
+           ||listed.license_id!==row.license_id||input.license_id!==row.license_id||input.upstream_url!==row.upstream_url
+           ||listed.redistributable!==Boolean(row.redistributable)||input.redistributable!==Boolean(row.redistributable))deny('SOURCE_IDENTITY_MISMATCH');
+     }
+-    const content=semanticIdentity(db,manifest.psl_sha256);
++    if(reviewed){
++      const registry=parseJSON(realpathSync(bundleRoot),'profile/service-roles.json'),inventory=parseJSON(realpathSync(bundleRoot),'upstream/SOURCE-FILES.json'),license=parseJSON(realpathSync(bundleRoot),'candidate-input/license-manifest.json');
++      if(license.new_external_sources_imported!==false||license.sources[0].source_id!=='v2fly'||license.sources[0].license_id!=='MIT'||license.sources[0].upstream_version!==bundle.source_commit||registry.schema_version!==1||inventory.format!=='dqi-upstream-files-v1')deny('SOURCE_IDENTITY_MISMATCH');
++      const provenance=db.prepare('SELECT i.service,p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON i.id=p.indicator_id').all();
++      if(provenance.length!==count)deny('SQLITE_SCHEMA');
++      for(const row of provenance){const role=registry.services[row.service];if(!role||role.entity_type!==row.entity_type||role.provider!==row.provider||!row.reviewed_at||!row.review_note||!HEX64.test(row.rule_sha256)||inventory.files['data/'+row.origin_group]?.sha256!==row.source_sha256)deny('SOURCE_IDENTITY_MISMATCH');}
++    }
++    const content=semanticIdentity(db,manifest.psl_sha256,reviewed);
+     if(content!==manifest.content_sha256||'dqi-'+content.slice(0,20)!==manifest.build_id)deny('CONTENT_IDENTITY_MISMATCH');
+   } catch(error) {db.close();throw error;}
+-  const watched=['candidate-bundle.json',...BUNDLE_FILES].map(name=>{const file=safeFile(realpathSync(bundleRoot),name),s=statSync(file);return {file,bytes:s.size,mtime:s.mtimeMs,ino:s.ino};});
++  const watched=['candidate-bundle.json',...inventory].map(name=>{const file=safeFile(realpathSync(bundleRoot),name),s=statSync(file);return {file,bytes:s.size,mtime:s.mtimeMs,ino:s.ino};});
+   let closed=false;const statements=new Map();
+   function lookup(name,asOf,includeEvidence) {
+     const normalized=normalizeDqiDomain(name);
+     if(!normalized)return {domain:null,status:'invalid',primary_service:null,primary_category:null,purpose:'unknown',associated_services:[],strongest_services:[],matched_evidence_count:0,unique_service_count:0,threat_evidence_count:0,taxonomy_sha256:taxonomyHash,...(includeEvidence?{evidence:[]}: {})};
+     const labels=normalized.split('.'),suffixes=labels.slice(0,-1).map((_,i)=>labels.slice(i).join('.'));
+     const n=suffixes.length;
+-    if(!statements.has(n))statements.set(n,db.prepare(`SELECT domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref
+-      FROM indicators WHERE domain IN (${suffixes.map(()=>'?').join(',')}) AND (match_mode='suffix' OR (match_mode='exact' AND domain=?))
++    const provenance=reviewed?',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256':'',join=reviewed?' JOIN indicator_provenance p ON p.indicator_id=indicators.id':'';
++    if(!statements.has(n))statements.set(n,db.prepare(`SELECT domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref${provenance}
++      FROM indicators${join} WHERE domain IN (${suffixes.map(()=>'?').join(',')}) AND (match_mode='suffix' OR (match_mode='exact' AND domain=?))
+       AND (expires_at IS NULL OR expires_at>=?) ORDER BY LENGTH(domain) DESC,evidence_kind,source_id`));
+     const evidence=statements.get(n).all(...suffixes,normalized,asOf).map(e=>({...e,purpose:e.domain===normalized?e.purpose:'unknown'}));
+     return {...resolveDqiEvidence(normalized,evidence,taxonomy),...(includeEvidence?{evidence}: {})};
+@@ -227,7 +244,7 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
+   return Object.freeze({profile,classification_id:bundle.classification_id,taxonomy_sha256:taxonomyHash,
+     metadata:Object.freeze({profile,classificationId:bundle.classification_id,buildId:bundle.build_id,sourceCommit:bundle.source_commit,
+       taxonomySha256:taxonomyHash,profileSha256:bundle.profile_sha256,recordCount:bundle.record_count,updatedAt:manifest.created_at,
+-      databaseVersion:manifest.version,integrityVerified:true,authenticated:false,signed:false,candidateOnly:true}),
++      databaseVersion:manifest.version,schemaVersion:manifest.schema_version,integrityVerified:true,authenticated:false,signed:false,candidateOnly:true}),
+     matchBatch(names,{asOf=new Date().toISOString().slice(0,10),includeEvidence=false}={}) {
+       if(closed)deny('CLOSED');
+       for(const old of watched){try{const s=lstatSync(old.file);if(!s.isFile()||s.isSymbolicLink()||s.size!==old.bytes||s.mtimeMs!==old.mtime||s.ino!==old.ino)deny('ACTIVE_ASSET_CHANGED');}catch{deny('ACTIVE_ASSET_CHANGED');}}
+@@ -237,3 +254,8 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
+     },close(){if(!closed){closed=true;db.close();}}
+   });
+ }
++
++/** Explicit offline verifier: read-only, approved unsigned bundles, no app enablement or policy verdict. */
++export function openCandidateForOfflineValidation({bundleRoot,profile}={}){
++  return openCandidateForIsolatedTest({bundleRoot,profile,offlinePermit:OFFLINE_VALIDATION});
++}
+diff --git a/package.json b/package.json
+index 2cf449f..fac3472 100644
+--- a/package.json
++++ b/package.json
+@@ -3,7 +3,7 @@
+   "version": "4.11.27",
+   "private": true,
+   "type": "module",
+-  "description": "Technitium DNS 中文查询台 v4.11.27（GitHub DQI 候选归属一致性与移动体验 R3）",
++  "description": "Technitium DNS 中文查询台 v4.11.27（R3.1 三端图形化与 DQI v0.4.0 候选归属）",
+   "scripts": {
+     "build": "vite build",
+     "start": "node server.mjs",
+diff --git a/public/index.html b/public/index.html
+index c0103e5..22d9416 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -7,8 +7,8 @@
+     <meta name="theme-color" content="#0b1220" />
+     <link rel="icon" type="image/svg+xml" href="/dns-query.svg" />
+     <title>DNS 查询台</title>
+-    <script type="module" crossorigin src="/assets/app-v4.11.27.js?rev=550d2eee1f53"></script>
+-    <link rel="stylesheet" crossorigin href="/assets/app-v4.11.27.css?rev=550d2eee1f53">
++    <script type="module" crossorigin src="/assets/app-v4.11.27.js?rev=7dc28f1a48a8"></script>
++    <link rel="stylesheet" crossorigin href="/assets/app-v4.11.27.css?rev=7dc28f1a48a8">
+   </head>
+   <body>
+     <div id="app"></div>
+diff --git a/server.mjs b/server.mjs
+index ac5714d..19e3534 100644
+--- a/server.mjs
++++ b/server.mjs
+@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
+ import { gzipSync } from "node:zlib";
+ import { LogWorkerClient } from "./log-worker-client.mjs";
+ import { createCoverageProbe, PROBE_PATH } from "./dqi-coverage-probe.mjs";
++import { createLocalValidation, LOCAL_VALIDATION_PATH } from './dqi-local-validation.mjs';
+ import { createDqiManager, DQI_CONTROL_PATH, dqiOverrideVersion } from "./dqi-manager.mjs";
+ import {
+   createIpIntelligence, DEFAULT_IP2REGION_DATABASE_URL, DEFAULT_IP2REGION_MIRROR_URL, DEFAULT_IP2REGION_VERSION_URL,
+@@ -3465,21 +3466,24 @@ export function createAppServer(options = {}) {
+     token: coverageOptions.token ?? (process.env.DQI_COVERAGE_TOKEN || "")
+   });
+   const dqiOptions = options.dqi || {};
++  const githubDataVersion=process.env.DQI_GITHUB_DATA_VERSION||'0.3.3';
++  const githubRoot=githubDataVersion==='0.4.0'?'/data/dqi-github/v040':'/data/dqi-github';
+   const dqiManager = createDqiManager({
+     paths: [configPath,logDatabasePath,archiveDirectory],
+-    storageRoot: dqiOptions.storageRoot ?? (process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?'/data/dqi-github/managed':process.env.DQI_STORAGE_ROOT),
++    storageRoot: dqiOptions.storageRoot ?? (process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?githubRoot+'/managed':process.env.DQI_STORAGE_ROOT),
+     sources: dqiOptions.sources ?? {
+-      "cn-priority": process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?'/data/dqi-github/cn-priority':process.env.DQI_CANDIDATE_CN_ROOT,
+-      full: process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?'/data/dqi-github/full':process.env.DQI_CANDIDATE_FULL_ROOT
++      "cn-priority": process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?githubRoot+'/cn-priority':process.env.DQI_CANDIDATE_CN_ROOT,
++      full: process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'?githubRoot+'/full':process.env.DQI_CANDIDATE_FULL_ROOT
+     },
+     eligible: (coverageOptions.enabled ?? (process.env.DQI_COVERAGE_PROBE === "1"))
+       && (coverageOptions.candidate ?? process.env.DQI_COVERAGE_CANDIDATE) === "isolated-v1"
+       && Boolean(username && password) && String(coverageOptions.token ?? process.env.DQI_COVERAGE_TOKEN ?? "").length >= 32,
+     githubPreview:dqiOptions.githubPreview??(process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'),
+-    githubRoot:'/data/dqi-github',githubTokenFile:'/data/dqi-github.token',
++    githubRoot,githubDataVersion,githubTokenFile:'/data/dqi-github.token',
+     githubProfile:process.env.DQI_GITHUB_PROFILE==='full'?'full':'cn-priority',
+     requestTimeoutMs: dqiOptions.requestTimeoutMs,loadTimeoutMs:dqiOptions.loadTimeoutMs
+   });
++  const localValidation=createLocalValidation({enabled:process.env.DQI_LOCAL_VALIDATION==='1',username,password,logs,getExclusionFilter:()=>statisticsExclusionFilter(database),getBusy:()=>maintenanceState.status==='running'||snapshotBuildActive});
+   let dqiEvidenceWindow = 0, dqiEvidenceRequests = 0;
+   const server = http.createServer(async (request, response) => {
+     applySecurityHeaders(response);
+@@ -3517,12 +3521,17 @@ export function createAppServer(options = {}) {
+         sendJson(response, 404, { error: "接口不存在" });
+         return;
+       }
++      if(requestUrl.pathname===LOCAL_VALIDATION_PATH&&!localValidation.preflight(request)){sendJson(response,404,{error:'接口不存在'});return;}
+       if (!isUiAuthorized(request, username, password)) {
+         response.setHeader("WWW-Authenticate", 'Basic realm="DNS Query UI", charset="UTF-8"');
+         sendJson(response, 401, { error: "需要登录" });
+         return;
+       }
+ 
++      if(requestUrl.pathname===LOCAL_VALIDATION_PATH){
++        try{const result=await localValidation.run(request,response);if(!response.destroyed)sendJson(response,200,result);}
++        catch(error){if(!response.destroyed)sendJson(response,error.statusCode||500,{error:'本地聚合未完成',code:error.code||'DQI_LOCAL_EXPORT_FAILED'});}return;
++      }
+       if (requestUrl.pathname === "/api/dqi/status" && request.method === "GET") {
+         sendJson(response,200,dqiManager.status());return;
+       }
+diff --git a/src/app.css b/src/app.css
+index 28e1315..7797eae 100644
+--- a/src/app.css
++++ b/src/app.css
+@@ -2246,3 +2246,43 @@ td { border-color: color-mix(in srgb, var(--border) 82%, transparent); }
+ 
+ .dqi-evidence .dqi-neutral, .dqi-heading p, .dqi-properties dt, .dqi-raw-evidence span, .dqi-raw-evidence small, .dqi-settings .dqi-neutral, .dqi-profile-status dt, .dqi-profile-status article > span { color: var(--text-soft); }
+ .behavior-detail-tabs button.active, .behavior-detail-modal > footer button { color: var(--text); }
++/* R3.1: charts consume existing totals; density follows component space. */
++.behavior-visual { container-type: inline-size; container-name: behaviorVisual; max-width: 1440px; margin: 0 auto; }
++.visual-kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
++.visual-kpis article { min-width:0; padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
++.visual-kpis small,.visual-kpis span { display:block; color:var(--text-soft); font-size:11px; line-height:1.6; }
++.visual-kpis strong { display:block; margin:7px 0; color:var(--text); font-size:clamp(19px,3cqw,28px); overflow-wrap:anywhere; }
++.visual-primary-grid,.visual-secondary-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:14px 0; }
++.visual-card { min-width:0; margin:0!important; padding:15px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
++.visual-card > header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
++.visual-card h3 { margin:0!important; }.visual-card header small { font-size:11px; color:var(--text-soft); }
++.visual-card button,.recognition-actions button { min-height:44px; padding:7px 10px; border:1px solid var(--border-strong); border-radius:8px; color:var(--text); background:var(--surface-2); }
++.visual-card p { font-size:12px; color:var(--text-soft); line-height:1.65; }
++.visual-note { font-size:11px!important; line-height:1.6; color:var(--text-soft); }
++.visual-composition { display:flex; justify-content:space-evenly; align-items:center; flex-wrap:wrap; gap:14px; margin:18px 0; }
++.visual-ring { width:128px; height:128px; flex:0 0 128px; display:grid; place-items:center; border-radius:50%; background:conic-gradient(var(--primary) 0 var(--actual-angle),var(--purple) var(--actual-angle) 360deg); }
++.visual-ring > div { width:92px; height:92px; display:flex; flex-direction:column; justify-content:center; align-items:center; border-radius:50%; background:var(--surface); }
++.visual-ring strong { font-size:22px; }.visual-ring small { color:var(--text-soft); font-size:9px; }
++.visual-legend { display:grid; gap:12px; min-width:110px; margin:0; }.visual-legend div { display:grid; grid-template-columns:1fr auto; gap:10px; font-size:12px; }.visual-legend dt { color:var(--text-soft); }.visual-legend dd { margin:0; font-weight:700; }
++.visual-ranks { list-style:none; padding:0; margin:0; display:grid; gap:13px; }.visual-ranks li { min-width:0; }.visual-ranks li > div:first-child { display:flex; justify-content:space-between; gap:10px; font-size:12px; }.visual-ranks strong { min-width:0; overflow-wrap:anywhere; }.visual-ranks small { color:var(--text-soft); font-size:10px; }
++.visual-track { height:8px; overflow:hidden; background:var(--surface-3); border-radius:8px; margin:7px 0; }.visual-track > span { display:block; height:100%; background:var(--primary); border-radius:8px; }
++.visual-infrastructure { margin-top:16px; padding-top:10px; border-top:1px solid var(--border); }.visual-infrastructure h4 { font-size:12px; }.visual-infrastructure > div { display:flex; justify-content:space-between; gap:8px; font-size:12px; margin:9px 0; }.visual-infrastructure span { min-width:0; overflow-wrap:anywhere; }
++.visual-baseline { display:grid; gap:12px; }.visual-baseline > div { display:grid; grid-template-columns:1fr auto; gap:6px; font-size:12px; }.visual-baseline i { grid-column:1/-1; display:block; height:9px; border-radius:8px; background:var(--primary); }.visual-baseline > div:nth-child(2) i { background:var(--text-soft); }
++.visual-insight-chips { display:flex; flex-wrap:wrap; gap:8px; }.visual-insight-chips span { padding:9px; font-size:12px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px; }
++.visual-conclusion,.visual-quality { margin:10px 0; border-top:1px solid var(--border); font-size:12px; }.visual-conclusion summary,.visual-quality summary { min-height:44px; cursor:pointer; padding:10px 0; color:var(--text-soft); }
++.recognition-basis { margin-top:8px; font-size:11px; border-top:1px solid var(--border); }.recognition-basis > summary { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:44px; padding:7px 0; color:var(--text); cursor:pointer; }.recognition-basis summary span { color:var(--text-soft); font-size:10px; }
++.recognition-content { padding:12px; margin:2px 0 10px; border:1px solid var(--border); background:var(--surface-2); border-radius:9px; overflow-wrap:anywhere; }.recognition-content p { font-size:11px; line-height:1.6; color:var(--text-soft); }.recognition-content label { display:grid; gap:5px; }.recognition-content select { max-width:100%; min-height:44px; border:1px solid var(--border-strong); border-radius:7px; background:var(--surface); color:var(--text); }.recognition-sample { display:grid; gap:5px; padding:10px 0; }.recognition-content dl div { display:grid; gap:4px; margin:8px 0; }.recognition-content dt { color:var(--text-soft); }.recognition-content dd { margin:0; }.recognition-content ul { list-style:none; padding:0; display:grid; gap:9px; }.recognition-content li { display:grid; gap:4px; padding:8px; background:var(--surface); border-radius:6px; }.recognition-actions { display:flex; flex-wrap:wrap; gap:6px; }.recognition-basis summary:focus-visible,.visual-card button:focus-visible,.recognition-actions button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
++.desktop-detail-actions { display:none; }
++@container behaviorVisual (min-width:600px) { .visual-secondary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
++@container behaviorVisual (min-width:760px) { .visual-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }.visual-primary-grid { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); } }
++@media (min-width:700px) and (max-width:1199px) { .behavior-detail-modal { width:calc(100vw - 40px); max-width:1140px; height:100dvh; } }
++@media (min-width:1200px) {
++ .behavior-detail-modal { width:min(1480px,calc(100vw - 240px)); grid-template-columns:148px minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); }
++ .behavior-detail-modal > header { grid-column:1/-1; }.desktop-detail-actions { grid-column:1/-1; display:flex; justify-content:flex-end; gap:8px; padding:4px 18px 9px; border-bottom:1px solid var(--border); }.desktop-detail-actions button { min-height:36px; padding:6px 10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:7px; }
++ .behavior-detail-tabs { grid-column:1; grid-row:3; flex-direction:column; padding:14px 9px; border-right:1px solid var(--border); border-bottom:0; }.behavior-detail-tabs button { min-height:44px; text-align:left; }.behavior-detail-scroll { grid-column:2; grid-row:3; }.behavior-detail-modal > footer { display:none; }
++}
++
++@media(min-width:1200px){.behavior-detail-modal .desktop-detail-actions{grid-row:2}}
++
++/* Override earlier section-note selectors with tested readable foregrounds. */
++.behavior-detail-scroll .visual-card > p{color:var(--text-soft)}
+diff --git a/src/components/Behavior.svelte b/src/components/Behavior.svelte
+index 17e2e51..b64ad0e 100644
+--- a/src/components/Behavior.svelte
++++ b/src/components/Behavior.svelte
+@@ -1,9 +1,9 @@
+ <script lang="ts">
+   import { onMount } from "svelte";
+-  import DqiEvidence from "./DqiEvidence.svelte";
++  import BehaviorVisual from "./BehaviorVisual.svelte";
++  import RecognitionBasis from "./RecognitionBasis.svelte";
+   import DqiAttribution from "./DqiAttribution.svelte";
+-  import DqiServiceSummary from "./DqiServiceSummary.svelte";
+-  import { dqiClientSamples, candidateServiceClues } from "../lib/dqi";
++
+   import { api, localTime, number } from "../lib/api";
+   import { clientLabel, displayDomain } from "../lib/privacy";
+   import { filterBehaviorClients, nextBehaviorSummaryFilter, type BehaviorViewState } from "../lib/behavior-state";
+@@ -34,9 +34,6 @@
+   let selectedWindow = $state("24h");
+   type DetailTab = "overview" | "services" | "domains" | "anomalies" | "dns";
+   let detailTab: DetailTab = $state("overview");
+-  let evidenceFocus = $state<{domain:string;nonce:number}|null>(null);
+-  let evidenceRequest = 0;
+-  const candidateClues = $derived(selected ? candidateServiceClues(dqiClientSamples(selected)) : []);
+   let expandedServiceSamples = $state<Record<string, boolean>>({});
+   let expandedGuardianSignals = $state<Record<string, boolean>>({});
+   let expandedNewDomainGroups = $state<Record<string, boolean>>({});
+@@ -135,7 +132,6 @@
+   const guardianSignalKey = (signal: any, index: number) => `${signal.category || signal.label}:${index}`;
+   function resetDetailDisclosures() {
+     detailTab = "overview";
+-    evidenceFocus = null;
+     expandedServiceSamples = {};
+     expandedGuardianSignals = {};
+     expandedNewDomainGroups = {};
+@@ -148,10 +144,6 @@
+     detailTab = tab;
+     requestAnimationFrame(() => detailScroll?.scrollTo({ top: 0, behavior: "auto" }));
+   }
+-  function showCandidateEvidence(domain: string) {
+-    evidenceFocus = {domain, nonce: ++evidenceRequest};
+-    selectDetailTab("services");
+-  }
+   function toggleServiceSamples(key: string) {
+     expandedServiceSamples = { ...expandedServiceSamples, [key]: !expandedServiceSamples[key] };
+   }
+@@ -379,41 +371,7 @@
+       </div>
+       <div bind:this={detailScroll} id="behavior-detail-panel" class="behavior-detail-scroll" role="tabpanel" aria-labelledby={`behavior-tab-${detailTab}`}>
+         {#if detailTab === "overview"}
+-          <section class="behavior-interpretation behavior-overview-interpretation">
+-            <div class="behavior-interpretation-heading"><span>行为结论</span><strong>{selected.interpretation.headline}</strong></div>
+-            <div class="behavior-interpretation-grid">
+-              <div><h4>主要活动</h4>{#each selected.interpretation.activity.slice(0, 3) as line}<p>{line}</p>{/each}{#if !selected.interpretation.activity.length}<p>当前窗口没有可归纳的主要活动</p>{/if}</div>
+-              <div><h4>与平时相比</h4>{#each selected.interpretation.changes.slice(0, 3) as line}<p>{line}</p>{/each}{#if !selected.interpretation.changes.length}<p>当前没有明显历史偏移</p>{/if}</div>
+-              <div class="behavior-overview-attention"><h4>值得关注</h4>{#each selected.interpretation.attention.slice(0, 3) as line}<p>{line}</p>{/each}{#if !selected.interpretation.attention.length}<p>当前没有需要单独提示的项目</p>{/if}</div>
+-            </div>
+-            <p class="behavior-conclusion">{selected.interpretation.conclusion}</p>
+-          </section>
+-          <section class="behavior-overview-kpis" aria-label="行为核心指标">
+-            <div><small>实际解析</small><strong>{number(selected.current.actual)}</strong><span>请求 {number(selected.current.total)} · 拦截 {number(selected.current.blocked)}</span></div>
+-            <div class:attention={behaviorNewDomains(selected) > 0}><small>行为新域名</small><strong>{number(behaviorNewDomains(selected))}</strong><span>{percent(behaviorNewDomainRate(selected))} 非基础设施实际口径</span></div>
+-            <div class:attention={selected.current.failureRate > 0 || selected.current.nxDomainRate > 0}><small>失败 / NXDOMAIN</small><strong>{percent(selected.current.failureRate)} / {percent(selected.current.nxDomainRate)}</strong><span>偏移 {points(selected.changes.failureDelta)} / {points(selected.changes.nxDomainDelta)}</span></div>
+-            <div><small>当前状态</small><strong>{statusMeta[selected.status].label}</strong><span>{selected.score === null ? "基线不足" : `稳定度 ${selected.stability}`}</span></div>
+-          </section>
+-          {@const overviewSections = semanticServiceSections(selected)}
+-          <section class="behavior-overview-activity">
+-            <header><div><h3>Top 活动</h3><p>这里只显示最常见的代表项，完整分类和域名请进入“服务”。</p></div><button onclick={() => selectDetailTab("services")}>查看全部服务</button></header>
+-            <div class="behavior-overview-activity-grid">
+-              {#each [
+-                { label: "网站与在线服务", items: (overviewSections.find((group) => group.key === "online")?.items || []).slice(0, 5) },
+-                { label: "系统与网络基础设施", items: (overviewSections.find((group) => group.key === "infrastructure")?.items || []).slice(0, 3) }
+-              ] as summaryGroup}
+-                <div><h4>{summaryGroup.label}</h4>{#each summaryGroup.items as service}<button onclick={() => selectDetailTab("services")}><span>{readableService(service)}</span><b>{number(service.actual)} 次</b></button>{:else}<p>当前窗口没有代表项</p>{/each}</div>
+-              {/each}
+-            </div>
+-          </section>
+-          {#if candidateClues.length}
+-            <section class="dqi-candidate-clues" aria-label="候选服务线索">
+-              <header><h3>候选服务线索 · DQI</h3><span>独立于正式 Top 活动</span></header>
+-              <p>以下仅来自去重代表域名，不表示主动使用或全部查询量。</p>
+-              <div>{#each candidateClues as clue}<span>可能关联 {clue.service}（候选） · {number(clue.sampledDomains)} 个代表域名</span>{/each}</div>
+-              <button onclick={()=>showCandidateEvidence(dqiClientSamples(selected)[0]?.domain||'')}>查看候选对照与依据</button>
+-            </section>
+-          {/if}
++          <BehaviorVisual client={selected} {privacy} onOpenLogs={(domain)=>openLogs({domain})} onServices={()=>selectDetailTab("services")} onAnomalies={()=>selectDetailTab("anomalies")} />
+           {#if selected.guardianEnabled}
+             <section class:attention={selected.guardian.attention} class="guardian-detail guardian-overview">
+               <header><div><h3>儿童守护摘要</h3><p>允许时段 {selected.guardian.allowedStart}–{selected.guardian.allowedEnd}</p></div><strong class:risk={selected.guardian.actualRiskRequests > 0} class:blocked-risk={selected.guardian.actualRiskRequests === 0 && selected.guardian.blockedRiskRequests > 0}>{selected.guardian.summary.headline}</strong></header>
+@@ -423,7 +381,7 @@
+             </section>
+           {/if}
+         {:else if detailTab === "services"}
+-          <DqiEvidence client={selected} overlay={data?.dqiOverlay} {privacy} focusRequest={evidenceFocus} onOpenLogs={(domain)=>openLogs({domain})} />
++
+           {#each semanticServiceSections(selected) as group}
+             <section class={`behavior-service-section behavior-semantic-section ${group.key}`}>
+               <h3>{group.label}</h3><p>{group.description}</p>
+@@ -433,7 +391,7 @@
+                   {@const serviceSamples = service.samples || []}
+                   <div class:blocked-only={service.actual === 0 && service.blocked > 0} class:learned={service.source === "learned"} class="behavior-service-entry">
+                     <div class="behavior-service-summary"><span><strong>{readableService(service)}{#if service.source === "learned"}<i class="behavior-learned-badge">本机学习</i>{/if}</strong><small>{serviceMeta(service)}{service.actual === 0 && service.blocked > 0 ? " · 仅拦截" : ""} · {number(service.domains)} 个域名{service.newDomains ? ` · ${number(service.newDomains)} 个新域名` : ""}</small></span><span class="behavior-service-counts"><b>{group.key === "policyBlocked" ? `策略拦截 ${number(service.blocked)} 次` : `实际解析 ${number(service.actual)} 次`}</b><small>请求 {number(service.count)} · 实际 {number(service.actual)} · 拦截 {number(service.blocked)}</small></span></div>
+-                    <DqiServiceSummary {service} onInspect={showCandidateEvidence} />
++                    <RecognitionBasis samples={service.samples||[]} descriptor={service} {privacy} onOpenLogs={(domain)=>openLogs({domain})} />
+                     {#if serviceSamples.length}<div class="behavior-service-samples"><small>代表域名</small>{#each serviceSamples.slice(0, expandedServiceSamples[sampleKey] ? serviceSamples.length : 3) as sample}<button onclick={() => openLogs({ domain: sample.domain })} title="查看该域名日志">{displayDomain(sample.domain, privacy)} · {group.key === "policyBlocked" ? `拦截 ${number(sample.blocked)}` : `实际 ${number(sample.actual)}`} / 请求 {number(sample.count)}<DqiAttribution dqi={sample.dqi} descriptor={service} /></button>{/each}{#if serviceSamples.length > 3}<button class="behavior-expand-button" onclick={() => toggleServiceSamples(sampleKey)} aria-expanded={Boolean(expandedServiceSamples[sampleKey])}>{expandedServiceSamples[sampleKey] ? "收起" : `展开 +${number(serviceSamples.length - 3)} 个`}</button>{/if}</div>{/if}
+                   </div>
+                 {:else}<div class="empty compact">当前窗口没有可展示的代表项</div>{/each}
+@@ -457,7 +415,7 @@
+         {:else if detailTab === "anomalies"}
+           <section class="behavior-anomaly-section">
+             <h3>判断依据与偏移分</h3><p>这里解释设备为何被判定为偏移或值得关注；分项沿用现有行为分析口径。</p>
+-            {#if selected.reasons.length}<ul class="behavior-reason-list">{#each selected.reasons as reason}<li>{reason}</li>{/each}</ul>{:else}<div class="empty compact">当前没有形成偏移原因</div>{/if}
++            {#if selected.reasons.length}<ul class="behavior-reason-list">{#each selected.reasons as reason}<li>{reason}<RecognitionBasis samples={[]} descriptor={{service:'原行为偏移规则',source:'builtin',known:true}} {privacy}/></li>{/each}</ul>{:else}<div class="empty compact">当前没有形成偏移原因</div>{/if}
+             {#if selected.scoreBreakdown}<div class="behavior-score-breakdown" aria-label="偏移分构成"><span><small>查询量</small><b>+{number(selected.scoreBreakdown.volume)}</b></span><span><small>新域名</small><b>+{number(selected.scoreBreakdown.newDomains)}</b></span><span><small>失败</small><b>+{number(selected.scoreBreakdown.failures)}</b></span><span><small>NXDOMAIN</small><b>+{number(selected.scoreBreakdown.nxdomain)}</b></span><span><small>慢查询</small><b>+{number(selected.scoreBreakdown.slow)}</b></span></div>{:else}<div class="behavior-baseline-note">基线数据不足，暂不计算偏移分。</div>{/if}
+             <div class="behavior-delta-grid"><span><small>实际解析量</small><b>{ratio(selected.changes.volumeRatio)}</b></span><span><small>行为新域名率</small><b>{percent(behaviorNewDomainRate(selected))}</b></span><span><small>失败偏移</small><b>{points(selected.changes.failureDelta)}</b></span><span><small>NXDOMAIN 偏移</small><b>{points(selected.changes.nxDomainDelta)}</b></span><span><small>慢查询偏移</small><b>{points(selected.changes.slowDelta)}</b></span></div>
+           </section>
+@@ -469,7 +427,7 @@
+               <div class="guardian-evidence-body">
+                 {#if selected.guardian.outsideScheduleQueries}<section class="guardian-evidence-section"><h4>时段异常</h4><p>{selected.guardian.outsideScheduleActual ? `允许时段外检测到设备网络活动 ${outsideRange(selected.guardian) || "时间待核对"}：DNS 请求 ${number(selected.guardian.outsideScheduleQueries)} 次，其中实际解析 ${number(selected.guardian.outsideScheduleActual)} 次、策略拦截 ${number(selected.guardian.outsideScheduleBlocked)} 次。` : `允许时段外仅检测到 ${number(selected.guardian.outsideScheduleBlocked)} 次被策略拦截的 DNS 请求，不据此判断设备正在被使用。`}</p><button class="guardian-evidence-logs" onclick={() => openLogs()}>查看该设备日志</button></section>{/if}
+                 <section class="guardian-evidence-section"><h4>守护结论</h4><p class="guardian-conclusion">{selected.guardian.summary.conclusion}</p></section>
+-                {#if selected.guardian.signals.length}<section class="guardian-evidence-section"><h4>风险与关注域名</h4><div class="guardian-signal-list">{#each selected.guardian.signals as signal, signalIndex}{@const signalKey = guardianSignalKey(signal, signalIndex)}{@const signalSamples = signal.samples || []}<div class="guardian-signal" class:risk={signal.risk && signal.actual > 0} class:blocked-risk={signal.risk && signal.actual === 0 && signal.blocked > 0}><span><b>{signal.label}</b><i>{signal.risk ? signal.actual > 0 ? "高风险实际解析" : "风险请求已拦截" : "关注"}</i>请求 {number(signal.count)} 次 · 实际解析 {number(signal.actual)} · 拦截 {number(signal.blocked)} · {number(signal.domains)} 个域名</span><div class="guardian-signal-domains">{#each signalSamples.slice(0, expandedGuardianSignals[signalKey] ? signalSamples.length : 3) as sample}<button onclick={() => openLogs({ domain: sample.domain })} title="查看该域名日志">{displayDomain(sample.domain, privacy)} · 实际 {number(sample.actual)} / 请求 {number(sample.count)}</button>{/each}{#if signalSamples.length > 3}<button class="behavior-expand-button" onclick={() => toggleGuardianSignal(signalKey)} aria-expanded={Boolean(expandedGuardianSignals[signalKey])}>{expandedGuardianSignals[signalKey] ? "收起" : `展开 +${number(signalSamples.length - 3)} 个`}</button>{/if}</div></div>{/each}</div></section>{/if}
++                {#if selected.guardian.signals.length}<section class="guardian-evidence-section"><h4>风险与关注域名</h4><div class="guardian-signal-list">{#each selected.guardian.signals as signal, signalIndex}{@const signalKey = guardianSignalKey(signal, signalIndex)}{@const signalSamples = signal.samples || []}<div class="guardian-signal" class:risk={signal.risk && signal.actual > 0} class:blocked-risk={signal.risk && signal.actual === 0 && signal.blocked > 0}><span><b>{signal.label}</b><i>{signal.risk ? signal.actual > 0 ? "高风险实际解析" : "风险请求已拦截" : "关注"}</i>请求 {number(signal.count)} 次 · 实际解析 {number(signal.actual)} · 拦截 {number(signal.blocked)} · {number(signal.domains)} 个域名</span><div class="guardian-signal-domains">{#each signalSamples.slice(0, expandedGuardianSignals[signalKey] ? signalSamples.length : 3) as sample}<button onclick={() => openLogs({ domain: sample.domain })} title="查看该域名日志">{displayDomain(sample.domain, privacy)} · 实际 {number(sample.actual)} / 请求 {number(sample.count)}</button>{/each}{#if signalSamples.length > 3}<button class="behavior-expand-button" onclick={() => toggleGuardianSignal(signalKey)} aria-expanded={Boolean(expandedGuardianSignals[signalKey])}>{expandedGuardianSignals[signalKey] ? "收起" : `展开 +${number(signalSamples.length - 3)} 个`}</button>{/if}</div><RecognitionBasis samples={signalSamples} descriptor={{service:signal.label,source:'builtin',known:true}} {privacy} onOpenLogs={(domain)=>openLogs({domain})}/></div>{/each}</div></section>{/if}
+               </div>
+             </section>
+           {/if}
+@@ -480,6 +438,7 @@
+           </section>
+         {/if}
+       </div>
++      <div class="desktop-detail-actions" aria-label="桌面日志入口"><button onclick={()=>openLogs()}>设备日志</button><button onclick={()=>openLogs({rcode:'ServerFailure'})}>失败查询</button><button onclick={()=>openLogs({diagnostic:'nxdomain_all'})}>NXDOMAIN</button><button onclick={()=>openLogs({diagnostic:'warning_slow'})}>慢查询</button></div>
+       <footer>
+         <button onclick={() => openLogs()}>最近 {data.range.label}日志</button>
+         <button onclick={() => openLogs({ rcode: "ServerFailure" })}>失败查询</button>
+diff --git a/src/components/DqiAttribution.svelte b/src/components/DqiAttribution.svelte
+index ef08e30..99317c6 100644
+--- a/src/components/DqiAttribution.svelte
++++ b/src/components/DqiAttribution.svelte
+@@ -7,7 +7,7 @@
+ {#if dqi}
+   <span class="dqi-attribution" aria-label="候选服务归属对照">
+     <span>{dqiSourceLabel(comparison.builtinSource)}：{comparison.builtinKnown ? comparison.builtinService : '未识别服务'}</span>
+-    <span>DQI：{comparison.candidateService ? `可能关联 ${comparison.candidateService}（候选）` : dqiComparisonLabels[comparison.state]}</span>
++    <span>{dqi.entityType==='provider'?'供应商候选':dqi.entityType==='cdn'||dqi.entityType==='cloud'?'基础设施候选':dqi.entityType==='advertising'||dqi.entityType==='analytics'||dqi.entityType==='telemetry'?'广告/遥测候选':'DQI'}：{comparison.candidateService ? `可能关联 ${comparison.candidateService}（候选）` : dqiComparisonLabels[comparison.state]}</span>
+     {#if comparison.candidateService}<span class="dqi-comparison-state">{dqiComparisonLabels[comparison.state]}</span>{/if}
+   </span>
+ {/if}
+diff --git a/src/components/DqiSettings.svelte b/src/components/DqiSettings.svelte
+index 2b6a13d..859de90 100644
+--- a/src/components/DqiSettings.svelte
++++ b/src/components/DqiSettings.svelte
+@@ -4,6 +4,7 @@
+   let status:any=$state(null),loading=$state(false),error=$state("");
+   async function refresh(){loading=true;error="";try{status=await apiWithTimeout<any>("/api/dqi/status",undefined,3000);}catch{error="外部证据状态暂不可用，原有识别继续工作。";}finally{loading=false;}}
+   const stages:Record<string,string>={configuration:'配置',token_read:'读取凭据',artifact_list:'获取产物列表',run_verify:'核验工作流',artifact_redirect:'获取下载地址',download:'下载',unpack:'解包',validate:'内容校验',cache_publish:'发布本机缓存',activate:'加载数据库',connect:'网络连接',dns:'域名解析',complete:'完成'};
++  const failureMessages:Record<string,string>={DQI_GITHUB_AUTH_FAILED:'凭据无效或已撤销；请在本机检查令牌。',DQI_GITHUB_READ_PERMISSION_DENIED:'GitHub 拒绝读取；检查目标仓库的 Actions 只读权限。',DQI_GITHUB_RATE_LIMITED:'GitHub 已限流；等待限制解除后再尝试。',DQI_GITHUB_REPOSITORY_NOT_ACCESSIBLE:'仓库不可访问；私有仓库的 404 也可能表示读取权限不足。',DQI_GITHUB_ARTIFACT_EXPIRED:'候选产物已过期；已有完整本地缓存仍可使用。',DQI_GITHUB_ARTIFACT_MISSING:'没有找到当前版本和 profile 的候选产物。',DQI_GITHUB_RUN_UNVERIFIED:'工作流名称、main 分支或成功状态未通过核验。',DQI_GITHUB_SERVICE_UNAVAILABLE:'GitHub 服务暂不可用；保留本机已加载缓存。',DQI_GITHUB_CONFIG_INVALID:'候选版本或本机 profile 目录配置不匹配。',DQI_GITHUB_API_INVALID:'GitHub 返回的产物信息格式无法校验。'};
+   onMount(refresh);
+ </script>
+ <section class="settings-card compact-settings-card dqi-settings" aria-label="外部服务证据设置">
+@@ -11,11 +12,11 @@
+   <p class="dqi-neutral">GitHub 数据仅补充服务关联，不更改统计、风险评分或儿童守护。现阶段为候选数据，并非已签名的可信生产分类库。SHA-256 校验不等于来源真实性或分类准确率。</p>
+   {#if status?.github?.configured}<p class="dqi-neutral">来源：{status.github.source} · 仅从 GitHub 下载分类数据，不上传本地 DNS 日志。</p>
+     <dl class="dqi-sync-status" aria-label="数据库与在线同步独立状态">
+-      <div><dt>本机数据库</dt><dd>{status.github.databaseLoaded ? `已加载${status.github.cache?.loadedFrom === 'cache' ? '（离线缓存）' : ''}` : '尚未加载；内置识别继续工作'}</dd></div>
++      <div><dt>候选版本</dt><dd>{status.github.dataVersion||'0.3.3'}</dd></div><div><dt>本机数据库</dt><dd>{status.github.databaseLoaded ? `已加载${status.github.cache?.loadedFrom === 'cache' ? '（离线缓存）' : ''}` : '尚未加载；内置识别继续工作'}</dd></div>
+       <div><dt>缓存生成时间</dt><dd>{status.github.cache?.generatedAt ? localTime(status.github.cache.generatedAt) : '未记录'}</dd></div>
+       <div><dt>上次在线成功</dt><dd>{status.github.lastOnlineSuccess?.at ? localTime(status.github.lastOnlineSuccess.at) : '未记录（不影响已校验缓存使用）'}</dd></div>
+       <div><dt>最近在线尝试</dt><dd>{status.github.lastAttempt ? `${localTime(status.github.lastAttempt.at)} · ${status.github.lastAttempt.status === 'success' ? '成功' : status.github.lastAttempt.status === 'running' ? '进行中' : '失败'}` : '尚无记录'}</dd></div>
+-      {#if status.github.lastAttempt?.status === 'failed'}<div><dt>失败阶段</dt><dd>{stages[status.github.lastAttempt.stage]||'同步'} · {status.github.lastAttempt.errorCode}<small>操作：{stages[status.github.lastAttempt.operation]||'同步'}；已加载数据库可继续提供候选证据。</small></dd></div>{/if}
++      {#if status.github.lastAttempt?.status === 'failed'}<div><dt>失败阶段</dt><dd>{stages[status.github.lastAttempt.stage]||'同步'} · {status.github.lastAttempt.errorCode}<small>操作：{stages[status.github.lastAttempt.operation]||'同步'}；已加载数据库可继续提供候选证据。</small>{#if failureMessages[status.github.lastAttempt.errorCode]}<small>{failureMessages[status.github.lastAttempt.errorCode]}</small>{/if}</dd></div>{/if}
+     </dl>
+   {/if}
+   {#if status}<div class="dqi-profile-status">{#each status.profiles||[] as profile}<article><strong>{profile.profile}</strong><span>{profile.status === "active" ? "正在预览" : profile.status === "available" ? "已校验候选" : profile.status === "unavailable" ? "候选不可用" : "未加载"}</span><dl><div><dt>分类记录</dt><dd>{profile.recordCount ? number(profile.recordCount) : "—"}</dd></div><div><dt>数据生成时间</dt><dd>{profile.updatedAt ? localTime(profile.updatedAt) : "—"}</dd></div><div><dt>来源提交</dt><dd><code>{profile.sourceCommit||"—"}</code></dd></div><div><dt>分类标识</dt><dd><code>{profile.classificationId||"—"}</code></dd></div></dl></article>{/each}</div>
+diff --git a/tests/dqi-r3-theme.test.mjs b/tests/dqi-r3-theme.test.mjs
+index 55b3a6d..6a34e69 100644
+--- a/tests/dqi-r3-theme.test.mjs
++++ b/tests/dqi-r3-theme.test.mjs
+@@ -15,3 +15,8 @@ test('R3 explicit light/dark candidate foregrounds meet text contrast and mobile
+   assert.match(r3,/\.behavior-detail-modal > footer \{[^}]*grid-template-columns: repeat\(4/);
+   assert.match(r3,/\.behavior-detail-tabs button \{[^}]*min-height: 44px/);
+ });
++test('R31 container widths, desktop navigation, default evidence disclosure and readable states are explicit',async()=>{
++ const css=await readFile(new URL('../src/app.css',import.meta.url),'utf8');const r31=css.slice(css.indexOf('.behavior-visual {'));
++ assert.match(r31,/container-type: inline-size/);assert.match(r31,/@container behaviorVisual \(min-width:600px\)/);assert.match(r31,/@container behaviorVisual \(min-width:760px\)/);assert.match(r31,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);assert.match(r31,/max-width: 1440px/);assert.match(r31,/\.behavior-detail-modal > footer \{ display:none/);assert.match(r31,/\.behavior-detail-tabs \{[^}]*flex-direction:column/);assert.match(r31,/\.recognition-content select[^}]*color:var\(--text\)/);assert.match(r31,/\.visual-card button:focus-visible/);
++ const basis=await readFile(new URL('../src/components/RecognitionBasis.svelte',import.meta.url),'utf8');assert.match(basis,/let open=\$state\(false\)/);assert.match(basis,/\{#if open\}/);assert.doesNotMatch(basis,/onMount/);
++});
+diff --git a/tests/dqi-ui.test.mjs b/tests/dqi-ui.test.mjs
+index b401870..df048d9 100644
+--- a/tests/dqi-ui.test.mjs
++++ b/tests/dqi-ui.test.mjs
+@@ -8,7 +8,7 @@ import {r3BehaviorFixture} from './helpers/dqi-r3-fixture.mjs';
+ import {installFakeDom,elementsByTag} from './helpers/fake-dom.mjs';
+ async function components(){
+   const root=new URL('..',import.meta.url).pathname;
+-  const result=await build({stdin:{contents:'export{default as Evidence}from"./src/components/DqiEvidence.svelte";export{default as Settings}from"./src/components/DqiSettings.svelte";export{default as Behavior}from"./src/components/Behavior.svelte";export{mount,tick,unmount}from"svelte";',loader:'js',resolveDir:root},bundle:true,write:false,format:'esm',platform:'browser',conditions:['browser'],plugins:[{name:'svelte-dqi-dom',setup(b){b.onLoad({filter:/\.svelte$/},async({path:filename})=>({contents:compile(await readFile(filename,'utf8'),{filename,generate:'client',dev:false,fragments:'tree',css:'external'}).js.code,loader:'js',resolveDir:path.dirname(filename)}));}}]});
++  const result=await build({stdin:{contents:'export{default as Basis}from"./src/components/RecognitionBasis.svelte";export{default as Visual}from"./src/components/BehaviorVisual.svelte";export{default as Evidence}from"./src/components/DqiEvidence.svelte";export{default as Settings}from"./src/components/DqiSettings.svelte";export{default as Behavior}from"./src/components/Behavior.svelte";export{mount,tick,unmount}from"svelte";',loader:'js',resolveDir:root},bundle:true,write:false,format:'esm',platform:'browser',conditions:['browser'],plugins:[{name:'svelte-dqi-dom',setup(b){b.onLoad({filter:/\.svelte$/},async({path:filename})=>({contents:compile(await readFile(filename,'utf8'),{filename,generate:'client',dev:false,fragments:'tree',css:'external'}).js.code,loader:'js',resolveDir:path.dirname(filename)}));}}]});
+   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+ }
+ async function settle(tick){for(let i=0;i<6;i++){await tick();await new Promise(r=>setTimeout(r,0));}}
+@@ -41,7 +41,7 @@ test('settings component shows both profile identities and disabled production;
+   const target=document.createElement('div');document.body.appendChild(target);const app=mount(Settings,{target});
+   try{await settle(tick);assert.match(target.textContent,/cn-priority/);assert.match(target.textContent,/full/);assert.match(target.textContent,/并非已签名的可信生产分类库/);assert.match(target.textContent,/SHA-256 校验不等于来源真实性/);assert.deepEqual(urls,[['/api/dqi/status','GET']]);}finally{await unmount(app);}
+ });
+-test('R3 real Behavior clicks keep all five tabs, inline candidate attribution, collapsed evidence, logs and return navigation',async()=>{
++test('R3.1 real Behavior clicks keep all five tabs, inline candidate attribution, collapsed evidence, logs and return navigation',async()=>{
+   const {document,window}=installFakeDom({width:390});const{Behavior,mount,tick,unmount}=await components();const fixture=await r3BehaviorFixture();assert.equal(fixture.queries,3);
+   globalThis.fetch=async(url)=>{assert.match(String(url),/^\/api\/behavior\?/);return Response.json(fixture.overlay);};
+   const target=document.createElement('div');document.body.appendChild(target);const opened=[];
+@@ -51,18 +51,17 @@ test('R3 real Behavior clicks keep all five tabs, inline candidate attribution,
+     await settle(tick);const row=target.querySelectorAll('.behavior-row')[0];row.click();await settle(tick);
+     assert.equal(document.activeElement,target.querySelectorAll('.behavior-detail-modal')[0]);
+     assert.equal(elementsByTag(target,'button').filter(b=>b.getAttribute('role')==='tab').length,5);
+-    assert.match(target.querySelectorAll('.dqi-candidate-clues')[0].textContent,/独立于正式 Top 活动/);
++    assert.equal(target.querySelectorAll('.dqi-candidate-clues').length,0);assert.equal(target.querySelectorAll('.visual-ring').length,1);assert.ok(target.querySelectorAll('.recognition-basis').length>0);assert.equal(target.querySelectorAll('.recognition-content').length,0);
+     button('服务').click();await settle(tick);assert.equal(target.querySelectorAll('.dqi-sample-list').length,0);
+-    assert.match(target.querySelectorAll('.dqi-service-summary').map(x=>x.textContent).join(' '),/可能关联 Steam（候选）/);
++    assert.equal(target.querySelectorAll('.dqi-service-summary').length,0);assert.ok(target.querySelectorAll('.recognition-basis').length>0);
+     assert.match(target.querySelectorAll('.dqi-attribution').map(x=>x.textContent).join(' '),/待核对（不同归属）/);
+     button('新域名').click();await settle(tick);assert.match(target.textContent,/可能关联 Steam（候选）/);assert.match(target.textContent,/内置：京东/);
+     button('异常').click();await settle(tick);assert.match(target.textContent,/判断依据与偏移分/);assert.match(target.textContent,/儿童守护证据/);
+     button('DNS').click();await settle(tick);assert.match(target.textContent,/DNS 指标/);
+-    button('服务').click();await settle(tick);elementsByTag(target,'button').find(b=>b.textContent.trim()==='核对候选').click();await settle(tick);
+-    assert.equal(target.querySelectorAll('.dqi-sample-list').length,1);
+-    button('收起匹配依据').click();await settle(tick);assert.equal(target.querySelectorAll('.dqi-sample-list').length,0);
+-    elementsByTag(target,'button').find(b=>b.textContent.trim()==='核对候选').click();await settle(tick);assert.equal(target.querySelectorAll('.dqi-sample-list').length,1);
+-    button('查看该域名 DNS 日志').click();await settle(tick);assert.equal(opened.length,1);assert.equal(opened[0].clientIp,'192.0.2.10');assert.ok(opened[0].domain);assert.equal(target.querySelectorAll('.behavior-detail-modal').length,0);
++    button('服务').click();await settle(tick);
++    const details=target.querySelectorAll('.recognition-basis')[0];details.open=true;details.dispatchEvent(new Event('toggle'));await settle(tick);
++    assert.equal(target.querySelectorAll('.recognition-content').length,1);assert.equal(target.querySelectorAll('.dqi-sample-list').length,0);
++    elementsByTag(target,'button').find(b=>b.textContent==='查看原始 DNS 日志').click();await settle(tick);assert.equal(opened.length,1);assert.equal(opened[0].clientIp,'192.0.2.10');assert.ok(opened[0].domain);assert.equal(target.querySelectorAll('.behavior-detail-modal').length,0);
+     row.click();await settle(tick);for(const listener of window.listeners.get('popstate')||[])listener({state:{dnsQueryUi:true,view:'behavior',layer:''}});await settle(tick);assert.equal(target.querySelectorAll('.behavior-detail-modal').length,0);assert.equal(document.activeElement,row);
+     row.click();await settle(tick);let backCalls=0;history.back=()=>{backCalls++;};
+     for(const listener of window.listeners.get('keydown')||[])listener({key:'Escape',preventDefault(){}});assert.equal(backCalls,1);
+@@ -86,3 +85,19 @@ test('R3 existing API payload without DQI stays usable; privacy also masks unkno
+     button('新域名').click();await settle(tick);assert.doesNotMatch(target.textContent,/sdk\.example\.org|example\.org/);assert.match(target.textContent,/新出现域名/);
+   }finally{await unmount(app);}
+ });
++
++test('R31 real inline basis stays scoped, default closed, lazy and cached; privacy masks domain roots',async()=>{
++ const{document}=installFakeDom({width:390});const{Basis,mount,tick,unmount}=await components();let calls=0;
++ globalThis.fetch=async(url,init)=>{calls++;assert.equal(url,'/api/dqi/evidence');assert.deepEqual(JSON.parse(init.body),{domain:'jd.com'});return Response.json({evidence:[{service:'JD',domain:'jd.com',match_mode:'exact',source_id:'public',upstream_ref:'data/jd:1'}]});};
++ const target=document.createElement('div');document.body.appendChild(target);
++ const app=mount(Basis,{target,props:{samples:client.services[0].samples.slice(0,1),descriptor:{service:'private.example.org',known:false},privacy:true}});
++ try{await settle(tick);assert.equal(calls,0);assert.doesNotMatch(target.textContent,/jd.com|private.example.org/);
++ const details=target.querySelectorAll('details')[0];details.open=true;details.dispatchEvent(new Event('toggle'));await settle(tick);assert.equal(calls,0);assert.doesNotMatch(target.textContent,/jd.com|private.example.org|unknown.example/);
++ const read=elementsByTag(target,'button').find(b=>b.textContent==='读取当前域名匹配规则');read.click();await settle(tick);assert.equal(calls,1);read.click();await settle(tick);assert.equal(calls,1);assert.match(target.textContent,/精确匹配/);assert.doesNotMatch(target.textContent,/data\/jd|jd\.com/);
++ }finally{await unmount(app);}
++});
++test('R31 all requested widths render real metrics and five tabs without evidence navigation (DOM contracts, not visual browser QA)',async()=>{
++ const{Behavior,mount,tick,unmount}=await components();const fixture=await r3BehaviorFixture();
++ for(const width of [320,360,390,768,820,1024,1280,1440,1920]){const{document}=installFakeDom({width});globalThis.fetch=async()=>Response.json(fixture.overlay);const target=document.createElement('div');document.body.appendChild(target);const app=mount(Behavior,{target,props:{onOpenLogs:()=>{},onOpenSettings:()=>{}}});
++ try{await settle(tick);target.querySelectorAll('.behavior-row')[0].click();await settle(tick);assert.equal(target.querySelectorAll('.visual-kpis')[0].children.length,4,String(width));assert.equal(elementsByTag(target,'button').filter(b=>b.getAttribute('role')==='tab').length,5);assert.equal(target.querySelectorAll('.dqi-evidence').length,0);assert.equal(target.querySelectorAll('.recognition-content').length,0);assert.match(target.textContent,/当前 API 未提供分时时间桶/);}finally{await unmount(app);}}
++});
+diff --git a/tests/frontend.test.mjs b/tests/frontend.test.mjs
+index 57ba747..86aa173 100644
+--- a/tests/frontend.test.mjs
++++ b/tests/frontend.test.mjs
+@@ -151,10 +151,10 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
+   assert.doesNotMatch(navGlyph, /translate\(2\.25 0\) scale\(\.81\)/);
+   assert.match(navGlyph, /<circle cx="12" cy="12" r="3" \/>/);
+   assert.match(navGlyph, /name === "behavior"/);
+-  const behavior = await read("src/components/Behavior.svelte");
++  const behavior = await read("src/components/Behavior.svelte") + await read("src/components/BehaviorVisual.svelte");
+   assert.match(behavior, /行为结论/);
+-  assert.match(behavior, /主要活动/);
+-  assert.match(behavior, /值得关注/);
++  assert.match(behavior, /主要网站与服务/);
++  assert.match(behavior, /新域名与关注事项/);
+   assert.match(behavior, /已识别服务/);
+   assert.match(behavior, /基础设施/);
+   assert.match(behavior, /未识别域名/);
+@@ -253,7 +253,7 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
+   assert.match(behavior, /查看该设备日志/);
+   assert.match(behavior, /实际风险请求/);
+   assert.match(behavior, /已拦截风险请求/);
+-  assert.match(behavior, /<small>行为新域名<\/small>/);
++  assert.match(behavior, /<span>行为新域名 <b>/);
+   assert.doesNotMatch(behavior, /查看完整统计/);
+   assert.match(behavior, /behavior-anomaly-section/);
+   assert.match(behavior, /查看判断依据/);
+diff --git a/tests/settings-contract.test.mjs b/tests/settings-contract.test.mjs
+index 4c03c70..6d415e5 100644
+--- a/tests/settings-contract.test.mjs
++++ b/tests/settings-contract.test.mjs
+@@ -78,7 +78,7 @@ test("same-version Candidate assets use a source revision without changing their
+   assert.ok(jsRevision, "JS asset must carry a source revision");
+   assert.ok(cssRevision, "CSS asset must carry a source revision");
+   assert.equal(jsRevision[1], cssRevision[1]);
+-  const sources = await Promise.all(["src/App.svelte", "src/components/Settings.svelte", "src/components/Dashboard.svelte", "src/components/Behavior.svelte", "src/components/DqiEvidence.svelte", "src/components/DqiSettings.svelte", "src/components/DqiAttribution.svelte", "src/components/DqiServiceSummary.svelte", "dqi-comparison.mjs", "src/lib/dqi.ts", "src/app.css"].map((file) => readFile(new URL(file, root))));
++  const sources = await Promise.all(["src/App.svelte", "src/components/Settings.svelte", "src/components/Dashboard.svelte", "src/components/Behavior.svelte", "src/components/BehaviorVisual.svelte", "src/components/RecognitionBasis.svelte", "src/components/DqiEvidence.svelte", "src/components/DqiSettings.svelte", "src/components/DqiAttribution.svelte", "src/components/DqiServiceSummary.svelte", "dqi-comparison.mjs", "src/lib/dqi.ts", "src/app.css"].map((file) => readFile(new URL(file, root))));
+   const revision = createHash("sha256");
+   for (const source of sources) revision.update(source);
+   assert.equal(jsRevision[1], revision.digest("hex").slice(0, 12));
+diff --git a/vite.config.ts b/vite.config.ts
+index 97b213a..f25da6b 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -10,6 +10,8 @@ const assetRevision = createHash("sha256")
+   .update(readFileSync(new URL("./src/components/Settings.svelte", import.meta.url)))
+   .update(readFileSync(new URL("./src/components/Dashboard.svelte", import.meta.url)))
+   .update(readFileSync(new URL("./src/components/Behavior.svelte", import.meta.url)))
++  .update(readFileSync(new URL("./src/components/BehaviorVisual.svelte", import.meta.url)))
++  .update(readFileSync(new URL("./src/components/RecognitionBasis.svelte", import.meta.url)))
+   .update(readFileSync(new URL("./src/components/DqiEvidence.svelte", import.meta.url)))
+   .update(readFileSync(new URL("./src/components/DqiSettings.svelte", import.meta.url)))
+   .update(readFileSync(new URL("./src/components/DqiAttribution.svelte", import.meta.url)))
+diff --git a/dqi-local-validation.mjs b/dqi-local-validation.mjs
+new file mode 100644
+--- /dev/null
++++ b/dqi-local-validation.mjs
+@@ -0,0 +1,40 @@
++// Explicit, one-shot NAS-local aggregation. Reuses the existing Worker and exclusion filter.
++import {open,unlink,lstat,realpath} from 'node:fs/promises';
++import {constants} from 'node:fs';
++import {timingSafeEqual} from 'node:crypto';
++import {exportAggregate,isLoopback,probeError} from './dqi-coverage-export.mjs';
++export const LOCAL_VALIDATION_PATH='/api/internal/dqi-local-validation';
++const TOKEN_FILE='/data/dqi-validation.once';
++export function localValidationGate(request,{enabled,username,password}){
++  let u,host;try{host=new URL('http://'+request.headers.host).hostname;u=new URL(request.url,'http://'+request.headers.host);}catch{return false;}
++  return enabled===true&&Boolean(username&&password)&&request.method==='POST'&&isLoopback(request.socket.remoteAddress)
++    &&['127.0.0.1','[::1]'].includes(host)&&['127.0.0.1','[::1]'].includes(u.hostname)&&!u.search&&!request.headers.origin&&!request.headers.forwarded
++    &&!Object.keys(request.headers).some(k=>k.startsWith('x-forwarded-'))&&!request.headers['transfer-encoding']
++    &&Number(request.headers['content-length']||0)===0;
++}
++export function createLocalValidation({enabled=false,username,password,logs,getExclusionFilter,getBusy,tokenFile=TOKEN_FILE}){
++  let active=false,used=false;
++  const gate=request=>localValidationGate(request,{enabled,username,password});
++  return{preflight:gate,async run(request,response){
++    if(!gate(request))throw probeError('DQI_LOCAL_FORBIDDEN',404);
++    if(active||used)throw probeError('DQI_LOCAL_ONCE_CONSUMED',409);
++    if(getBusy()||logs.pending.size||process.memoryUsage().rss>512*1024*1024)throw probeError('DQI_OVERLOADED',503);
++    active=true;let handle,controller=new AbortController();
++    const abort=()=>controller.abort(),close=()=>{if(!response.writableFinished)abort();};
++    try{
++      // Parent path and file cannot traverse symlinks. Token creation belongs to a local operator.
++      if(await realpath(tokenFile)!==tokenFile)throw probeError('DQI_LOCAL_TOKEN_INVALID',403);
++      handle=await open(tokenFile,constants.O_RDONLY|constants.O_NOFOLLOW);const st=await handle.stat();
++      const supplied=request.headers['x-dqi-local-token'];
++      if(!st.isFile()||st.nlink!==1||st.size>128||(st.mode&0o077)||Date.now()-st.mtimeMs>900000||st.mtimeMs>Date.now()+1000)throw probeError('DQI_LOCAL_TOKEN_INVALID',403);
++      const token=(await handle.readFile('utf8')).trim();
++      if(!/^[a-f0-9]{64}$/.test(token)||typeof supplied!=='string'||!/^[a-f0-9]{64}$/.test(supplied)||!timingSafeEqual(Buffer.from(supplied),Buffer.from(token)))throw probeError('DQI_LOCAL_TOKEN_INVALID',403);
++      const current=await lstat(tokenFile);if(current.ino!==st.ino||current.dev!==st.dev)throw probeError('DQI_LOCAL_TOKEN_INVALID',403);
++      await unlink(tokenFile);used=true;
++      request.once('aborted',abort);response.once('close',close);
++      const result=await exportAggregate({logs,exclusionFilter:getExclusionFilter(),timeoutMs:10000,signal:controller.signal});
++      return{...result,version:'v4.11.27-r31',candidate:'dqi-r31-local-validation-once',local_only:true,real_qnap_verification:'operator must record environment; no automatic PASS'};
++    }catch(e){if(e.code?.startsWith('DQI_'))throw e;throw probeError('DQI_LOCAL_EXPORT_FAILED',500);}
++    finally{await handle?.close();active=false;request.removeListener('aborted',abort);response.removeListener('close',close);}
++  }};
++}
+diff --git a/src/components/BehaviorVisual.svelte b/src/components/BehaviorVisual.svelte
+new file mode 100644
+--- /dev/null
++++ b/src/components/BehaviorVisual.svelte
+@@ -0,0 +1,41 @@
++<script lang="ts">
++ import {number} from '../lib/api';
++ import {displayDomain} from '../lib/privacy';
++ import {dqiClientSamples,summarizeDqiSamples} from '../lib/dqi';
++ import RecognitionBasis from './RecognitionBasis.svelte';
++ let {client,privacy=false,onOpenLogs=()=>undefined,onServices=()=>undefined,onAnomalies=()=>undefined}:
++ {client:any;privacy?:boolean;onOpenLogs?:(domain:string)=>void;onServices?:()=>void;onAnomalies?:()=>void}=$props();
++ const c=$derived(client.current||{}),base=$derived(client.baseline||{});
++ const valid=$derived(['total','actual','blocked'].every(k=>Number.isFinite(c[k])&&c[k]>=0)&&c.actual+c.blocked===c.total);
++ const ratio=$derived(valid&&c.total>0?c.actual/c.total*100:0);
++ const services=$derived((client.serviceGroups?.online||client.services||[]).filter((s:any)=>s.actual>0&&s.known&&!s.infrastructure).slice(0,6));
++ const infrastructure=$derived((client.serviceGroups?.infrastructure||[]).slice(0,3));
++ const rows=$derived(dqiClientSamples(client)),quality=$derived(summarizeDqiSamples(rows));
++ const maximum=$derived(Math.max(c.actual||0,base.expectedActualQueries||0,1));
++ const pct=(v:number)=>`${((Number(v)||0)*100).toFixed(1)}%`;
++ const serviceName=(s:any)=>s.source==='learned'?`可能关联 ${s.associationService||s.service}`:privacy&&!s.known?displayDomain(s.service,true):s.service;
++</script>
++<div class="behavior-visual">
++ <section class="visual-kpis" aria-label="行为核心指标">
++  <article><small>DNS 请求</small><strong>{number(c.total)}</strong><span>当前统计窗口</span></article>
++  <article><small>实际解析</small><strong>{valid?number(c.actual):'—'}</strong><span>请求减策略拦截</span></article>
++  <article><small>策略拦截</small><strong>{number(c.blocked)}</strong><span>DNS 策略结果</span></article>
++  <article><small>失败 / NXDOMAIN</small><strong>{pct(c.failureRate)} / {pct(c.nxDomainRate)}</strong><span>沿用原实际解析分母</span></article>
++ </section>
++ <div class="visual-primary-grid">
++  <section class="visual-card"><header><h3>DNS 请求构成</h3><small>按请求次数</small></header>
++   {#if valid&&c.total>0}<div class="visual-composition"><div class="visual-ring" style={`--actual-angle:${ratio*3.6}deg`} role="img" aria-label={`实际解析 ${number(c.actual)}，策略拦截 ${number(c.blocked)}，总请求 ${number(c.total)}`}><div><strong>{ratio.toFixed(1)}%</strong><small>实际解析占请求</small></div></div><dl class="visual-legend"><div><dt>实际解析</dt><dd>{number(c.actual)}</dd></div><div><dt>策略拦截</dt><dd>{number(c.blocked)}</dd></div><div><dt>总请求</dt><dd>{number(c.total)}</dd></div></dl></div>{:else}<p class="visual-empty">暂无一致的请求构成数据</p>{/if}
++   <p class="visual-note">两部分仅为 actual / blocked，不叠加缓存、递归或转发；不代表访问时长或网络流量。</p>
++  </section>
++  <section class="visual-card"><header><h3>主要网站与服务</h3><button onclick={onServices}>查看全部服务</button></header>
++   <ol class="visual-ranks">{#each services as service}<li><div><strong>{serviceName(service)}</strong><b>{number(service.actual)} 次</b></div><div class="visual-track"><span style={`width:${c.actual>0?Math.min(100,service.actual/c.actual*100):0}%`}></span></div><small>正式聚合 · 占该设备实际解析 {c.actual>0?(service.actual/c.actual*100).toFixed(1):'0.0'}%</small><RecognitionBasis samples={service.samples||[]} descriptor={service} {privacy} {onOpenLogs}/></li>{:else}<li>没有已归属的主要服务，未知保持中性。</li>{/each}</ol>
++   {#if infrastructure.length}<div class="visual-infrastructure"><h4>云 / CDN / 系统基础设施</h4>{#each infrastructure as service}<div><span>{serviceName(service)}</span><b>{number(service.actual)} 次</b></div>{/each}<p class="visual-note">与具体 App 分开展示，不据此判断用户主动使用。</p></div>{/if}
++   {#if rows.length}<details class="visual-quality"><summary>代表域名样本匹配情况 · {quality.resolved}/{quality.sampledTotal}</summary><p>唯一候选 {quality.resolved} · 歧义 {quality.ambiguous} · 未匹配 {quality.unmatched} · 无效 {quality.invalid}</p><p>一致 {quality.agree} · 待核对 {quality.conflict} · 只有候选 {quality.candidateOnly}。此分母不是全量 DNS 覆盖率或准确率。</p></details>{/if}
++  </section>
++ </div>
++ <div class="visual-secondary-grid">
++  <section class="visual-card"><header><h3>与历史相比</h3><small>可比窗口摘要</small></header>{#if Number.isFinite(base.expectedActualQueries)}<div class="visual-baseline"><div><span>当前实际解析</span><b>{number(c.actual)}</b><i style={`width:${Math.max(0,c.actual||0)/maximum*100}%`}></i></div><div><span>历史可比预期</span><b>{number(base.expectedActualQueries)}</b><i style={`width:${Math.max(0,base.expectedActualQueries||0)/maximum*100}%`}></i></div></div>{:else}<p class="visual-empty">暂无可比历史基线</p>{/if}<p class="visual-note">当前 API 未提供分时时间桶；仅比较真实汇总值，不绘制虚构小时趋势。</p><p>{client.interpretation?.changes?.[0]||'当前没有明显历史偏移。'}</p><button onclick={onAnomalies}>查看异常与偏移分</button></section>
++  <section class="visual-card"><header><h3>新域名与关注事项</h3><small>沿用原统计与结论</small></header><div class="visual-insight-chips"><span>行为新域名 <b>{number(c.behaviorActualNewDomains??c.actualNewDomains)}</b></span><span>新域名率 <b>{pct(c.behaviorActualNewDomainRate??c.actualNewDomainRate)}</b></span></div><p>{client.interpretation?.attention?.[0]||'当前没有需要单独提示的项目。'}</p><p class="visual-note">未知域名不自动构成风险；候选归属不参与偏移分或儿童守护。</p></section>
++ </div>
++ <details class="visual-conclusion"><summary>原行为结论与说明</summary><p>{client.interpretation?.headline}</p>{#each client.interpretation?.activity||[] as line}<p>{line}</p>{/each}<p>{client.interpretation?.conclusion}</p></details>
++</div>
+diff --git a/src/components/RecognitionBasis.svelte b/src/components/RecognitionBasis.svelte
+new file mode 100644
+--- /dev/null
++++ b/src/components/RecognitionBasis.svelte
+@@ -0,0 +1,35 @@
++<script lang="ts">
++  import {onDestroy} from 'svelte';
++  import {api,number} from '../lib/api';
++  import {displayDomain} from '../lib/privacy';
++  import DqiAttribution from './DqiAttribution.svelte';
++  let {samples=[],descriptor={},privacy=false,onOpenLogs=()=>undefined,label='识别依据'}:
++    {samples:any[];descriptor?:any;privacy?:boolean;onOpenLogs?:(domain:string)=>void;label?:string}=$props();
++  let open=$state(false),selected=$state(''),evidence:any=$state(null),loading=$state(false),error=$state('');
++  const rows=$derived([...new Map(samples.filter(s=>typeof s?.domain==='string').map(s=>[s.domain,s])).values()].slice(0,8));
++  const sample=$derived(rows.find(s=>s.domain===selected)||rows[0]);
++  let request:AbortController|null=null;const cache=new Map<string,any>();
++  async function read(){
++    if(!sample?.dqi)return;const key=sample.dqi.classificationId+'|'+sample.domain;
++    if(cache.has(key)){evidence=cache.get(key);return;}
++    request?.abort();const current=new AbortController();request=current;loading=true;error='';
++    try{const value=await api<any>('/api/dqi/evidence',{method:'POST',body:JSON.stringify({domain:sample.domain})},current.signal);if(request===current){evidence=value;cache.set(key,value);}}
++    catch(e:any){if(!current.signal.aborted)error=e?.message||'候选依据暂不可用';}finally{if(request===current)loading=false;}
++  }
++  function choose(domain:string){request?.abort();selected=domain;evidence=null;loading=false;error='';}
++  onDestroy(()=>request?.abort());
++</script>
++<details class="recognition-basis" ontoggle={(event)=>open=event.currentTarget.open}>
++  <summary>{label}<span>来源、规则与 DNS 记录</span></summary>
++  {#if open}<div class="recognition-content">
++    <p>现有分类：{privacy&&!descriptor.known?'已隐藏服务域名':(descriptor.service||descriptor.label||'内置行为规则')}。原统计、评分与儿童守护继续使用原决策；DQI 未签名，仅作候选关联。</p>
++    {#if sample}
++      <label>当前项目的代表域名<select aria-label="当前项目识别域名" value={sample.domain} onchange={(event)=>choose(event.currentTarget.value)}>{#each rows as row}<option value={row.domain}>{displayDomain(row.domain,privacy)}</option>{/each}</select></label>
++      <div class="recognition-sample"><strong>{displayDomain(sample.domain,privacy)}</strong><span>实际 {number(sample.actual)} / 请求 {number(sample.count)} · 拦截 {number(sample.blocked)}</span><DqiAttribution dqi={sample.dqi} {descriptor}/></div>
++      {#if sample.dqi}<dl><div><dt>候选身份</dt><dd><code>{sample.dqi.classificationId}</code></dd></div><div><dt>匹配状态</dt><dd>{sample.dqi.status} · 文件完整性已校验，来源未签名</dd></div><div><dt>服务层级</dt><dd>{sample.dqi.entityType||'旧数据未分层'}{sample.dqi.provider ? ` · provider: ${sample.dqi.provider}` : ''}</dd></div></dl>{/if}
++      <div class="recognition-actions">{#if sample.dqi}<button onclick={read} disabled={loading}>{loading?'正在读取…':'读取当前域名匹配规则'}</button>{/if}<button onclick={()=>onOpenLogs(sample.domain)}>查看原始 DNS 日志</button></div>
++      {#if error}<p role="status">{error}</p>{/if}
++      {#if evidence}<ul>{#each evidence.evidence||[] as row}<li><b>{row.service||'无具体服务'} · {row.entity_type||'未分层候选'}</b><span>{privacy?'已隐藏规则域名':row.domain} · {row.match_mode==='exact'?'精确匹配':'label 边界后缀匹配'}</span><small>来源 {row.source_id} · 子组 {row.origin_group||'旧数据未记录'}</small><small>{privacy?'已隐藏规则引用':row.upstream_ref}</small><small>{row.review_note||'旧候选数据，无独立复核说明'}</small></li>{:else}<li>无候选规则；未知与未匹配不代表危险。</li>{/each}</ul>{/if}
++    {:else}<p>此项目没有域名样本；判断说明见原偏移分、时段和统计分母。</p>{/if}
++  </div>{/if}
++</details>
+diff --git a/tests/dqi-r31.test.mjs b/tests/dqi-r31.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/dqi-r31.test.mjs
+@@ -0,0 +1,63 @@
++import test from 'node:test';import assert from 'node:assert/strict';
++import {readFile,mkdtemp,writeFile,rm,stat}from'node:fs/promises';import {EventEmitter}from'node:events';import {join}from'node:path';
++import {openCandidateForIsolatedTest}from'../dqi-readonly-adapter.mjs';
++import {syncDqiFromGitHub,DQI_V040_ARTIFACT_NAMES}from'../dqi-github-source.mjs';
++import {createLocalValidation,localValidationGate}from'../dqi-local-validation.mjs';
++import {evaluateFrozen,compareLocal}from'../tools/dqi-local-compare.mjs';
++const fixture=p=>new URL('./fixtures/dqi-v040/'+p,import.meta.url).pathname;
++test('R31 >=1000 Python/Node v040 comparisons preserve include origin, roles and exact/suffix boundaries',async()=>{
++ const data=JSON.parse(await readFile(new URL('./fixtures/dqi-v040-oracle.json',import.meta.url)));process.env.DQI_ISOLATED_TEST='1';let count=0;
++ try{for(const profile of['cn-priority','full']){const reader=openCandidateForIsolatedTest({bundleRoot:fixture(profile),profile,isolated:true,allowUnsignedCandidate:true});
++ try{for(const row of data.profiles[profile]){const result=reader.matchBatch([row.input],{asOf:data.asOf,includeEvidence:true})[0];count++;if(row.invalid){assert.equal(result.status,'invalid',row.input);continue;}
++ const{evidence,...resolution}=result;assert.deepEqual(resolution,row.result,row.input);const order=e=>e.map(r=>JSON.stringify(Object.fromEntries(Object.entries(r).sort()))).sort();assert.deepEqual(order(evidence),order(row.evidence),row.input);}}finally{reader.close();}}
++ assert.equal(count,data.sample_count);assert.ok(count>=1000);
++ }finally{delete process.env.DQI_ISOLATED_TEST;}
++});
++test('R31 artifact_list distinguishes auth, permissions, rate, repository, expiry, service and malformed JSON',async()=>{
++ process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';
++ try{for(const[status,headers,code]of[[401,{},'AUTH_FAILED'],[403,{},'READ_PERMISSION_DENIED'],[403,{'x-ratelimit-remaining':'0'},'RATE_LIMITED'],[429,{},'RATE_LIMITED'],[404,{},'REPOSITORY_NOT_ACCESSIBLE'],[410,{},'ARTIFACT_EXPIRED'],[503,{},'SERVICE_UNAVAILABLE']]){
++ await assert.rejects(syncDqiFromGitHub({dataVersion:'0.4.0',tokenReader:async()=>'not-a-real-token',fetchImpl:async(url,options)=>{assert.ok(url.includes(DQI_V040_ARTIFACT_NAMES['cn-priority']));assert.equal(options.redirect,'error');return new Response('{}',{status,headers});}}),e=>e.code==='DQI_GITHUB_'+code&&e.operation==='artifact_list');}
++ await assert.rejects(syncDqiFromGitHub({tokenReader:async()=>'fixture',fetchImpl:async()=>new Response('not json')}),e=>e.code==='DQI_GITHUB_API_INVALID');
++ await assert.rejects(syncDqiFromGitHub({tokenReader:async()=>'fixture',fetchImpl:async()=>Response.json({artifacts:[{name:'dqi-v033-cn-priority-candidate-not-for-production',expired:true}]})}),e=>e.code==='DQI_GITHUB_ARTIFACT_EXPIRED');
++ }finally{delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW;}
++});
++const req=()=>Object.assign(new EventEmitter(),{method:'POST',url:'/api/internal/dqi-local-validation',headers:{host:'127.0.0.1:80','x-dqi-local-token':'a'.repeat(64)},socket:{remoteAddress:'127.0.0.1'}});
++test('R31 local gate rejects remote, Origin, forwarded, query, body, weak auth and disabled mode',()=>{
++ const config={enabled:true,username:'local',password:'local'};assert.equal(localValidationGate(req(),config),true);
++ for(const c of[{enabled:false},{username:''},{password:''}])assert.equal(localValidationGate(req(),{...config,...c}),false);
++ for(const change of[{method:'GET'},{socket:{remoteAddress:'192.0.2.1'}},{url:'/api/internal/dqi-local-validation?x=1'},{headers:{host:'example.org'}},{headers:{...req().headers,origin:'http://127.0.0.1'}},{headers:{...req().headers,'x-forwarded-for':'127.0.0.1'}},{headers:{...req().headers,'content-length':'1'}}])assert.equal(localValidationGate(Object.assign(req(),change),config),false);
++});
++test('R31 one-shot token consumed before existing aggregate projection; frozen weighted comparison and no replay',async t=>{
++ const root=await mkdtemp('/tmp/dqi-r31-local-');t.after(()=>rm(root,{recursive:true,force:true}));const tokenFile=join(root,'once');await writeFile(tokenFile,'a'.repeat(64),{mode:0o600});let calls=0;
++ const rows=[{normalized_domain:'amap.com',raw_24h:3,raw_7d:7,included_24h:2,included_7d:5},{normalized_domain:'bad name',raw_24h:1,raw_7d:1,included_24h:1,included_7d:1}];
++ const controller=createLocalValidation({enabled:true,username:'local',password:'local',tokenFile,getBusy:()=>false,getExclusionFilter:()=>({where:'1=1',params:[],ruleCount:0}),logs:{pending:new Map(),async all(sql,params,scope,options){calls++;assert.match(sql,/FROM all_logs/);assert.doesNotMatch(sql,/client_ip|device|raw_json/);assert.equal(options.timeoutMs,10000);return rows;}}});
++ const response=new EventEmitter();response.writableFinished=true;const bad=req();bad.headers['x-dqi-local-token']='b'.repeat(64);await assert.rejects(controller.run(bad,response),e=>e.code==='DQI_LOCAL_TOKEN_INVALID');assert.equal(calls,0);assert.ok(await stat(tokenFile));const value=await controller.run(req(),response);assert.equal(value.local_only,true);assert.equal(value.candidate,'dqi-r31-local-validation-once');assert.equal(calls,1);await assert.rejects(stat(tokenFile));await assert.rejects(controller.run(req(),response),e=>e.code==='DQI_LOCAL_ONCE_CONSUMED');
++ const input=join(root,'aggregate.json');await writeFile(input,JSON.stringify(value),{mode:0o600});const output=join(root,'results');
++ const bundles=Object.fromEntries(['old','new'].map(v=>[v,Object.fromEntries(['cn-priority','full'].map(p=>[p,new URL('./fixtures/dqi-'+(v==='old'?'v033':'v040')+'/'+p,import.meta.url).pathname]))]));
++ const report=await compareLocal({aggregatePath:input,bundles,output,synthetic:true});assert.equal(report.real_qnap_status,'NOT TESTED');const w=report.reports.new_full.windows.included_7d;assert.equal(w.queries,6);assert.equal(w.distribution.invalid.queries,1);assert.equal(w.layers.app.queries,5);assert.equal(w.distribution.resolved.domains,1);assert.equal(w.accuracy,null);assert.doesNotMatch(JSON.stringify(report),/amap\.com|bad name|192\.0\.2/);
++ for(const file of['summary.json','private-review.csv','private-human-labels.csv'])assert.equal((await stat(join(output,file))).mode&0o777,0o600);
++});
++test('R31 primary role weights do not add parent membership and invalid stays in denominator',()=>{
++ const rows=[{raw_24h:2,raw_7d:4,included_24h:1,included_7d:3},{raw_24h:1,raw_7d:2,included_24h:1,included_7d:2}].map((r,i)=>({...r,normalized_domain:i?'bad name':'amap.com'}));
++ const out=evaluateFrozen(rows,[{status:'resolved',primary_service:'Amap',primary_entity_type:'app',associated_services:['Alibaba','Amap']},{status:'invalid'}]).included_7d;
++ assert.equal(out.queries,5);assert.equal(out.layers.app.queries,3);assert.equal(out.distribution.invalid.queries,2);assert.equal(out.coverage_including_ambiguous.weighted_pct,60);
++});
++test('R31 downloaded v040 ZIP has exactly the reviewed inventory and no implicit extra files',async()=>{
++ const{readDqiArtifactZip}=await import('../dqi-github-source.mjs');const{V040_BUNDLE_FILES}=await import('../dqi-readonly-adapter.mjs');const bytes=await readFile(new URL('./fixtures/dqi-v040-artifact.zip',import.meta.url));const files=readDqiArtifactZip(bytes);assert.equal(files.size,V040_BUNDLE_FILES.length+1);assert.ok(files.has('profile/include-overrides.json'));assert.ok(files.has('candidate-input/license-manifest.json'));assert.equal(JSON.parse(files.get('candidate-bundle.json')).profile,'full');assert.throws(()=>readDqiArtifactZip(bytes.subarray(0,50)));
++});
++test('R31 local distinct coverage merges trailing-dot equivalents while preserving exact query weights',()=>{
++ const rows=['JD.COM','jd.com.'].map(normalized_domain=>({normalized_domain,raw_24h:2,raw_7d:3,included_24h:1,included_7d:2}));const out=evaluateFrozen(rows,rows.map(()=>({status:'resolved',primary_service:'JD',primary_entity_type:'app'}))).included_7d;
++ assert.equal(out.unique_domains,1);assert.equal(out.input_qname_groups,2);assert.equal(out.queries,4);assert.equal(out.layers.app.domains,1);assert.equal(out.layers.app.queries,4);
++});
++
++test('R31 actual server keeps local export invisible by default and uses real Basic Auth when opted in',async t=>{
++ const{createAppServer}=await import('../server.mjs');const{once}=await import('node:events');const previous=process.env.DQI_LOCAL_VALIDATION;
++ t.after(()=>{if(previous===undefined)delete process.env.DQI_LOCAL_VALIDATION;else process.env.DQI_LOCAL_VALIDATION=previous;});
++ for(const enabled of[false,true]){process.env.DQI_LOCAL_VALIDATION=enabled?'1':'0';const app=createAppServer({configPath:':memory:',logDatabasePath:':memory:',username:'local',password:'private',learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false});
++ app.listen(0,'127.0.0.1');await once(app,'listening');try{const url='http://127.0.0.1:'+app.address().port+'/api/internal/dqi-local-validation';assert.equal((await fetch(url,{method:'POST'})).status,enabled?401:404);assert.equal((await fetch(url)).status,404);const out=await fetch(url,{method:'POST',headers:{authorization:'Basic '+Buffer.from('local:private').toString('base64'),origin:'http://127.0.0.1'}});assert.equal(out.status,404);}finally{await new Promise(r=>app.close(r));await app.closeStorage();}}
++});
++
++test('R31 offline verifier needs no fake isolation flags and cannot enable a trusted classifier',async()=>{
++ const{openCandidateForOfflineValidation}=await import('../dqi-readonly-adapter.mjs');const previous=process.env.DQI_ISOLATED_TEST;delete process.env.DQI_ISOLATED_TEST;
++ try{assert.throws(()=>openCandidateForIsolatedTest({bundleRoot:fixture('full'),profile:'full'}),e=>e.code==='DQI_PRODUCTION_REJECTED');const reader=openCandidateForOfflineValidation({bundleRoot:fixture('full'),profile:'full'});try{assert.equal(reader.metadata.signed,false);assert.equal(reader.metadata.authenticated,false);assert.equal(reader.matchBatch(['amap.com'])[0].primary_service,'Amap');assert.equal(reader.enable,undefined);}finally{reader.close();}}finally{if(previous!==undefined)process.env.DQI_ISOLATED_TEST=previous;}
++});
+diff --git a/tools/dqi-local-api-benchmark.mjs b/tools/dqi-local-api-benchmark.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/dqi-local-api-benchmark.mjs
+@@ -0,0 +1,19 @@
++// Run inside either R3 or R3.1 container. Loopback read-only requests; prints counts/timings only.
++import {readFile} from 'node:fs/promises';
++const port=Number(process.env.PORT||80),pid=Number(process.env.DQI_SERVER_PID||1);
++if(!Number.isInteger(port)||port<1||port>65535||!Number.isSafeInteger(pid)||pid<1)throw Error('INVALID_LOCAL_CONFIG');
++const auth=process.env.APP_USER&&process.env.APP_PASSWORD?'Basic '+Buffer.from(process.env.APP_USER+':'+process.env.APP_PASSWORD).toString('base64'):null;
++if(!auth)throw Error('LOCAL_BASIC_AUTH_REQUIRED');
++const percentile=(x,p)=>{const v=[...x].sort((a,b)=>a-b);return +v[Math.ceil(v.length*p)-1].toFixed(3);};
++async function rss(){try{return Number((await readFile('/proc/'+pid+'/status','utf8')).match(/^VmRSS:\s+(\d+)/m)?.[1])*1024||null;}catch{return null;}}
++const results={},headers={authorization:auth};
++try{
++ for(const window of['6h','24h','3d','7d']){
++  const cold=[],warm=[],memory=[];let queryCount=null,overlayStatus='off',cache={};
++  for(let i=0;i<10;i++)for(const refresh of[true,false]){
++   const started=performance.now();const r=await fetch('http://127.0.0.1:'+port+'/api/behavior?window='+window+(refresh?'&refresh=1':''),{headers,redirect:'error',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error();const value=await r.json();(refresh?cold:warm).push(performance.now()-started);queryCount=value.performance?.queryCount??null;overlayStatus=value.dqiOverlay?.status||'off';const hit=r.headers.get('x-dns-behavior-cache')||'unknown';cache[hit]=(cache[hit]||0)+1;const sampled=await rss();if(sampled)memory.push(sampled);
++  }
++  results[window]={requests:20,queryCount,overlayStatus,cache,cold_ms:{p50:percentile(cold,.5),p95:percentile(cold,.95)},warm_ms:{p50:percentile(warm,.5),p95:percentile(warm,.95)},server_rss_peak_sampled:memory.length?Math.max(...memory):null};
++ }
++ console.log(JSON.stringify({format:'dqi-r31-local-api-performance-v1',generated_at:new Date().toISOString(),node:process.version,results,real_qnap_status:'NOT TESTED until operator confirms NAS environment and signs comparison',limitations:'Sequential same-machine timings; sampled RSS depends on correct local server PID. No domain/client response body retained or transmitted.'},null,2));
++}catch{console.error('LOCAL_API_BENCHMARK_FAILED');process.exitCode=1;}
+diff --git a/tools/dqi-local-compare.mjs b/tools/dqi-local-compare.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/dqi-local-compare.mjs
+@@ -0,0 +1,59 @@
++// Offline comparison only. Input and all domain-bearing review files stay on NAS.
++import {readFile,writeFile,mkdir,lstat,realpath} from 'node:fs/promises';
++import {createHash} from 'node:crypto';
++import {resolve,join} from 'node:path';
++import {pathToFileURL} from 'node:url';
++import {openCandidateForOfflineValidation,normalizeDqiDomain} from '../dqi-readonly-adapter.mjs';
++import {validateAggregate} from '../dqi-coverage-export.mjs';
++import {describeDomain} from '../domain-intelligence.mjs';
++import {compareDqiAttribution} from '../dqi-comparison.mjs';
++const keys=['raw_24h','raw_7d','included_24h','included_7d'];
++const empty=()=>Object.fromEntries(['resolved','ambiguous','unmatched','invalid'].map(k=>[k,{domains:0,queries:0}]));
++const percentage=(n,d)=>d?Math.round(n/d*10000)/100:null;
++export function evaluateFrozen(rows,results){
++  return Object.fromEntries(keys.map(key=>{
++    const distribution=empty(),layers={},agreement={agree:0,conflict:0,candidateOnly:0},groups=new Map();let total=0,inputGroups=0;
++    rows.forEach((row,i)=>{const n=row[key];if(!n)return;inputGroups++;const normalized=normalizeDqiDomain(row.normalized_domain),groupKey=normalized?'valid:'+normalized:'invalid:'+row.normalized_domain;
++      const existing=groups.get(groupKey),r=results[i];
++      if(existing){if(existing.result.status!==r.status||existing.result.primary_service!==r.primary_service)throw Error('inconsistent canonical resolution');existing.queries+=n;}
++      else groups.set(groupKey,{result:r,queries:n,domain:row.normalized_domain});
++    });
++    for(const {result:r,queries:n,domain}of groups.values()){
++      total+=n;distribution[r.status].domains++;distribution[r.status].queries+=n;
++      if(r.status==='resolved'){const role=r.primary_entity_type||'unlayered';layers[role]??={domains:0,queries:0};layers[role].domains++;layers[role].queries+=n;
++        const state=compareDqiAttribution({status:r.status,primaryService:r.primary_service},describeDomain(domain)).state;if(state in agreement)agreement[state]+=n;
++      }
++    }
++    const unique=groups.size;
++    const matched=distribution.resolved.queries+distribution.ambiguous.queries,matchedUnique=distribution.resolved.domains+distribution.ambiguous.domains;
++    return[key,{unique_domains:unique,input_qname_groups:inputGroups,normalization:'DQI canonical valid names; invalid raw groups retained separately',queries:total,distribution,layers,existing_builtin_query_comparison:agreement,coverage_including_ambiguous:{distinct_pct:percentage(matchedUnique,unique),weighted_pct:percentage(matched,total)},unique_resolution_only:{distinct_pct:percentage(distribution.resolved.domains,unique),weighted_pct:percentage(distribution.resolved.queries,total)},accuracy:null}];
++  }));
++}
++const csvCell=x=>'"'+String(x??'').replaceAll('"','""')+'"';
++export async function compareLocal({aggregatePath,bundles,output,synthetic=false}){
++  const bytes=await readFile(aggregatePath);if(bytes.length>32*1024*1024)throw Error('aggregate input too large');const aggregate=JSON.parse(bytes);
++  if(!aggregate.complete||aggregate.format!=='dqi-qnap-aggregate-v2')throw Error('incomplete aggregate');
++  const checked=validateAggregate(aggregate.rows);if(JSON.stringify(checked.totals)!==JSON.stringify(aggregate.totals))throw Error('aggregate totals mismatch');
++  await mkdir(output,{mode:0o700});if(await realpath(output)!==resolve(output)||((await lstat(output)).mode&0o077))throw Error('private output directory required');
++  // Explicit read-only verifier; never impersonates the isolated HTTP probe or changes server flags.
++  {
++    const names=checked.rows.map(r=>r.normalized_domain),reports={},review=[];
++    for(const version of ['old','new'])for(const profile of ['cn-priority','full']){
++      const root=resolve(bundles[version][profile]),started=performance.now();let reader;
++      try{reader=openCandidateForOfflineValidation({bundleRoot:root,profile});const loaded=performance.now();const results=[];
++        for(let i=0;i<names.length;i+=500)results.push(...reader.matchBatch(names.slice(i,i+500),{asOf:aggregate.window.end.slice(0,10)}));
++        reports[version+'_'+profile]={classification_id:reader.classification_id,load_ms:loaded-started,match_ms:performance.now()-loaded,rss_bytes:process.memoryUsage().rss,windows:evaluateFrozen(checked.rows,results)};
++        results.forEach((r,i)=>{const comparison=compareDqiAttribution({status:r.status,primaryService:r.primary_service},describeDomain(names[i]));if(r.status!=='resolved'||comparison.state==='conflict')review.push({version,profile,domain:names[i],included_7d:checked.rows[i].included_7d,status:r.status,candidate:r.primary_service||'',entity_type:r.primary_entity_type||'unlayered',builtin:comparison.builtinService,review_reason:comparison.state});});
++      }finally{reader?.close();}
++    }
++    const report={format:'dqi-r31-frozen-comparison-v1',generated_at:new Date().toISOString(),input_sha256:createHash('sha256').update(bytes).digest('hex'),input_scope:synthetic?'SYNTHETIC':'NAS-local aggregate; environment must be confirmed by operator',real_qnap_status:synthetic?'NOT TESTED':'NOT TESTED until operator signs environment/measurement record',source_window:aggregate.window,exclusions:aggregate.exclusions,reports,independent_precision:{status:'NOT TESTED',value:null,reason:'Requires independent human-labelled observations; rule self-resolution is not accuracy'},limitations:'Coverage denominator includes invalid inputs explicitly. Counts are DNS requests after/before statistics exclusions, NOT actual=total-blocked. Layers form one primary attribution per query; parent associations do not add weights. Domain review files are private and must not be uploaded.'};
++    await writeFile(join(output,'summary.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
++    review.sort((a,b)=>b.included_7d-a.included_7d);const top=review.slice(0,500),columns=['version','profile','domain','included_7d','status','candidate','entity_type','builtin','review_reason'];
++    await writeFile(join(output,'private-review.csv'),[columns.map(csvCell).join(','),...top.map(r=>columns.map(k=>csvCell(r[k])).join(','))].join('\n')+'\n',{flag:'wx',mode:0o600});
++    await writeFile(join(output,'private-human-labels.csv'),'domain,expected_service,expected_entity_type,expected_status,reviewer,source_reference,reviewed_at,independent_of_rules\n'+[...new Set(top.map(r=>r.domain))].map(d=>csvCell(d)+',,,,,,,').join('\n')+'\n',{flag:'wx',mode:0o600});
++    return report;
++  }
++}
++if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
++  try{const config=JSON.parse(await readFile(process.argv[2],'utf8'));await compareLocal(config);console.log('Local comparison complete. Keep all files on NAS; independent precision remains NOT TESTED.');}catch{console.error('Local comparison failed; check private config, aggregate completeness, pinned bundles and output path.');process.exitCode=1;}
++}
+diff --git a/tools/dqi-local-export.mjs b/tools/dqi-local-export.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/dqi-local-export.mjs
+@@ -0,0 +1,20 @@
++// Run INSIDE the NAS container. No remote hosts, input SQL or raw log export.
++import {randomBytes} from 'node:crypto';
++import {writeFile,unlink,lstat,realpath} from 'node:fs/promises';
++import {resolve,dirname} from 'node:path';
++import {validateAggregate} from '../dqi-coverage-export.mjs';
++const output=resolve(process.argv[2]||'/data/dqi-validation/aggregate.json');
++const tokenFile='/data/dqi-validation.once';
++let tokenCreated=false;
++try{
++  if(!output.startsWith('/data/dqi-validation/')||await realpath(dirname(output))!==dirname(output)||(await lstat(dirname(output))).mode&0o077)throw Error('private /data/dqi-validation directory (0700) required');
++  const token=randomBytes(32).toString('hex');await writeFile(tokenFile,token+'\n',{flag:'wx',mode:0o600});tokenCreated=true;
++  const user=process.env.APP_USER,password=process.env.APP_PASSWORD;
++  if(!user||!password)throw Error('APP_USER and APP_PASSWORD must match this local instance');
++  const port=Number(process.env.PORT||80);if(!Number.isInteger(port)||port<1||port>65535)throw Error('invalid PORT');
++  const response=await fetch('http://127.0.0.1:'+port+'/api/internal/dqi-local-validation',{method:'POST',headers:{authorization:'Basic '+Buffer.from(user+':'+password).toString('base64'),'x-dqi-local-token':token},redirect:'error',signal:AbortSignal.timeout(15000)});
++  if(!response.ok)throw Error('local export rejected (HTTP '+response.status+'); inspect opt-in and local credentials');
++  const value=await response.json();if(value.candidate!=='dqi-r31-local-validation-once'||!value.complete||value.local_only!==true)throw Error('unexpected local response');validateAggregate(value.rows);
++  await writeFile(output,JSON.stringify(value)+'\n',{flag:'wx',mode:0o600});
++  console.log(JSON.stringify({saved:true,domains:value.distinct_domains,totals:value.totals,warning:'Keep aggregate and review files on NAS. Do not upload.'}));
++}catch(e){console.error(e.message);process.exitCode=1;}finally{if(tokenCreated)await unlink(tokenFile).catch(()=>{});}
+diff --git a/tools/dqi-r31-benchmark.mjs b/tools/dqi-r31-benchmark.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/dqi-r31-benchmark.mjs
+@@ -0,0 +1,32 @@
++// Reproducible public/synthetic-only acceptance benchmark; never reads /data.
++import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
++import {once} from 'node:events';
++import path from 'node:path';
++import os from 'node:os';
++import {createAppServer} from '../server.mjs';
++import {seedSynthetic} from './dqi-r31-synthetic-fixture.mjs';
++import {benchmarkIntegration,percentile} from './dqi-integration-benchmark.mjs';
++import {openCandidateForIsolatedTest} from '../dqi-readonly-adapter.mjs';
++const root=await mkdtemp('/tmp/dqi-isolated-local-');process.env.DQI_ISOLATED_TEST='1';
++const sources=Object.fromEntries(['cn-priority','full'].map(p=>[p,new URL('../tests/fixtures/'+(process.env.R31_BENCH_NEW==='1'?'dqi-v040':'dqi-v033')+'/'+p,import.meta.url).pathname]));
++const app=createAppServer({configPath:path.join(root,'settings.sqlite'),logDatabasePath:path.join(root,'hot.duckdb'),archiveDirectory:path.join(root,'archive'),learningEnabled:false,geoAutoUpdate:false,notificationIntervalMs:0,operationalLogging:false,username:'synthetic',password:'local-only',coverageProbe:{enabled:true,candidate:'isolated-v1',token:'t'.repeat(32)},dqi:{sources,storageRoot:path.join(root,'intelligence')}});
++let timer;
++try{
++  await app.logs.ready;
++  for(let i=0;i<100&&app.logs.pending.size;i++)await new Promise(r=>setTimeout(r,20));
++  const frozenFixture=await seedSynthetic(app,10000);
++  app.listen(0,'127.0.0.1');await once(app,'listening');
++  const bulk={};
++  for(const profile of ['cn-priority','full']){
++    const names=JSON.parse(await readFile(new URL('../tests/fixtures/dqi-benchmark-domains.json',import.meta.url),'utf8'));
++    const start=performance.now();const reader=openCandidateForIsolatedTest({bundleRoot:sources[profile],profile,isolated:true,allowUnsignedCandidate:true});const load=performance.now()-start;
++    const elapsed=[];for(let i=0;i<30;i++){const start=performance.now();reader.matchBatch(names);elapsed.push(performance.now()-start);}reader.close();
++    bulk[profile]={batch_size:names.length,iterations:30,load_ms:+load.toFixed(3),match_ms:{p50:percentile(elapsed,.5),p95:percentile(elapsed,.95)}};
++  }
++  let rssPeak=0,pendingPeak=0;
++  timer=setInterval(()=>{rssPeak=Math.max(rssPeak,process.memoryUsage().rss);pendingPeak=Math.max(pendingPeak,app.logs.pending.size);},5);
++  const http=await benchmarkIntegration({base:'http://127.0.0.1:'+app.address().port,headers:{authorization:'Basic '+Buffer.from('synthetic:local-only').toString('base64'),'x-dqi-probe-token':'t'.repeat(32),'content-type':'application/json'},iterations:10,observe:()=>({rss:process.memoryUsage().rss,pending:app.logs.pending.size})});
++  const report={format:'dqi-r31-same-host-synthetic-performance-v1',candidate_database:process.env.R31_BENCH_NEW==='1'?'0.4.0-candidate':'0.3.3-candidate',real_qnap_status:'NOT TESTED',generated_at:new Date().toISOString(),node:process.version,platform:process.platform,arch:process.arch,cpu:os.cpus()[0]?.model,synthetic_fixture:frozenFixture,synthetic_rows:10000,archive_present:(await app.logs.get('SELECT COUNT(*) AS n FROM all_logs WHERE archived')).n>0,settings_schema:app.database.prepare('PRAGMA user_version').get().user_version,bulk,http,rss_peak_sampled:rssPeak,worker_pending_peak_sampled:pendingPeak,production_evidence:false,private_household_input:false};
++  await writeFile(process.argv[2]||new URL('../docs/dqi-integration/local-benchmark.json',import.meta.url),JSON.stringify(report,null,2)+'\n');
++  console.log(JSON.stringify({ok:true,synthetic_rows:report.synthetic_rows,archive_present:report.archive_present,settings_schema:report.settings_schema,bulk}));
++}finally{clearInterval(timer);if(app.listening)await new Promise(r=>app.close(r));await app.closeStorage();await rm(root,{recursive:true,force:true});delete process.env.DQI_ISOLATED_TEST;}
+diff --git a/tools/dqi-r31-synthetic-fixture.mjs b/tools/dqi-r31-synthetic-fixture.mjs
+new file mode 100644
+--- /dev/null
++++ b/tools/dqi-r31-synthetic-fixture.mjs
+@@ -0,0 +1,24 @@
++// Synthetic-only fixtures. Never fetches or copies household DNS data.
++import{createHash}from'node:crypto';
++export async function seedSynthetic(app, count = 10000) {
++  if(!Number.isInteger(count)||count<1||count>100000)throw new Error('Invalid synthetic fixture size');
++  const now=1793515950450;const inputHash=createHash('sha256');
++  const domains=['steampowered.com','youtube.com','jd.com','meituan.com','iqiyi.com','netease.com','unknown.synthetic.example','printer.local','1.0.0.127.in-addr.arpa','bad name'];
++  for(let offset=0;offset<count;offset+=1000){
++    const entries=Array.from({length:Math.min(1000,count-offset)},(_,n)=>{
++      const i=offset+n,old=i%3===0;
++      return {eventHash:'dqi-synthetic-'+i,timestamp:new Date(now-(old?3*86400000:60000)-(i%3600)*1000).toISOString(),
++        clientIp:'192.0.2.'+(1+i%4),protocol:'Udp',responseType:i%17===0?'Blocked':'Recursive',
++        rcode:'NoError',responseRtt:20+i%700,qname:domains[i%domains.length],qtype:i%7===0?'AAAA':'A',
++        qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt:new Date(now).toISOString()};
++    });
++    inputHash.update(JSON.stringify(entries)+'\n');await app.logs.ingest(entries);
++  }
++  // Exercise the actual Parquet view with a closed synthetic historical day.
++  const coldDay=new Date(now-3*86400000).toISOString().slice(0,10);
++  await app.logs.call('archiveDay',coldDay);
++  for(const [type,value] of [['domain','meituan.com'],['raw_qname_exact','bad name'],['client','192.0.2.4'],['qtype','AAAA'],['diagnostic','blocked']]){
++    app.database.prepare('INSERT INTO statistic_exclusions(rule_type,rule_value,created_at) VALUES(?,?,?)').run(type,value,new Date(now).toISOString());
++  }
++  return {synthetic:true,queries:count,exclusionRules:5,frozen_epoch_ms:now,input_sha256:inputHash.digest('hex')};
++}

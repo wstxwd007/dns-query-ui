@@ -1,0 +1,540 @@
+{
+  "baseline": "R8-R8 R4",
+  "excludes": "SOURCE-SHA256SUMS self; generated inventory itself",
+  "files": [
+    {
+      "path": ".gitignore",
+      "change": "added",
+      "before": null,
+      "after": "a463fa70c3c97dd5ce11be5ffecdec59d97663dc64def5986ace89d1ddab2922"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "change": "modified",
+      "before": "d63332510c8865239ae3b2af15f3830456bc9320cef274fafa98c213e538d421",
+      "after": "363853e6400a1149775090fe4f02f33e0791f7a36364e570717ced864ceaa271"
+    },
+    {
+      "path": "Dockerfile",
+      "change": "modified",
+      "before": "3443bc245ee9951d518c106e75fc53efca2659e042085107c13b1302c350927b",
+      "after": "8b61125c665bb2b8d3ecac82ae663326496312379675b275662d643b6f31284a"
+    },
+    {
+      "path": "README.md",
+      "change": "modified",
+      "before": "52bcb243928a5e98be1c92e5c6390e77d44dfa211fd0f5c7cd2e8c6a7f567b70",
+      "after": "caf2767402449f35de8247a4f80dd668b401a80b02b4226132b2cb90ca9e6b53"
+    },
+    {
+      "path": "build-fingerprint.mjs",
+      "change": "modified",
+      "before": "58eed6bb5c6f91b759baf0f9a3cc10f736c0addc65da50b09e437673fcfe3cc6",
+      "after": "b90813e1df245edc352b17af3d37575d76d17c1fe2e5f74096daf5b0a612822a"
+    },
+    {
+      "path": "docs/v41128/DNS-Query-UI-v4.11.28-QNAP-升级与回滚.zh-CN.md",
+      "change": "added",
+      "before": null,
+      "after": "4dbdf4ebf3b409a6d6753be003c152dbfae9413ce2f5bd601388dfdab6ecfd63"
+    },
+    {
+      "path": "docs/v41128/DNS-Query-UI-v4.11.28-开发验收报告.zh-CN.md",
+      "change": "added",
+      "before": null,
+      "after": "d02766059fde9a9ae035e89bf04846483bd4ede7564f3132832feac2e17b7e12"
+    },
+    {
+      "path": "docs/v41128/DNS-Query-UI-v4.11.28-数据来源许可审计.zh-CN.md",
+      "change": "added",
+      "before": null,
+      "after": "c4b1a1bd2627c84d6ae367dc1c9a206622cbaa07a2d964b8d982288972a66b63"
+    },
+    {
+      "path": "docs/v41128/OWNER-ACTIONS.zh-CN.md",
+      "change": "added",
+      "before": null,
+      "after": "77d7dbb85068ea8a415bcf0188af1dd25f82b505ea433cacde4c18bd86a01821"
+    },
+    {
+      "path": "docs/v41128/dependency-lock-audit.json",
+      "change": "added",
+      "before": null,
+      "after": "41e4436c9ee9c787ea103240d6880e721b34f1726ddb7f6f09bdcf87f9e4177f"
+    },
+    {
+      "path": "docs/v41128/input-audit.json",
+      "change": "added",
+      "before": null,
+      "after": "a87756d95345f271658f28076a75d1bc4e8482bebae858bce70012fc3094243f"
+    },
+    {
+      "path": "docs/v41128/logo-coverage.json",
+      "change": "added",
+      "before": null,
+      "after": "724104f3c4d4af37135b18b03e705898ff9108e4f4a6d4300636e210dbada098"
+    },
+    {
+      "path": "dqi-comparison.mjs",
+      "change": "modified",
+      "before": "272c233adc50952b63e8730100afe23e5b6836523416606cf79429cc2cccf7d1",
+      "after": "09c86938ea414b60e561beec581820241b022c9975d7e67e61fcde5fbf512f3e"
+    },
+    {
+      "path": "dqi-github-source.mjs",
+      "change": "modified",
+      "before": "4a60db544820de20a4915b80b4a6418fc5e68e4f830edaccc57b4d28ccec6bb9",
+      "after": "7c5063c8aa6fd919f9e4c4e4e8d554d36d3034dc9ad958233357669f43160f3b"
+    },
+    {
+      "path": "dqi-icon-validation.mjs",
+      "change": "added",
+      "before": null,
+      "after": "7f0d8bb9b59df0adbd5a119ac0901b771373b6a3ac4affdd9c7cf6dbc42a3ae5"
+    },
+    {
+      "path": "dqi-publisher-trust.mjs",
+      "change": "added",
+      "before": null,
+      "after": "9c25d21f36c159dccec72ab215afa24d763eb3fe7c1d11440f00d783cd1939a2"
+    },
+    {
+      "path": "dqi-unified-source.mjs",
+      "change": "modified",
+      "before": "f3f7059145a88246b8ed8a0627da61597fee613614ac3580f3686fad9e700f02",
+      "after": "95b76f4148c93fbb7d41b4ef5676ddf62f94bd677c16986aa181db30ad5101f8"
+    },
+    {
+      "path": "package-lock.json",
+      "change": "modified",
+      "before": "6e0e5c09a9479beec92118639d4a876aad4fb86d36028acded39b8b9915920c9",
+      "after": "d3fe420c49d0110500e27c37ce861b3a1e182d037b7e9b90411fe3bc8f6c7d0a"
+    },
+    {
+      "path": "package.json",
+      "change": "modified",
+      "before": "65f06a07f262d5bb9530d72c12239423b1e620ed3ef44a6519e579aa045fc652",
+      "after": "d81102964cddc399108fa10e90b39bc476caa11488e77139737ab68002779d0c"
+    },
+    {
+      "path": "public/assets/app-v4.11.28.css",
+      "change": "added",
+      "before": null,
+      "after": "13cd6117c3fbd101cdb6eff118f055d23d55a772fa6a06595553ebaa0ff3b8a2"
+    },
+    {
+      "path": "public/assets/app-v4.11.28.js",
+      "change": "added",
+      "before": null,
+      "after": "a37b4cce661d440521c86e5b01d63958ef5d59a33a58a752056852633915aae4"
+    },
+    {
+      "path": "public/build.json",
+      "change": "added",
+      "before": null,
+      "after": "f52c5898e066fcdafbce70e273ff6dd4d82a3b1bd733a535d46340aeed01a7fe"
+    },
+    {
+      "path": "public/dns-query.svg",
+      "change": "added",
+      "before": null,
+      "after": "0641f9856ba8d059a766d3537ae326b9d20bd9eed42fbade297c8c5e93d0c4b0"
+    },
+    {
+      "path": "public/index.html",
+      "change": "added",
+      "before": null,
+      "after": "12a0414dd1ab9a204cc6100c83b517a2706cfa95de7ea8a447fd6fa67b8a015c"
+    },
+    {
+      "path": "public/service-icons/alipay.svg",
+      "change": "added",
+      "before": null,
+      "after": "2c5410541e91d349c159a941811ff0e1d7d8b889b56f2cb4dd7ffc7d39484d86"
+    },
+    {
+      "path": "public/service-icons/amazon.svg",
+      "change": "added",
+      "before": null,
+      "after": "44470071c638ebc4cba8e7fd473764ffdb6bd7da7ca58678684896bd58a32155"
+    },
+    {
+      "path": "public/service-icons/android.svg",
+      "change": "added",
+      "before": null,
+      "after": "d8b9b5127809fd63b302fd1b6b253e2f093b3633100c41c55491c1060cc7cd6d"
+    },
+    {
+      "path": "public/service-icons/apple.svg",
+      "change": "added",
+      "before": null,
+      "after": "9144bb7d1e62ca4dd61c25b308d353e47ce1e68221ff28ab478eebabb811c184"
+    },
+    {
+      "path": "public/service-icons/bilibili.svg",
+      "change": "added",
+      "before": null,
+      "after": "ff9bdb1646d36ed6d52666feac6e5dad2d52a1a54e60927911b0ba643a6302c5"
+    },
+    {
+      "path": "public/service-icons/cloudflare.svg",
+      "change": "added",
+      "before": null,
+      "after": "cd86d2eda47897080e36e40ef0bec409395c05af89eb94dc6c82651675d40838"
+    },
+    {
+      "path": "public/service-icons/github.svg",
+      "change": "added",
+      "before": null,
+      "after": "9ec3cf151f9d6a212ea43de53f8cc254d22f00c676eb08e4b47fe6bcfb7b095d"
+    },
+    {
+      "path": "public/service-icons/google.svg",
+      "change": "added",
+      "before": null,
+      "after": "72a098d1b749b8c2acf5afc97ba825df2582a5d39a8ac9d776b1d64ab14a91ca"
+    },
+    {
+      "path": "public/service-icons/microsoft.svg",
+      "change": "added",
+      "before": null,
+      "after": "6bdacabe782f6b3598721558305e0dab859de4b7c23324bf9d1a0fecf1b73148"
+    },
+    {
+      "path": "public/service-icons/playstation.svg",
+      "change": "added",
+      "before": null,
+      "after": "8d8a9489d3794e22ecdff3a35bb41cde10b4702a604cbd2018ae5f6ab795e3b2"
+    },
+    {
+      "path": "public/service-icons/qq.svg",
+      "change": "added",
+      "before": null,
+      "after": "94301156cffa396f6bfcc40a4b7a339f864b03cfa403e87719f51e7dd3f2a9db"
+    },
+    {
+      "path": "public/service-icons/steam.svg",
+      "change": "added",
+      "before": null,
+      "after": "2e5ae2ff4fa38b4d1216a321b8f326faf05eb9061b33e415b998f318bf59bc67"
+    },
+    {
+      "path": "public/service-icons/tiktok.svg",
+      "change": "added",
+      "before": null,
+      "after": "9cd0f06b4a3da5cfeed11b7eecaf05a50d85b66e226dd13be7490ca7b878114c"
+    },
+    {
+      "path": "public/service-icons/weibo.svg",
+      "change": "added",
+      "before": null,
+      "after": "88724601a47dd61a007c7d138b6714963101fcc3163afe0424e83f3a510f1459"
+    },
+    {
+      "path": "public/service-icons/weixin.svg",
+      "change": "added",
+      "before": null,
+      "after": "fb84760a40770b10a0f3c2e85d37636876dfe550d7109bd4a60a401ac071e6f4"
+    },
+    {
+      "path": "public/service-icons/windows.svg",
+      "change": "added",
+      "before": null,
+      "after": "d02a1add14e65231305ffc959cd64bb7ec625f2c0ef908192d59fb7a0ed3359c"
+    },
+    {
+      "path": "public/service-icons/xbox.svg",
+      "change": "added",
+      "before": null,
+      "after": "5964ea1b51906115a6f9118535f04d1f7d615df85e033e0b13de1b0c36b8b4b0"
+    },
+    {
+      "path": "public/service-icons/youtube.svg",
+      "change": "added",
+      "before": null,
+      "after": "71766abc3e50db1b1920b6f4f9d5b6b482b932c7e427f0a12a2006f0ef96c6d6"
+    },
+    {
+      "path": "release-assets.mjs",
+      "change": "modified",
+      "before": "21f242ec60a637d1f53510101f9b4f27f77b727b2d2538292f992704f81dc6f7",
+      "after": "c8d791f07ef40f99dfaa386932bafc4fb01b4420d79a088b349e2601841dff68"
+    },
+    {
+      "path": "server.mjs",
+      "change": "modified",
+      "before": "918d6c7667772b6b84ba0becdd7f7553f71598e293cbf4c008e0f0d6a6b5fcdd",
+      "after": "21ef8e26c24f9c06ab5c07b99531537725515d8ecccd5c71755ebdcf65b7a020"
+    },
+    {
+      "path": "src/App.svelte",
+      "change": "modified",
+      "before": "3cc13b747e4144b581b0cd7ffbd1fab12c53923f34c82f8aeb2be2a6cad7ec45",
+      "after": "9671676639053ac662ff0ee05627eb861e6f3e63b23dd08feb89225a462489c8"
+    },
+    {
+      "path": "src/app.css",
+      "change": "modified",
+      "before": "93de0f9904b7e1453d21c3586dd3732b3b5b3e4c3e858e9fb079153412c0d48d",
+      "after": "d11979b4cc7f873701ea5d6452dcd1b7aa3aca0cbfe2e5fc7b4aaf99552695bf"
+    },
+    {
+      "path": "src/components/Behavior.svelte",
+      "change": "modified",
+      "before": "6cdad1cbf950caea2d8f3e3d9b284c2e2e581e833b91a9c551cb9087d145845b",
+      "after": "05b4a4cdecadfd6eff57012cea4af19a801c9219ee2cc241216c4d83f8fa169c"
+    },
+    {
+      "path": "src/components/BehaviorVisual.svelte",
+      "change": "modified",
+      "before": "134a4b8d1d38538c754503c4e8b5c067774d92dbc705807e60a1775b21972f70",
+      "after": "95e50c6b034ba90bbda9589b83c36896582c5e4805469df336aa7e5a3c9bf02f"
+    },
+    {
+      "path": "src/components/Dashboard.svelte",
+      "change": "modified",
+      "before": "4f0f885dc34b3203ade1ea6d9043ebe17182b07da14e4dc154d44c5e3694aca8",
+      "after": "f8653ed8519d039733e1f667a34cdbd581cc27ec891ba2e8890091b578e5cffb"
+    },
+    {
+      "path": "src/components/DqiSettings.svelte",
+      "change": "modified",
+      "before": "5423da68adf65c31122a64835ef6ec32145cc0bfa092a1e8f7ed35c5533fa8e8",
+      "after": "d5bc563ea7d7844966c22bd1a8e6056340a6da59ef43308173035ac739a9d0b5"
+    },
+    {
+      "path": "src/components/LogCard.svelte",
+      "change": "modified",
+      "before": "b9406a9b4e6c759c4f47665cc33871a66096e199eb8beb894ddfffc345194737",
+      "after": "6753733aba15c0128111262e4ab763f230f72cd11db581d743f850fc088fd8cc"
+    },
+    {
+      "path": "src/components/Logs.svelte",
+      "change": "modified",
+      "before": "1c25431727c1579c2a90925585f3c75628feacc1679a55d76bcebe309927b33c",
+      "after": "1d34b2c58c9b58bd6a59169e4a542dc252df23a3494542095528d601f385af82"
+    },
+    {
+      "path": "src/components/RecognitionBasis.svelte",
+      "change": "modified",
+      "before": "316227d4f12f9906e81928d613e8d7bb3812da0c107af22998ef3356671d994d",
+      "after": "abd59f5f62a302fc3949c97d7f0f67274ff141231cb64a5fd07853d678e3e762"
+    },
+    {
+      "path": "src/components/Settings.svelte",
+      "change": "modified",
+      "before": "eae2b01fff53a1e24d3c96ca81148b8cf781db261d87d4a99d92a8e9d8f69951",
+      "after": "1f149a892acf32c26cbfc016d5107385d36e0cf4557bc76bbccdf074e45b9ea6"
+    },
+    {
+      "path": "src/components/ui/RemoteIcon.svelte",
+      "change": "modified",
+      "before": "766b52742f539a8ceacda1ceea7d4059160513742c4980470bb3f90eabff908f",
+      "after": "0a7b2f27e69ac321b12c784e9c2d9e64352bd010f5387c42baf2922969404661"
+    },
+    {
+      "path": "src/components/ui/ServiceLabel.svelte",
+      "change": "added",
+      "before": null,
+      "after": "f6683a6d67d63dbb1a16fd4879d1391b429bf57b9b923ba29f68438a8b5e8d0f"
+    },
+    {
+      "path": "src/lib/icon-revision.ts",
+      "change": "added",
+      "before": null,
+      "after": "b00530053eff418b3f926361cb5516f4e733a99b3623e3c9473f11d6ef38039d"
+    },
+    {
+      "path": "src/lib/version.ts",
+      "change": "modified",
+      "before": "d880d2a78d762ac77f8d59d47ca4df356cf375c04e7e28535ed40754543b0ca1",
+      "after": "a02ac07c610fee917adbd6440fd59bcdbdff92f327ab4d9123821107dfae4960"
+    },
+    {
+      "path": "tests/dqi-integration.test.mjs",
+      "change": "modified",
+      "before": "4bfe8f6d5c75b11562cf18a3a7e18d6e485332a6a9b1e9a7501dc356a75f1e58",
+      "after": "398e63a42bb6d056f415c3282a5f42ae01275f7b4f6958c3a8f9b1badd068f9a"
+    },
+    {
+      "path": "tests/dqi-r31.test.mjs",
+      "change": "modified",
+      "before": "063f5f19c845da19c596e5ed6f6444eefba82dc0d7cc06d8867d906698396d12",
+      "after": "226dd1239c5631d3dd874dee9ffe1300e322b35fc6af54b11cec4be1d3dce77d"
+    },
+    {
+      "path": "tests/dqi-r32.test.mjs",
+      "change": "modified",
+      "before": "6a9e3ed244a4aecdfee341550220de77b09b8da01aaa144220f97d88680be080",
+      "after": "0fcb58115afcc21ab0d84d73edee63b33ddb934a2b6f5f26f70a2005ec898a84"
+    },
+    {
+      "path": "tests/dqi-ui.test.mjs",
+      "change": "modified",
+      "before": "f278e7a33fcec5ecb533b93ca5e6e671f8232c822c202540a8abdac7c134c8cd",
+      "after": "36e32151cfd0aec1044b053e78eb5dd226971cfffaeeadeefc9b24b1ea5ebf49"
+    },
+    {
+      "path": "tests/fixtures/dqi-v040-artifact.zip",
+      "change": "added",
+      "before": null,
+      "after": "ba47891aa28ded0bd13c74d955f5c720dd42aa9d3a358284affc9ab6462740e0"
+    },
+    {
+      "path": "tests/fixtures/github-artifacts/033-cn-priority.zip",
+      "change": "added",
+      "before": null,
+      "after": "c4ae1be561905a14f88f9767f1b27b219e1c404d0536661647e4f9e34fc6c534"
+    },
+    {
+      "path": "tests/fixtures/github-artifacts/033-full.zip",
+      "change": "added",
+      "before": null,
+      "after": "6f3cd93eb4691c5c9ce28d80dd9a8b8350daf55d8b0672e3525441a0229c6e35"
+    },
+    {
+      "path": "tests/fixtures/github-artifacts/040-cn-priority.zip",
+      "change": "added",
+      "before": null,
+      "after": "ae05a76120dd3c9a1c464bd7936211ae7be1978a8b6fc6ba913d397b734c0d45"
+    },
+    {
+      "path": "tests/fixtures/github-artifacts/040-full.zip",
+      "change": "added",
+      "before": null,
+      "after": "2f106a4d5d1e0fdad1303c4fa1b52ecc954d0e7f85646ab72608ad309d64b4dc"
+    },
+    {
+      "path": "tests/fixtures/github-artifacts/041-cn-priority.zip",
+      "change": "added",
+      "before": null,
+      "after": "e2ccc24743c3f0c526fb9ac815d0213e0ba226be57878fcc9f75de359c7724e8"
+    },
+    {
+      "path": "tests/fixtures/github-artifacts/041-full.zip",
+      "change": "added",
+      "before": null,
+      "after": "74a1fb591d428e5066bb36ee2f168826c6e7a07a2b34730e93da435961982b3e"
+    },
+    {
+      "path": "tests/fixtures/v41128-r4-behavior-reference.mjs",
+      "change": "added",
+      "before": null,
+      "after": "810720500acbcf79c6faf08790c24d1bcf80ba0edaeb95b1cd5774f8fa0810fc"
+    },
+    {
+      "path": "tests/frontend.test.mjs",
+      "change": "modified",
+      "before": "ece58c53384720b65444f6cedfa1e712d07fec796acb3bfe2e26e9a095836989",
+      "after": "acc06ccacdadecc96c4747f76ac323c87776302576c94e1f019c16aa0258bd7a"
+    },
+    {
+      "path": "tests/helpers/LogoAcceptance.svelte",
+      "change": "added",
+      "before": null,
+      "after": "d934c27cc20bd5cf8057cb2ce6bcb793c05c33a0fcc3ab14e73708639ee89f99"
+    },
+    {
+      "path": "tests/helpers/fake-dom.mjs",
+      "change": "modified",
+      "before": "c301a378ddbaf70c131311244e8cccb26e9d75d074401ef2e0528869084657f3",
+      "after": "efcbcfcca72c5fea960dcd5ed7ebe42023351c994ddace3ff6b14536f3e18403"
+    },
+    {
+      "path": "tests/r32-cohesive-r4.test.mjs",
+      "change": "modified",
+      "before": "02b8d6c09fa39a356c898a2b07cccbabcab0785739a1a6ed01207ecddf0115b1",
+      "after": "e368aa77bdaa6b99fad614eb4b30059dcf258363229b58e740b0e609c8c84deb"
+    },
+    {
+      "path": "tests/r32-preview-colors-r8-r1.test.mjs",
+      "change": "modified",
+      "before": "6de5bf96e786ea6714182f53b3a3ffdb341ee8c93b162bcf31753757d6a4fc9e",
+      "after": "b57a92ab27bd43f59ae7e9d7b8f9c49a751ca6db19fdbca14741847d66fc7f99"
+    },
+    {
+      "path": "tests/r32-tools.test.mjs",
+      "change": "modified",
+      "before": "bf49df66e9409788380206b43cb204e70cf671c84092d7f948e739241157a251",
+      "after": "d385bb0597d9c8374657e3914915e84003dafe6ab8c86393422eecd9057d5053"
+    },
+    {
+      "path": "tests/r32-ux-r3.test.mjs",
+      "change": "modified",
+      "before": "a1380b3833b1ce4f5e216cca5ec11760f17c75e3f0831b326e9620198686d06f",
+      "after": "f0e9fade6af0b175b078e773b4a4a135ad335438b14b1ff77b5c1bded9cd5e74"
+    },
+    {
+      "path": "tests/r32-visual-r2.test.mjs",
+      "change": "modified",
+      "before": "a764648912becd7c70018fd89428f74b7f3696e02f1f2829c1eef1ac57cec3e3",
+      "after": "e06b91346e5c6427a24521571c68e365bd0eb2ea15ffb87b59af4690bd3484a1"
+    },
+    {
+      "path": "tests/r8-r7-monitor-help-r2.test.mjs",
+      "change": "modified",
+      "before": "928bbe7c7cbdc6b33f95c8bda61beda2a720e78b60f047d44fd368a34af142bf",
+      "after": "3099098943ca9f55bb768572db8a08be29d25b1b63f502606a0ec33b68bdacd2"
+    },
+    {
+      "path": "tests/r8-r8-icon-coverage-r1.test.mjs",
+      "change": "modified",
+      "before": "6dad79cedf760db3047f75ab7d34b7961a574e5fbd929029f76e76d14e3257cf",
+      "after": "f7992f14fc95fb2dfffb2d02db177100154e6bc2c90755c690c3a6c7142bfab4"
+    },
+    {
+      "path": "tests/release-assets.test.mjs",
+      "change": "modified",
+      "before": "02cddc22f2ecfe13386a9db03b4f830e7cdeeb081d492f5c0f3924798e79fca2",
+      "after": "6a1088924002565884e70946fcbc2f0969198d56b7bffc48f13421457af2ea16"
+    },
+    {
+      "path": "tests/server.test.mjs",
+      "change": "modified",
+      "before": "b15cca59a1565f8759a9c15ce65246367b8bc72013f4b11dcd07b0010dc1fed7",
+      "after": "03c60728251770699f2b75a76d726e8cdccd87fac9caaff137a912398091a768"
+    },
+    {
+      "path": "tests/settings-contract.test.mjs",
+      "change": "modified",
+      "before": "84dcf4a50cc7f620781e111a474ce46ebb3e378f06b20af81b403a02fca55f0c",
+      "after": "4d68a357c7b237d339374df72c38aad79d97a3413bd54f0ffa131d3498c2ae67"
+    },
+    {
+      "path": "tests/v41128-publisher.test.mjs",
+      "change": "added",
+      "before": null,
+      "after": "1a43e627e8fa77eb39673693a6c1dbd6cab7cdec3018698dd744ad2a515818c4"
+    },
+    {
+      "path": "tools/qnap-dns-r32.sh",
+      "change": "modified",
+      "before": "e092f2acba679ce3ae586c8d2e7ba0c658ff16c38f2d598850996bdf59d315df",
+      "after": "65be450d7d29408a0d7c7a8ad96319549bac1645614a40f4a8e906147707c59c"
+    },
+    {
+      "path": "tools/v41128-acceptance.mjs",
+      "change": "added",
+      "before": null,
+      "after": "5721e9b00a09b32c524f4b1c713698f51e7e0c168b94f3a5209942337205c160"
+    },
+    {
+      "path": "tools/v41128-browser-qa.mjs",
+      "change": "added",
+      "before": null,
+      "after": "11b3ad5ba712fc4cf4c09988f75f80ffe820420a43a9154a1c2fc289c2933d84"
+    },
+    {
+      "path": "tools/v41128-logo-coverage.mjs",
+      "change": "added",
+      "before": null,
+      "after": "525654ccd62c98b7da366e8e688dbb6af80b6737be04abb575f6c05d06954f09"
+    },
+    {
+      "path": "tools/v41128-paired-benchmark.mjs",
+      "change": "added",
+      "before": null,
+      "after": "f5f76f1ea2c17713b6e80c409c7e23e7f155b2c66ebf93b041e3def8b1bb715e"
+    }
+  ]
+}

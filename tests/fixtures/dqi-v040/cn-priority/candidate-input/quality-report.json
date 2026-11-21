@@ -1,0 +1,207 @@
+{
+  "candidate_only": true,
+  "group_count": 40,
+  "database_records": 3559,
+  "distinct_domains": 2762,
+  "categories": {
+    "advertising": 1,
+    "analytics": 32,
+    "audio": 5,
+    "browser": 9,
+    "cloud-platform": 430,
+    "cloud-storage": 17,
+    "collaboration": 11,
+    "commerce-service": 1,
+    "device-services": 474,
+    "dns": 14,
+    "food-delivery": 12,
+    "games": 6,
+    "gaming-service": 216,
+    "infrastructure": 18,
+    "local-services": 1,
+    "logistics": 10,
+    "maps": 15,
+    "music": 40,
+    "search": 40,
+    "shopping": 7,
+    "short-video-service": 71,
+    "social": 12,
+    "streaming-service": 34,
+    "technology-provider": 2051,
+    "telemetry": 1,
+    "video": 31
+  },
+  "purposes": {
+    "unknown": 3559
+  },
+  "match_modes": {
+    "exact": 149,
+    "suffix": 3410
+  },
+  "evidence_kinds": {
+    "service": 3559
+  },
+  "overlap_domains_count": 797,
+  "overlap_examples": [
+    {
+      "domain": "17roco.com",
+      "service_count": 2
+    },
+    {
+      "domain": "1drv.com",
+      "service_count": 2
+    },
+    {
+      "domain": "1drv.ms",
+      "service_count": 2
+    },
+    {
+      "domain": "56xiniao.com",
+      "service_count": 2
+    },
+    {
+      "domain": "97ting.com",
+      "service_count": 2
+    },
+    {
+      "domain": "9xsecndns.cn",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.cn",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.co",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.link",
+      "service_count": 2
+    },
+    {
+      "domain": "a-map.vip",
+      "service_count": 2
+    },
+    {
+      "domain": "aaid.umeng.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acctdns.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acctdns.net",
+      "service_count": 2
+    },
+    {
+      "domain": "acjs.aliyun.com",
+      "service_count": 2
+    },
+    {
+      "domain": "acloudrender.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.api.3g.youku.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.api.mobile.youku.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.mobile.youku.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.qq.com",
+      "service_count": 2
+    },
+    {
+      "domain": "ad.tencentmusic.com",
+      "service_count": 2
+    },
+    {
+      "domain": "adash-emas.cn-hangzhou.aliyuncs.com",
+      "service_count": 2
+    },
+    {
+      "domain": "adash.man.aliyuncs.com",
+      "service_count": 2
+    },
+    {
+      "domain": "adashx.ut.amap.com",
+      "service_count": 2
+    },
+    {
+      "domain": "adashx.ut.ele.me",
+      "service_count": 2
+    },
+    {
+      "domain": "adashx.ut.youku.com",
+      "service_count": 2
+    }
+  ],
+  "imported_by_group": {
+    "alibaba": 460,
+    "aliyun": 88,
+    "aliyun-drive": 6,
+    "amap": 16,
+    "apple-update": 21,
+    "baidu": 131,
+    "bilibili": 53,
+    "bilibili-cdn": 14,
+    "bilibili-game": 6,
+    "cainiao": 10,
+    "dingtalk": 11,
+    "dnspod": 14,
+    "douyin": 71,
+    "eleme": 12,
+    "epicgames": 30,
+    "huawei": 345,
+    "iqiyi": 1,
+    "jd": 1,
+    "kugou": 19,
+    "kuwo": 3,
+    "meituan": 1,
+    "microsoft": 739,
+    "netease": 1,
+    "onedrive": 11,
+    "oppo": 45,
+    "pinduoduo": 7,
+    "qcloud": 357,
+    "sogou": 40,
+    "steam": 61,
+    "tencent": 699,
+    "tencent-games": 84,
+    "tencent-tme": 45,
+    "uc": 9,
+    "umeng": 32,
+    "vivo": 8,
+    "xbox": 41,
+    "xiaohongshu": 12,
+    "xiaomi": 76,
+    "ximalaya": 5,
+    "youku": 31
+  },
+  "limitations": [
+    "No real DNS data supplied: this is NOT real-device coverage.",
+    "Rules are service associations; categories are NOT observed activities.",
+    "Overlapping classifications are retained, NOT silently overwritten.",
+    "No safety inference from unknown/unmatched domains."
+  ],
+  "resolution_on_rule_domains": {
+    "taxonomy_sha256": "507eeebcfc56926cb331c769d6b5546840ab6fa386ae277767b51c6d36203092",
+    "checked_domain_count": 2762,
+    "total_rule_domain_count": 2762,
+    "all_rule_domains_checked": true,
+    "resolved": 2762,
+    "ambiguous": 0,
+    "unmatched": 0,
+    "multi_association_resolved": 799,
+    "ambiguous_examples": [],
+    "scope_note": "Only indicator hostnames, not real device DNS volume or classification accuracy."
+  }
+}

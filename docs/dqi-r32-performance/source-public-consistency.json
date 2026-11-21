@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "build": {
+    "version": "v4.11.27",
+    "candidate": "R3.2-candidate",
+    "buildRevision": "r32-ad5196e1adf1",
+    "uiRevision": "ad5196e1adf1",
+    "assets": {
+      "index.html": "e0726ffb072450f776c75e231359f9e919993774961506a01036cc80a5741bb2",
+      "assets/app-v4.11.27.js": "a130e69f6df50e523dc1c402955d273e605ce0fe66e6016501f7c809651179dc",
+      "assets/app-v4.11.27.css": "04321a0e24f75828a21844df3dee6f64c1baa53a8bb728731af12939290e2b74"
+    }
+  },
+  "clean_tree_rebuild_byte_equal": true,
+  "same_locked_dependencies": true,
+  "docker": "NOT TESTED"
+}

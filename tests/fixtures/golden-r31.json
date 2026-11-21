@@ -1,0 +1,2375 @@
+{
+  "format": "dqi-r31-golden-v1",
+  "review_date": "2026-11-01",
+  "review_type": "developer source-assisted expectations; NOT independent human-labelled household truth",
+  "positive_count": 158,
+  "negative_count": 71,
+  "precision_status": "NOT TESTED",
+  "freeze_policy": "Source-assisted preflight corrected 12 initial expectations; fixture then frozen for regression. Dev/holdout split is reproducible, NOT an independent blind accuracy experiment. No matching rules widened to pass fixture.",
+  "rows": [
+    {
+      "domain": "amap.com",
+      "status": "resolved",
+      "service": "Amap",
+      "entity_type": "app",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-001",
+      "split": "dev"
+    },
+    {
+      "domain": "gaode.com",
+      "status": "resolved",
+      "service": "Amap",
+      "entity_type": "app",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-002",
+      "split": "dev"
+    },
+    {
+      "domain": "amap.net",
+      "status": "resolved",
+      "service": "Amap",
+      "entity_type": "app",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-003",
+      "split": "dev"
+    },
+    {
+      "domain": "amapauto.com",
+      "status": "resolved",
+      "service": "Amap",
+      "entity_type": "app",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-004",
+      "split": "dev"
+    },
+    {
+      "domain": "autonavi.com",
+      "status": "resolved",
+      "service": "Amap",
+      "entity_type": "app",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-005",
+      "split": "dev"
+    },
+    {
+      "domain": "anav.com",
+      "status": "resolved",
+      "service": "Amap",
+      "entity_type": "app",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-006",
+      "split": "dev"
+    },
+    {
+      "domain": "youku.com",
+      "status": "resolved",
+      "service": "Youku",
+      "entity_type": "app",
+      "source_group": "youku",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-007",
+      "split": "dev"
+    },
+    {
+      "domain": "tudou.com",
+      "status": "resolved",
+      "service": "Youku",
+      "entity_type": "app",
+      "source_group": "youku",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-008",
+      "split": "holdout"
+    },
+    {
+      "domain": "soku.com",
+      "status": "resolved",
+      "service": "Youku",
+      "entity_type": "app",
+      "source_group": "youku",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-009",
+      "split": "holdout"
+    },
+    {
+      "domain": "kumiao.com",
+      "status": "resolved",
+      "service": "Youku",
+      "entity_type": "app",
+      "source_group": "youku",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-010",
+      "split": "dev"
+    },
+    {
+      "domain": "youku.tv",
+      "status": "resolved",
+      "service": "Youku",
+      "entity_type": "app",
+      "source_group": "youku",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-011",
+      "split": "dev"
+    },
+    {
+      "domain": "youkuplay.com",
+      "status": "resolved",
+      "service": "Youku",
+      "entity_type": "app",
+      "source_group": "youku",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-012",
+      "split": "holdout"
+    },
+    {
+      "domain": "dingtalk.com",
+      "status": "resolved",
+      "service": "DingTalk",
+      "entity_type": "app",
+      "source_group": "dingtalk",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-013",
+      "split": "dev"
+    },
+    {
+      "domain": "dingtalk.cn",
+      "status": "resolved",
+      "service": "DingTalk",
+      "entity_type": "app",
+      "source_group": "dingtalk",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-014",
+      "split": "dev"
+    },
+    {
+      "domain": "dingtalk.net",
+      "status": "resolved",
+      "service": "DingTalk",
+      "entity_type": "app",
+      "source_group": "dingtalk",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-015",
+      "split": "holdout"
+    },
+    {
+      "domain": "dingtalkapps.com",
+      "status": "resolved",
+      "service": "DingTalk",
+      "entity_type": "app",
+      "source_group": "dingtalk",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-016",
+      "split": "dev"
+    },
+    {
+      "domain": "laiwang.com",
+      "status": "resolved",
+      "service": "DingTalk",
+      "entity_type": "app",
+      "source_group": "dingtalk",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-017",
+      "split": "dev"
+    },
+    {
+      "domain": "ddurl.to",
+      "status": "resolved",
+      "service": "DingTalk",
+      "entity_type": "app",
+      "source_group": "dingtalk",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-018",
+      "split": "dev"
+    },
+    {
+      "domain": "ele.me",
+      "status": "resolved",
+      "service": "Ele.me",
+      "entity_type": "app",
+      "source_group": "eleme",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-019",
+      "split": "dev"
+    },
+    {
+      "domain": "ele.to",
+      "status": "resolved",
+      "service": "Ele.me",
+      "entity_type": "app",
+      "source_group": "eleme",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-020",
+      "split": "dev"
+    },
+    {
+      "domain": "eleme.cn",
+      "status": "resolved",
+      "service": "Ele.me",
+      "entity_type": "app",
+      "source_group": "eleme",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-021",
+      "split": "dev"
+    },
+    {
+      "domain": "eleme.io",
+      "status": "resolved",
+      "service": "Ele.me",
+      "entity_type": "app",
+      "source_group": "eleme",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-022",
+      "split": "holdout"
+    },
+    {
+      "domain": "elemecdn.com",
+      "status": "resolved",
+      "service": "Ele.me",
+      "entity_type": "app",
+      "source_group": "eleme",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-023",
+      "split": "holdout"
+    },
+    {
+      "domain": "elenet.me",
+      "status": "resolved",
+      "service": "Ele.me",
+      "entity_type": "app",
+      "source_group": "eleme",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-024",
+      "split": "dev"
+    },
+    {
+      "domain": "cainiao.com",
+      "status": "resolved",
+      "service": "Cainiao",
+      "entity_type": "service",
+      "source_group": "cainiao",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-025",
+      "split": "dev"
+    },
+    {
+      "domain": "cainiao.com.cn",
+      "status": "resolved",
+      "service": "Cainiao",
+      "entity_type": "service",
+      "source_group": "cainiao",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-026",
+      "split": "holdout"
+    },
+    {
+      "domain": "cainiao-inc.com",
+      "status": "resolved",
+      "service": "Cainiao",
+      "entity_type": "service",
+      "source_group": "cainiao",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-027",
+      "split": "holdout"
+    },
+    {
+      "domain": "cainiaoyizhan.com",
+      "status": "resolved",
+      "service": "Cainiao",
+      "entity_type": "service",
+      "source_group": "cainiao",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-028",
+      "split": "dev"
+    },
+    {
+      "domain": "danniao.com",
+      "status": "resolved",
+      "service": "Cainiao",
+      "entity_type": "service",
+      "source_group": "cainiao",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-029",
+      "split": "dev"
+    },
+    {
+      "domain": "guoguo-app.com",
+      "status": "resolved",
+      "service": "Cainiao",
+      "entity_type": "service",
+      "source_group": "cainiao",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-030",
+      "split": "holdout"
+    },
+    {
+      "domain": "aliyundrive.com",
+      "status": "resolved",
+      "service": "Aliyun Drive",
+      "entity_type": "app",
+      "source_group": "aliyun-drive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-031",
+      "split": "dev"
+    },
+    {
+      "domain": "alipan.com",
+      "status": "resolved",
+      "service": "Aliyun Drive",
+      "entity_type": "app",
+      "source_group": "aliyun-drive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-032",
+      "split": "dev"
+    },
+    {
+      "domain": "aliyundrive.net",
+      "status": "resolved",
+      "service": "Aliyun Drive",
+      "entity_type": "app",
+      "source_group": "aliyun-drive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-033",
+      "split": "holdout"
+    },
+    {
+      "domain": "aliyundrive.cloud",
+      "status": "resolved",
+      "service": "Aliyun Drive",
+      "entity_type": "app",
+      "source_group": "aliyun-drive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-034",
+      "split": "holdout"
+    },
+    {
+      "domain": "alicloudccp.com",
+      "status": "resolved",
+      "service": "Aliyun Drive",
+      "entity_type": "app",
+      "source_group": "aliyun-drive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-035",
+      "split": "dev"
+    },
+    {
+      "domain": "yunpan.aliyun.com",
+      "status": "resolved",
+      "service": "Aliyun Drive",
+      "entity_type": "app",
+      "source_group": "aliyun-drive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-036",
+      "split": "dev"
+    },
+    {
+      "domain": "uc.cn",
+      "status": "resolved",
+      "service": "UC Browser",
+      "entity_type": "app",
+      "source_group": "uc",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-037",
+      "split": "dev"
+    },
+    {
+      "domain": "uc123.com",
+      "status": "resolved",
+      "service": "UC Browser",
+      "entity_type": "app",
+      "source_group": "uc",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-038",
+      "split": "dev"
+    },
+    {
+      "domain": "ucfly.com",
+      "status": "resolved",
+      "service": "UC Browser",
+      "entity_type": "app",
+      "source_group": "uc",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-039",
+      "split": "dev"
+    },
+    {
+      "domain": "ucweb.com",
+      "status": "resolved",
+      "service": "UC Browser",
+      "entity_type": "app",
+      "source_group": "uc",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-040",
+      "split": "dev"
+    },
+    {
+      "domain": "umeng.com",
+      "status": "resolved",
+      "service": "Umeng",
+      "entity_type": "analytics",
+      "source_group": "umeng",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-041",
+      "split": "holdout"
+    },
+    {
+      "domain": "cnzz.com",
+      "status": "resolved",
+      "service": "Umeng",
+      "entity_type": "analytics",
+      "source_group": "umeng",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-042",
+      "split": "holdout"
+    },
+    {
+      "domain": "umengcloud.com",
+      "status": "resolved",
+      "service": "Umeng",
+      "entity_type": "analytics",
+      "source_group": "umeng",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-043",
+      "split": "holdout"
+    },
+    {
+      "domain": "umtrack.com",
+      "status": "resolved",
+      "service": "Umeng",
+      "entity_type": "analytics",
+      "source_group": "umeng",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-044",
+      "split": "dev"
+    },
+    {
+      "domain": "kugou.com",
+      "status": "resolved",
+      "service": "Kugou",
+      "entity_type": "app",
+      "source_group": "kugou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-045",
+      "split": "dev"
+    },
+    {
+      "domain": "kugoo.com",
+      "status": "resolved",
+      "service": "Kugou",
+      "entity_type": "app",
+      "source_group": "kugou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-046",
+      "split": "holdout"
+    },
+    {
+      "domain": "kugou.net",
+      "status": "resolved",
+      "service": "Kugou",
+      "entity_type": "app",
+      "source_group": "kugou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-047",
+      "split": "dev"
+    },
+    {
+      "domain": "kgimg.com",
+      "status": "resolved",
+      "service": "Kugou",
+      "entity_type": "app",
+      "source_group": "kugou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-048",
+      "split": "holdout"
+    },
+    {
+      "domain": "kuwo.cn",
+      "status": "resolved",
+      "service": "Kuwo",
+      "entity_type": "app",
+      "source_group": "kuwo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-049",
+      "split": "holdout"
+    },
+    {
+      "domain": "koowo.com",
+      "status": "resolved",
+      "service": "Kuwo",
+      "entity_type": "app",
+      "source_group": "kuwo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-050",
+      "split": "dev"
+    },
+    {
+      "domain": "koowo.cn",
+      "status": "resolved",
+      "service": "Kuwo",
+      "entity_type": "app",
+      "source_group": "kuwo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-051",
+      "split": "dev"
+    },
+    {
+      "domain": "sogou.com",
+      "status": "resolved",
+      "service": "Sogou",
+      "entity_type": "service",
+      "source_group": "sogou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-052",
+      "split": "dev"
+    },
+    {
+      "domain": "sogou.cn",
+      "status": "resolved",
+      "service": "Sogou",
+      "entity_type": "service",
+      "source_group": "sogou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-053",
+      "split": "dev"
+    },
+    {
+      "domain": "sogoucdn.com",
+      "status": "resolved",
+      "service": "Sogou",
+      "entity_type": "service",
+      "source_group": "sogou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-054",
+      "split": "dev"
+    },
+    {
+      "domain": "pinyin.cn",
+      "status": "resolved",
+      "service": "Sogou",
+      "entity_type": "service",
+      "source_group": "sogou",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-055",
+      "split": "dev"
+    },
+    {
+      "domain": "ximalaya.com",
+      "status": "resolved",
+      "service": "Ximalaya",
+      "entity_type": "app",
+      "source_group": "ximalaya",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-056",
+      "split": "dev"
+    },
+    {
+      "domain": "xmcdn.com",
+      "status": "resolved",
+      "service": "Ximalaya",
+      "entity_type": "app",
+      "source_group": "ximalaya",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-057",
+      "split": "dev"
+    },
+    {
+      "domain": "dnspod.cn",
+      "status": "resolved",
+      "service": "DNSPod",
+      "entity_type": "dns",
+      "source_group": "dnspod",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-058",
+      "split": "holdout"
+    },
+    {
+      "domain": "dnspod.com",
+      "status": "resolved",
+      "service": "DNSPod",
+      "entity_type": "dns",
+      "source_group": "dnspod",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-059",
+      "split": "dev"
+    },
+    {
+      "domain": "dns.pub",
+      "status": "resolved",
+      "service": "DNSPod",
+      "entity_type": "dns",
+      "source_group": "dnspod",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-060",
+      "split": "dev"
+    },
+    {
+      "domain": "doh.pub",
+      "status": "resolved",
+      "service": "DNSPod",
+      "entity_type": "dns",
+      "source_group": "dnspod",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-061",
+      "split": "holdout"
+    },
+    {
+      "domain": "dot.pub",
+      "status": "resolved",
+      "service": "DNSPod",
+      "entity_type": "dns",
+      "source_group": "dnspod",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-062",
+      "split": "dev"
+    },
+    {
+      "domain": "bilibili.com",
+      "status": "resolved",
+      "service": "Bilibili",
+      "entity_type": "app",
+      "source_group": "bilibili",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-063",
+      "split": "holdout"
+    },
+    {
+      "domain": "b23.tv",
+      "status": "resolved",
+      "service": "Bilibili",
+      "entity_type": "app",
+      "source_group": "bilibili",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-064",
+      "split": "dev"
+    },
+    {
+      "domain": "biliapi.com",
+      "status": "resolved",
+      "service": "Bilibili",
+      "entity_type": "app",
+      "source_group": "bilibili",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-065",
+      "split": "holdout"
+    },
+    {
+      "domain": "biliapi.net",
+      "status": "resolved",
+      "service": "Bilibili",
+      "entity_type": "app",
+      "source_group": "bilibili",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-066",
+      "split": "dev"
+    },
+    {
+      "domain": "biliimg.com",
+      "status": "resolved",
+      "service": "Bilibili CDN",
+      "entity_type": "cdn",
+      "source_group": "bilibili-cdn",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-067",
+      "split": "dev"
+    },
+    {
+      "domain": "hdslb.com",
+      "status": "resolved",
+      "service": "Bilibili CDN",
+      "entity_type": "cdn",
+      "source_group": "bilibili-cdn",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-068",
+      "split": "dev"
+    },
+    {
+      "domain": "bilivideo.com",
+      "status": "resolved",
+      "service": "Bilibili CDN",
+      "entity_type": "cdn",
+      "source_group": "bilibili-cdn",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-069",
+      "split": "dev"
+    },
+    {
+      "domain": "bilicdn1.com",
+      "status": "resolved",
+      "service": "Bilibili CDN",
+      "entity_type": "cdn",
+      "source_group": "bilibili-cdn",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-070",
+      "split": "dev"
+    },
+    {
+      "domain": "biligame.com",
+      "status": "resolved",
+      "service": "Bilibili Games",
+      "entity_type": "service",
+      "source_group": "bilibili-game",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-071",
+      "split": "dev"
+    },
+    {
+      "domain": "biligame.net",
+      "status": "resolved",
+      "service": "Bilibili Games",
+      "entity_type": "service",
+      "source_group": "bilibili-game",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-072",
+      "split": "dev"
+    },
+    {
+      "domain": "bilibiligame.cn",
+      "status": "resolved",
+      "service": "Bilibili Games",
+      "entity_type": "service",
+      "source_group": "bilibili-game",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-073",
+      "split": "holdout"
+    },
+    {
+      "domain": "douyin.com",
+      "status": "resolved",
+      "service": "Douyin",
+      "entity_type": "app",
+      "source_group": "douyin",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-074",
+      "split": "holdout"
+    },
+    {
+      "domain": "amemv.com",
+      "status": "resolved",
+      "service": "Douyin",
+      "entity_type": "app",
+      "source_group": "douyin",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-075",
+      "split": "dev"
+    },
+    {
+      "domain": "douyincdn.com",
+      "status": "resolved",
+      "service": "Douyin",
+      "entity_type": "app",
+      "source_group": "douyin",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-076",
+      "split": "holdout"
+    },
+    {
+      "domain": "douyinpic.com",
+      "status": "resolved",
+      "service": "Douyin",
+      "entity_type": "app",
+      "source_group": "douyin",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-077",
+      "split": "dev"
+    },
+    {
+      "domain": "jd.com",
+      "status": "resolved",
+      "service": "JD",
+      "entity_type": "app",
+      "source_group": "jd",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-078",
+      "split": "dev"
+    },
+    {
+      "domain": "360buy.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "jd",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-079",
+      "split": "holdout"
+    },
+    {
+      "domain": "360buyimg.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "jd",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-080",
+      "split": "holdout"
+    },
+    {
+      "domain": "jingdong.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "jd",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-081",
+      "split": "dev"
+    },
+    {
+      "domain": "alipay.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "source_group": "alibaba",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-082",
+      "split": "dev"
+    },
+    {
+      "domain": "taobao.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "source_group": "alibaba",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-083",
+      "split": "holdout"
+    },
+    {
+      "domain": "tmall.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "source_group": "alibaba",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-084",
+      "split": "dev"
+    },
+    {
+      "domain": "alibaba.com",
+      "status": "resolved",
+      "service": "Alibaba",
+      "entity_type": "provider",
+      "source_group": "alibaba",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-085",
+      "split": "holdout"
+    },
+    {
+      "domain": "map.qq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-086",
+      "split": "holdout"
+    },
+    {
+      "domain": "weixin.qq.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-087",
+      "split": "dev"
+    },
+    {
+      "domain": "servicewechat.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-088",
+      "split": "dev"
+    },
+    {
+      "domain": "cloud.tencent.com",
+      "status": "resolved",
+      "service": "Tencent",
+      "entity_type": "provider",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-089",
+      "split": "dev"
+    },
+    {
+      "domain": "wegame.com",
+      "status": "resolved",
+      "service": "Tencent Games",
+      "entity_type": "provider",
+      "source_group": "tencent",
+      "review_basis": "Pinned tencent-games group; provider portfolio, no specific App inference",
+      "id": "R31-090",
+      "split": "dev"
+    },
+    {
+      "domain": "music.163.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "netease",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-091",
+      "split": "dev"
+    },
+    {
+      "domain": "163.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "netease",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-092",
+      "split": "dev"
+    },
+    {
+      "domain": "126.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "netease",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-093",
+      "split": "dev"
+    },
+    {
+      "domain": "163mail.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "netease",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-094",
+      "split": "dev"
+    },
+    {
+      "domain": "baidu.com",
+      "status": "resolved",
+      "service": "Baidu",
+      "entity_type": "provider",
+      "source_group": "baidu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-095",
+      "split": "holdout"
+    },
+    {
+      "domain": "baidu.cn",
+      "status": "resolved",
+      "service": "Baidu",
+      "entity_type": "provider",
+      "source_group": "baidu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-096",
+      "split": "holdout"
+    },
+    {
+      "domain": "baidupcs.com",
+      "status": "resolved",
+      "service": "Baidu",
+      "entity_type": "provider",
+      "source_group": "baidu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-097",
+      "split": "dev"
+    },
+    {
+      "domain": "baidustatic.com",
+      "status": "resolved",
+      "service": "Baidu",
+      "entity_type": "provider",
+      "source_group": "baidu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-098",
+      "split": "dev"
+    },
+    {
+      "domain": "mi.com",
+      "status": "resolved",
+      "service": "Xiaomi",
+      "entity_type": "provider",
+      "source_group": "xiaomi",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-099",
+      "split": "holdout"
+    },
+    {
+      "domain": "xiaomi.com",
+      "status": "resolved",
+      "service": "Xiaomi",
+      "entity_type": "provider",
+      "source_group": "xiaomi",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-100",
+      "split": "dev"
+    },
+    {
+      "domain": "miui.com",
+      "status": "resolved",
+      "service": "Xiaomi",
+      "entity_type": "provider",
+      "source_group": "xiaomi",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-101",
+      "split": "holdout"
+    },
+    {
+      "domain": "miwifi.com",
+      "status": "resolved",
+      "service": "Xiaomi",
+      "entity_type": "provider",
+      "source_group": "xiaomi",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-102",
+      "split": "holdout"
+    },
+    {
+      "domain": "huawei.com",
+      "status": "resolved",
+      "service": "Huawei",
+      "entity_type": "provider",
+      "source_group": "huawei",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-103",
+      "split": "dev"
+    },
+    {
+      "domain": "hicloud.com",
+      "status": "resolved",
+      "service": "Huawei",
+      "entity_type": "provider",
+      "source_group": "huawei",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-104",
+      "split": "dev"
+    },
+    {
+      "domain": "dbank.com",
+      "status": "resolved",
+      "service": "Huawei",
+      "entity_type": "provider",
+      "source_group": "huawei",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-105",
+      "split": "dev"
+    },
+    {
+      "domain": "dbankcdn.com",
+      "status": "resolved",
+      "service": "Huawei",
+      "entity_type": "provider",
+      "source_group": "huawei",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-106",
+      "split": "dev"
+    },
+    {
+      "domain": "oppo.com",
+      "status": "resolved",
+      "service": "OPPO",
+      "entity_type": "provider",
+      "source_group": "oppo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-107",
+      "split": "dev"
+    },
+    {
+      "domain": "heytap.com",
+      "status": "resolved",
+      "service": "OPPO",
+      "entity_type": "provider",
+      "source_group": "oppo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-108",
+      "split": "dev"
+    },
+    {
+      "domain": "coloros.com",
+      "status": "resolved",
+      "service": "OPPO",
+      "entity_type": "provider",
+      "source_group": "oppo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-109",
+      "split": "holdout"
+    },
+    {
+      "domain": "vivo.com",
+      "status": "resolved",
+      "service": "vivo",
+      "entity_type": "provider",
+      "source_group": "vivo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-110",
+      "split": "holdout"
+    },
+    {
+      "domain": "iqoo.com",
+      "status": "resolved",
+      "service": "vivo",
+      "entity_type": "provider",
+      "source_group": "vivo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-111",
+      "split": "dev"
+    },
+    {
+      "domain": "vivo.cn",
+      "status": "resolved",
+      "service": "vivo",
+      "entity_type": "provider",
+      "source_group": "vivo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-112",
+      "split": "holdout"
+    },
+    {
+      "domain": "xiaohongshu.com",
+      "status": "resolved",
+      "service": "Xiaohongshu",
+      "entity_type": "app",
+      "source_group": "xiaohongshu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-113",
+      "split": "holdout"
+    },
+    {
+      "domain": "xhslink.com",
+      "status": "resolved",
+      "service": "Xiaohongshu",
+      "entity_type": "app",
+      "source_group": "xiaohongshu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-114",
+      "split": "dev"
+    },
+    {
+      "domain": "rednote.com",
+      "status": "resolved",
+      "service": "Xiaohongshu",
+      "entity_type": "app",
+      "source_group": "xiaohongshu",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-115",
+      "split": "dev"
+    },
+    {
+      "domain": "pinduoduo.com",
+      "status": "resolved",
+      "service": "Pinduoduo",
+      "entity_type": "app",
+      "source_group": "pinduoduo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-116",
+      "split": "holdout"
+    },
+    {
+      "domain": "yangkeduo.com",
+      "status": "resolved",
+      "service": "Pinduoduo",
+      "entity_type": "app",
+      "source_group": "pinduoduo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-117",
+      "split": "dev"
+    },
+    {
+      "domain": "pddpic.com",
+      "status": "resolved",
+      "service": "Pinduoduo",
+      "entity_type": "app",
+      "source_group": "pinduoduo",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-118",
+      "split": "dev"
+    },
+    {
+      "domain": "meituan.com",
+      "status": "resolved",
+      "service": "Meituan",
+      "entity_type": "app",
+      "source_group": "meituan",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-119",
+      "split": "holdout"
+    },
+    {
+      "domain": "dianping.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "meituan",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-120",
+      "split": "holdout"
+    },
+    {
+      "domain": "meituan.net",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "meituan",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-121",
+      "split": "holdout"
+    },
+    {
+      "domain": "iqiyi.com",
+      "status": "resolved",
+      "service": "iQIYI",
+      "entity_type": "app",
+      "source_group": "iqiyi",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-122",
+      "split": "dev"
+    },
+    {
+      "domain": "qiyi.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "iqiyi",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-123",
+      "split": "dev"
+    },
+    {
+      "domain": "iqiyipic.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": "iqiyi",
+      "review_basis": "R3 restricted import policy: unsupported apex/subdomain remains unmatched",
+      "id": "R31-124",
+      "split": "dev"
+    },
+    {
+      "domain": "mesu.apple.com",
+      "status": "resolved",
+      "service": "Apple",
+      "entity_type": "system-update",
+      "source_group": "apple-update",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-125",
+      "split": "holdout"
+    },
+    {
+      "domain": "swcdn.apple.com",
+      "status": "resolved",
+      "service": "Apple",
+      "entity_type": "system-update",
+      "source_group": "apple-update",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-126",
+      "split": "holdout"
+    },
+    {
+      "domain": "gdmf.apple.com",
+      "status": "resolved",
+      "service": "Apple",
+      "entity_type": "system-update",
+      "source_group": "apple-update",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-127",
+      "split": "dev"
+    },
+    {
+      "domain": "microsoft.com",
+      "status": "resolved",
+      "service": "Microsoft",
+      "entity_type": "provider",
+      "source_group": "microsoft",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-128",
+      "split": "dev"
+    },
+    {
+      "domain": "office.com",
+      "status": "resolved",
+      "service": "Microsoft",
+      "entity_type": "provider",
+      "source_group": "microsoft",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-129",
+      "split": "dev"
+    },
+    {
+      "domain": "windows.com",
+      "status": "resolved",
+      "service": "Microsoft",
+      "entity_type": "provider",
+      "source_group": "microsoft",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-130",
+      "split": "dev"
+    },
+    {
+      "domain": "onedrive.com",
+      "status": "resolved",
+      "service": "OneDrive",
+      "entity_type": "app",
+      "source_group": "onedrive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-131",
+      "split": "dev"
+    },
+    {
+      "domain": "onedrive.live.com",
+      "status": "resolved",
+      "service": "OneDrive",
+      "entity_type": "app",
+      "source_group": "onedrive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-132",
+      "split": "holdout"
+    },
+    {
+      "domain": "1drv.ms",
+      "status": "resolved",
+      "service": "OneDrive",
+      "entity_type": "app",
+      "source_group": "onedrive",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-133",
+      "split": "dev"
+    },
+    {
+      "domain": "steamcommunity.com",
+      "status": "resolved",
+      "service": "Steam",
+      "entity_type": "app",
+      "source_group": "steam",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-134",
+      "split": "dev"
+    },
+    {
+      "domain": "steampowered.com",
+      "status": "resolved",
+      "service": "Steam",
+      "entity_type": "app",
+      "source_group": "steam",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-135",
+      "split": "holdout"
+    },
+    {
+      "domain": "steamstatic.com",
+      "status": "resolved",
+      "service": "Steam",
+      "entity_type": "app",
+      "source_group": "steam",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-136",
+      "split": "dev"
+    },
+    {
+      "domain": "epicgames.com",
+      "status": "resolved",
+      "service": "Epic Games",
+      "entity_type": "app",
+      "source_group": "epicgames",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-137",
+      "split": "holdout"
+    },
+    {
+      "domain": "fortnite.com",
+      "status": "resolved",
+      "service": "Epic Games",
+      "entity_type": "app",
+      "source_group": "epicgames",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-138",
+      "split": "holdout"
+    },
+    {
+      "domain": "easyanticheat.net",
+      "status": "resolved",
+      "service": "Epic Games",
+      "entity_type": "app",
+      "source_group": "epicgames",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-139",
+      "split": "dev"
+    },
+    {
+      "domain": "xbox.com",
+      "status": "resolved",
+      "service": "Xbox",
+      "entity_type": "app",
+      "source_group": "xbox",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-140",
+      "split": "dev"
+    },
+    {
+      "domain": "xboxlive.com",
+      "status": "resolved",
+      "service": "Xbox",
+      "entity_type": "app",
+      "source_group": "xbox",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-141",
+      "split": "holdout"
+    },
+    {
+      "domain": "gamepass.com",
+      "status": "resolved",
+      "service": "Xbox",
+      "entity_type": "app",
+      "source_group": "xbox",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-142",
+      "split": "dev"
+    },
+    {
+      "domain": "alicdn.com",
+      "status": "resolved",
+      "service": "Alibaba CDN",
+      "entity_type": "cdn",
+      "source_group": "aliyun",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-143",
+      "split": "dev"
+    },
+    {
+      "domain": "qpic.cn",
+      "status": "resolved",
+      "service": "Tencent CDN",
+      "entity_type": "cdn",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-144",
+      "split": "holdout"
+    },
+    {
+      "domain": "qlogo.cn",
+      "status": "resolved",
+      "service": "Tencent CDN",
+      "entity_type": "cdn",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-145",
+      "split": "dev"
+    },
+    {
+      "domain": "gtimg.com",
+      "status": "resolved",
+      "service": "Tencent CDN",
+      "entity_type": "cdn",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-146",
+      "split": "dev"
+    },
+    {
+      "domain": "ad.qq.com",
+      "status": "resolved",
+      "service": "Tencent Advertising",
+      "entity_type": "advertising",
+      "source_group": "tencent",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-147",
+      "split": "dev"
+    },
+    {
+      "domain": "logs.amap.com",
+      "status": "resolved",
+      "service": "Amap Telemetry",
+      "entity_type": "telemetry",
+      "source_group": "amap",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-148",
+      "split": "holdout"
+    },
+    {
+      "domain": "youtube.com",
+      "status": "resolved",
+      "service": "YouTube",
+      "entity_type": "app",
+      "source_group": "youtube",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-149",
+      "split": "dev"
+    },
+    {
+      "domain": "youtu.be",
+      "status": "resolved",
+      "service": "YouTube",
+      "entity_type": "app",
+      "source_group": "youtube",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-150",
+      "split": "holdout"
+    },
+    {
+      "domain": "googlevideo.com",
+      "status": "resolved",
+      "service": "YouTube",
+      "entity_type": "app",
+      "source_group": "youtube",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-151",
+      "split": "dev"
+    },
+    {
+      "domain": "netflix.com",
+      "status": "resolved",
+      "service": "Netflix",
+      "entity_type": "app",
+      "source_group": "netflix",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-152",
+      "split": "dev"
+    },
+    {
+      "domain": "nflxvideo.net",
+      "status": "resolved",
+      "service": "Netflix",
+      "entity_type": "app",
+      "source_group": "netflix",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-153",
+      "split": "dev"
+    },
+    {
+      "domain": "fast.com",
+      "status": "resolved",
+      "service": "Netflix",
+      "entity_type": "app",
+      "source_group": "netflix",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-154",
+      "split": "dev"
+    },
+    {
+      "domain": "spotify.com",
+      "status": "resolved",
+      "service": "Spotify",
+      "entity_type": "app",
+      "source_group": "spotify",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-155",
+      "split": "dev"
+    },
+    {
+      "domain": "scdn.co",
+      "status": "resolved",
+      "service": "Spotify",
+      "entity_type": "app",
+      "source_group": "spotify",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-156",
+      "split": "dev"
+    },
+    {
+      "domain": "spotifycdn.com",
+      "status": "resolved",
+      "service": "Spotify",
+      "entity_type": "app",
+      "source_group": "spotify",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-157",
+      "split": "holdout"
+    },
+    {
+      "domain": "discord.com",
+      "status": "resolved",
+      "service": "Discord",
+      "entity_type": "app",
+      "source_group": "discord",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-158",
+      "split": "holdout"
+    },
+    {
+      "domain": "discord.gg",
+      "status": "resolved",
+      "service": "Discord",
+      "entity_type": "app",
+      "source_group": "discord",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-159",
+      "split": "dev"
+    },
+    {
+      "domain": "telegram.org",
+      "status": "resolved",
+      "service": "Telegram",
+      "entity_type": "app",
+      "source_group": "telegram",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-160",
+      "split": "dev"
+    },
+    {
+      "domain": "t.me",
+      "status": "resolved",
+      "service": "Telegram",
+      "entity_type": "app",
+      "source_group": "telegram",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-161",
+      "split": "dev"
+    },
+    {
+      "domain": "zoom.us",
+      "status": "resolved",
+      "service": "Zoom",
+      "entity_type": "app",
+      "source_group": "zoom",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-162",
+      "split": "holdout"
+    },
+    {
+      "domain": "zoom.com",
+      "status": "resolved",
+      "service": "Zoom",
+      "entity_type": "app",
+      "source_group": "zoom",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-163",
+      "split": "dev"
+    },
+    {
+      "domain": "play.google.com",
+      "status": "resolved",
+      "service": "Google Play",
+      "entity_type": "app",
+      "source_group": "google-play",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-164",
+      "split": "dev"
+    },
+    {
+      "domain": "play.googleapis.com",
+      "status": "resolved",
+      "service": "Google Play",
+      "entity_type": "app",
+      "source_group": "google-play",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-165",
+      "split": "dev"
+    },
+    {
+      "domain": "aliyun.com",
+      "status": "resolved",
+      "service": "Alibaba Cloud",
+      "entity_type": "cloud",
+      "source_group": "aliyun",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-166",
+      "split": "dev"
+    },
+    {
+      "domain": "alicloudapi.com",
+      "status": "resolved",
+      "service": "Alibaba Cloud",
+      "entity_type": "cloud",
+      "source_group": "aliyun",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-167",
+      "split": "dev"
+    },
+    {
+      "domain": "myqcloud.com",
+      "status": "resolved",
+      "service": "Tencent Cloud",
+      "entity_type": "cloud",
+      "source_group": "qcloud",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-168",
+      "split": "dev"
+    },
+    {
+      "domain": "qcloud.com",
+      "status": "resolved",
+      "service": "Tencent Cloud",
+      "entity_type": "cloud",
+      "source_group": "qcloud",
+      "review_basis": "Pinned source membership + explicit role review; association only",
+      "id": "R31-169",
+      "split": "dev"
+    },
+    {
+      "domain": "api.m.jd.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-170",
+      "split": "dev"
+    },
+    {
+      "domain": "m.jd.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-171",
+      "split": "dev"
+    },
+    {
+      "domain": "weibo.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-172",
+      "split": "holdout"
+    },
+    {
+      "domain": "example.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-173",
+      "split": "holdout"
+    },
+    {
+      "domain": "example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-174",
+      "split": "dev"
+    },
+    {
+      "domain": "notamap.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-175",
+      "split": "dev"
+    },
+    {
+      "domain": "evilyouku.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-176",
+      "split": "holdout"
+    },
+    {
+      "domain": "amap.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-177",
+      "split": "dev"
+    },
+    {
+      "domain": "youku.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-178",
+      "split": "dev"
+    },
+    {
+      "domain": "taobao.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-179",
+      "split": "dev"
+    },
+    {
+      "domain": "qq.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-180",
+      "split": "dev"
+    },
+    {
+      "domain": "jd.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-181",
+      "split": "holdout"
+    },
+    {
+      "domain": "alicdn.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-182",
+      "split": "holdout"
+    },
+    {
+      "domain": "bilibili.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-183",
+      "split": "dev"
+    },
+    {
+      "domain": "huawei.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-184",
+      "split": "holdout"
+    },
+    {
+      "domain": "music.163.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-185",
+      "split": "dev"
+    },
+    {
+      "domain": "steamcommunity.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-186",
+      "split": "dev"
+    },
+    {
+      "domain": "cloud.tencent.com.evil.example",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-187",
+      "split": "dev"
+    },
+    {
+      "domain": "notdingtalk.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-188",
+      "split": "holdout"
+    },
+    {
+      "domain": "notalipay.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-189",
+      "split": "dev"
+    },
+    {
+      "domain": "notjd.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-190",
+      "split": "dev"
+    },
+    {
+      "domain": "jd.co",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-191",
+      "split": "dev"
+    },
+    {
+      "domain": "jd.comm",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-192",
+      "split": "dev"
+    },
+    {
+      "domain": "amap.comm",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-193",
+      "split": "dev"
+    },
+    {
+      "domain": "dnspod.comm",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-194",
+      "split": "dev"
+    },
+    {
+      "domain": "tencent.comm",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-195",
+      "split": "holdout"
+    },
+    {
+      "domain": "notmi.com",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-196",
+      "split": "dev"
+    },
+    {
+      "domain": "bad..example",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-197",
+      "split": "dev"
+    },
+    {
+      "domain": "bad name",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-198",
+      "split": "dev"
+    },
+    {
+      "domain": "https://amap.com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-199",
+      "split": "dev"
+    },
+    {
+      "domain": "user@qq.com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-200",
+      "split": "holdout"
+    },
+    {
+      "domain": "amap.com/path",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-201",
+      "split": "dev"
+    },
+    {
+      "domain": "*.qq.com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-202",
+      "split": "dev"
+    },
+    {
+      "domain": "127.0.0.1",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-203",
+      "split": "holdout"
+    },
+    {
+      "domain": "::1",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-204",
+      "split": "dev"
+    },
+    {
+      "domain": "localhost",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-205",
+      "split": "holdout"
+    },
+    {
+      "domain": "_dns._udp.example.org",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-206",
+      "split": "dev"
+    },
+    {
+      "domain": "",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-207",
+      "split": "dev"
+    },
+    {
+      "domain": "com",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-208",
+      "split": "holdout"
+    },
+    {
+      "domain": "cn",
+      "status": "invalid",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-209",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-0.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-210",
+      "split": "holdout"
+    },
+    {
+      "domain": "negative-1.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-211",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-2.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-212",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-3.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-213",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-4.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-214",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-5.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-215",
+      "split": "holdout"
+    },
+    {
+      "domain": "negative-6.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-216",
+      "split": "holdout"
+    },
+    {
+      "domain": "negative-7.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-217",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-8.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-218",
+      "split": "holdout"
+    },
+    {
+      "domain": "negative-9.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-219",
+      "split": "holdout"
+    },
+    {
+      "domain": "negative-10.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-220",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-11.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-221",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-12.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-222",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-13.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-223",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-14.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-224",
+      "split": "holdout"
+    },
+    {
+      "domain": "negative-15.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-225",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-16.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-226",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-17.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-227",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-18.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-228",
+      "split": "dev"
+    },
+    {
+      "domain": "negative-19.example.org",
+      "status": "unmatched",
+      "service": null,
+      "entity_type": null,
+      "source_group": null,
+      "review_basis": "Boundary/invalid/unmapped negative; no parent-platform inference",
+      "id": "R31-229",
+      "split": "holdout"
+    }
+  ],
+  "preflight_corrections": [
+    {
+      "domain": "360buy.com",
+      "before": "JD",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "360buyimg.com",
+      "before": "JD",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "jingdong.com",
+      "before": "JD",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "wegame.com",
+      "before": "Tencent",
+      "after": "Tencent Games",
+      "reason": "Explicit pre-existing child taxonomy; still provider"
+    },
+    {
+      "domain": "music.163.com",
+      "before": "NetEase",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "163.com",
+      "before": "NetEase",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "126.com",
+      "before": "NetEase",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "163mail.com",
+      "before": "NetEase",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "dianping.com",
+      "before": "Meituan",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "meituan.net",
+      "before": "Meituan",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "qiyi.com",
+      "before": "iQIYI",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    },
+    {
+      "domain": "iqiyipic.com",
+      "before": "iQIYI",
+      "after": "unmatched",
+      "reason": "Existing R3 restricted group allow-list, deliberately NOT widened. Source membership alone is not import permission."
+    }
+  ]
+}

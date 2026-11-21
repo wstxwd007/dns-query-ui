@@ -1,0 +1,7 @@
+# One-off, offline SQLite classifier. Never mount the DNS Query UI /data volume.
+FROM python:3.12-slim
+WORKDIR /app
+COPY tools/dqi-compare.py tools/dqi-approved-v033.json ./tools/
+COPY tools/dqi-local ./tools/dqi-local
+ENV PYTHONDONTWRITEBYTECODE=1
+ENTRYPOINT ["python", "-B", "/app/tools/dqi-compare.py"]

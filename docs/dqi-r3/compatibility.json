@@ -1,0 +1,66 @@
+{
+  "server.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "d9d3a06dec0f0f9542f07eb83c247085da551fec76790255fa381da1131469d6"
+  },
+  "behavior-analytics.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "d801b41af08c58ed74a4fd00948c9c053f626fc87de70145ba3f893b0ee17db0"
+  },
+  "domain-intelligence.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "3ae325eaac285360a45b9bb1d85e37cb9e809513484143b25d41cc20ee87eb8f"
+  },
+  "domain-learning.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "f00bc0e624910d682db67162c34f08a435e9ba8edda5ed05e931514c8e4ccb92"
+  },
+  "diagnostic-rules.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "6a0644672afa23ee225dbc34e8f4bbfc5450538a0f395afba1d6c9ca1598bbf1"
+  },
+  "duck-log-store.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "4b2c95c6931a87ebdd6d66e063704beb1ae37d7e90f72b2c1f1759ef7d8bab8c"
+  },
+  "log-worker.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "1e488d5d3e22ee05bf035e8a9440ade28118fa6bacc1d41cd2cd25633841b335"
+  },
+  "log-worker-client.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "7b949af9cf59f567d21f708232507e85c6f7f8a92a9736e739a4c11e1ba0cd70"
+  },
+  "dashboard-snapshot-query.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "dcb6a16a5f9fb3f22e30e8e02a68f74c64a14885249abf26877b9ffc9a8ad09a"
+  },
+  "dashboard-trend-query.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "f97b30c21072201b931bd9df67b17c52ed7081e2ba2c537e14c688c00044e026"
+  },
+  "src/components/Dashboard.svelte": {
+    "byte_identical_to_r2": true,
+    "sha256": "0c5acd71154ed06edb9614175a648ca941d2e08cd0caba548f8e3557f2162edf"
+  },
+  "src/lib/navigation.ts": {
+    "byte_identical_to_r2": true,
+    "sha256": "6b46c7115468a31928a5a2c28b7361cef1398ccf96de8d46749faa2c6d852821"
+  },
+  "dqi-readonly-adapter.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "65006682ade33f1df6482026f0bd7c261eca4602ab2fcd92ce92042a47d19a0f"
+  },
+  "dqi-trust.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "7af0ffd029f657604e6d3f022910afa8748ebc3446cb46f5f145a6c20c0f8dea"
+  },
+  "dqi-reader-worker.mjs": {
+    "byte_identical_to_r2": true,
+    "sha256": "bc9c2b166125e1aabb8d7443e9218b3045f3ab95d60b9c8002899ef2cab777ca"
+  },
+  "package-lock.json": {
+    "byte_identical_to_r2": true,
+    "sha256": "6e0e5c09a9479beec92118639d4a876aad4fb86d36028acded39b8b9915920c9"
+  }
+}

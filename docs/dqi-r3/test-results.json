@@ -1,0 +1,103 @@
+{
+  "release": "4.11.27-dqi-github-r3-candidate",
+  "date": "2026-10-31",
+  "baseline_source_sha256": "0a23618f4f79e1329beac94085320247e9a6f18d42aec027e61745f89ffa3739",
+  "handoff_sha256": "90518ce00d9b774ffd5ccf1491a7042316f677c612c1af616157a86c81de6445",
+  "results": {
+    "baseline_npm_test": {
+      "status": "FAIL_INHERITED",
+      "total": 152,
+      "pass": 151,
+      "fail": 1,
+      "reason": "R2 settings copy changed, old R1 text assertion was not updated"
+    },
+    "r3_npm_test": {
+      "status": "PASS",
+      "total": 162,
+      "pass": 162,
+      "fail": 0,
+      "skip": 0
+    },
+    "frontend_build": {
+      "status": "PASS"
+    },
+    "verify_release": {
+      "status": "PASS"
+    },
+    "python_regression": {
+      "status": "PASS",
+      "total": 6
+    },
+    "python_oracle_recreation": {
+      "status": "PASS",
+      "samples": 1861
+    },
+    "protected_core_and_lockfile": {
+      "status": "PASS",
+      "unchanged_files": 16
+    },
+    "synthetic_archive_benchmark": {
+      "status": "PASS",
+      "rows": 10000,
+      "real_household_data": false
+    },
+    "component_dom_interaction": {
+      "status": "PASS",
+      "tests": 5,
+      "includes": [
+        "five tabs",
+        "inline candidate consistency",
+        "lazy evidence",
+        "logs",
+        "back/Escape",
+        "privacy",
+        "legacy API without DQI",
+        "offline sync status"
+      ]
+    },
+    "static_light_dark_contrast": {
+      "status": "PASS",
+      "tests": 1,
+      "minimum_text_contrast": 4.5,
+      "minimum_focus_contrast": 3,
+      "phone_touch_target_px": 44
+    },
+    "docker_build_and_runtime": {
+      "status": "NOT_RUN",
+      "reason": "Docker executable unavailable"
+    },
+    "browser_layout": {
+      "status": "NOT_COMPLETED",
+      "reason": "Local Chromium download failed; cloud browser local HTTP refused and file URL denied by browser security policy. No workaround attempted."
+    },
+    "qnap_upgrade_old_data_rollback": {
+      "status": "NOT_RUN"
+    },
+    "real_archive_r2_r3_performance": {
+      "status": "NOT_RUN"
+    },
+    "full_npm_audit": {
+      "status": "FAIL_INHERITED",
+      "info": 0,
+      "low": 3,
+      "moderate": 1,
+      "high": 4,
+      "critical": 0,
+      "total": 8
+    },
+    "production_npm_audit": {
+      "status": "PASS",
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "qnap_script_syntax": {
+      "status": "PASS"
+    }
+  },
+  "candidate_used_for_risk_or_guardian": false,
+  "production_connected_or_modified": false
+}

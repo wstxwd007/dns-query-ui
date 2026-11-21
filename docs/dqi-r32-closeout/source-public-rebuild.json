@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "build": {
+    "version": "v4.11.27",
+    "candidate": "R3.2-candidate",
+    "buildRevision": "r32-fdf3f1439e9a",
+    "uiRevision": "fdf3f1439e9a",
+    "assets": {
+      "index.html": "63b9780cf80248f4bd8453b1a5c1eaee449ea4a53da574acd94d5abb5b5cb324",
+      "assets/app-v4.11.27.js": "3fbcdc3b9bf65dc16a146a8f4fc9ce1633bedb82dd7484f6621418a7d36be8e3",
+      "assets/app-v4.11.27.css": "04321a0e24f75828a21844df3dee6f64c1baa53a8bb728731af12939290e2b74"
+    }
+  },
+  "assets": [
+    {
+      "file": "public/dns-query.svg",
+      "sha256": "0641f9856ba8d059a766d3537ae326b9d20bd9eed42fbade297c8c5e93d0c4b0",
+      "byte_equal": true
+    },
+    {
+      "file": "public/build.json",
+      "sha256": "d9d67c0542134cf50e039067d871158a2da6242f00687c39364c768e0fef19db",
+      "byte_equal": true
+    },
+    {
+      "file": "public/index.html",
+      "sha256": "63b9780cf80248f4bd8453b1a5c1eaee449ea4a53da574acd94d5abb5b5cb324",
+      "byte_equal": true
+    },
+    {
+      "file": "public/assets/app-v4.11.27.css",
+      "sha256": "04321a0e24f75828a21844df3dee6f64c1baa53a8bb728731af12939290e2b74",
+      "byte_equal": true
+    },
+    {
+      "file": "public/assets/app-v4.11.27.js",
+      "sha256": "3fbcdc3b9bf65dc16a146a8f4fc9ce1633bedb82dd7484f6621418a7d36be8e3",
+      "byte_equal": true
+    }
+  ],
+  "dependencies": "existing locked dependency installation, no upgrade",
+  "docker_image": "NOT TESTED"
+}
