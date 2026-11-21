@@ -155,9 +155,9 @@ async function selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenRea
   return {selected,token,repository};
 }
 /** Read-only remote version inspection. No archive is downloaded or activated. */
-export async function inspectDqiGitHubOnline({tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,tokenReader=tokenFromFile}={}){
-  const {selected,repository}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage:()=>{}});
-  return {profile,dataVersion,artifactId:selected.id,artifactName:selected.name,createdAt:selected.created_at,expiresAt:selected.expires_at||null,sourceConfigured:Boolean(repository)};
+export async function inspectDqiGitHubOnline({tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,tokenReader=tokenFromFile,repository}={}){
+  const {selected,repository:resolvedRepository}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage:()=>{},repository});
+  return {profile,dataVersion,artifactId:selected.id,artifactName:selected.name,createdAt:selected.created_at,expiresAt:selected.expires_at||null,sourceConfigured:Boolean(resolvedRepository)};
 }
 async function fetchCandidate(options){
   const {selected,token,repository}=await selectCandidate(options);
@@ -189,11 +189,11 @@ export async function reusableGithubCandidate({root,profile,dataVersion,selected
 /** Explicit, local read-only diagnosis. Uses the identical authenticated download
  * chain and pinned offline validator, then removes its private temporary copy.
  * Never changes current/previous cache, receipt, active reader or DNS state. */
-export async function diagnoseDqiGitHub({tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,tokenReader=tokenFromFile}={}){
+export async function diagnoseDqiGitHub({tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,tokenReader=tokenFromFile,repository}={}){
   let operation='configuration',stageRoot;
   const stages=[],started=performance.now(),markStage=value=>{operation=value;stages.push({stage:value,elapsedMs:Math.round(performance.now()-started)});};
   try{
-    const {files,selected}=await fetchCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage});
+    const {files,selected}=await fetchCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage,repository});
     stageRoot=await mkdtemp(join(tmpdir(),'dqi-github-diagnose-'));
     for(const [name,data] of files){const target=join(stageRoot,name);await mkdir(resolve(target,'..'),{recursive:true,mode:0o700});await writeFile(target,data,{mode:0o600,flag:'wx'});}
     markStage('validate');
