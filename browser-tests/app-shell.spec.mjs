@@ -393,3 +393,117 @@ test("log detail can filter the query by its domain", async ({ page }) => {
   expect(queryPayloads.at(-1).page).toBe(1);
   expect(pageErrors).toEqual([]);
 });
+
+
+test("logs advanced filters submit and reset the query", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const queryPayloads = [];
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/query" && request.method() === "POST") {
+      queryPayloads.push(request.postDataJSON());
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({
+          stats: {
+            total: 0, clients: 0, actionable: 0,
+            facets: {
+              diagnostics: { items: {} },
+              recordTypes: { items: [] },
+              responseTypes: { items: [] }
+            }
+          },
+          rows: [], pagination: { page: 1, pageSize: 100, hasNext: false }
+        })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 503, contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ error: "Browser acceptance: unrelated API intentionally unavailable" })
+    });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "日志查询" }).first().click();
+  await expect(page.getByLabel("查询结果摘要")).toBeVisible();
+  await page.getByRole("button", { name: "高级筛选" }).click();
+  await page.getByPlaceholder("10.0.0.125").fill("10.0.0.125");
+  await page.getByPlaceholder("example.com 或 *.example.com").fill("example.test");
+  await page.getByLabel("记录类型").selectOption("AAAA");
+  await page.getByRole("button", { name: "查询", exact: true }).click();
+
+  await expect.poll(() => queryPayloads.length).toBeGreaterThanOrEqual(2);
+  expect(queryPayloads.at(-1).clientIp).toBe("10.0.0.125");
+  expect(queryPayloads.at(-1).domain).toBe("example.test");
+  expect(queryPayloads.at(-1).qtype).toBe("AAAA");
+
+  await page.getByRole("button", { name: "重置", exact: true }).click();
+  await expect.poll(() => queryPayloads.length).toBeGreaterThanOrEqual(3);
+  expect(queryPayloads.at(-1).clientIp).toBe("");
+  expect(queryPayloads.at(-1).domain).toBe("");
+  expect(queryPayloads.at(-1).qtype).toBe("");
+  expect(pageErrors).toEqual([]);
+});
+
+test("logs CSV export includes headers and correctly escaped row values", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const row = {
+    id: "browser-csv-1", time: "2026-11-21T10:15:00.000Z",
+    clientIp: "10.0.0.125", clientNote: 'Lab "A"',
+    domain: "csv.example.test", qtype: "A", qclass: "IN", protocol: "Udp",
+    responseType: "Cached", rcode: "NoError", diagnostic: "normal",
+    responseRtt: 12, archived: false, answer: "192.0.2.1"
+  };
+
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/query" && request.method() === "POST") {
+      await route.fulfill({
+        status: 200, contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({
+          stats: {
+            total: 1, clients: 1, actionable: 0,
+            facets: {
+              diagnostics: { items: {} },
+              recordTypes: { items: [] },
+              responseTypes: { items: [] }
+            }
+          },
+          rows: [row], pagination: { page: 1, pageSize: 100, hasNext: false }
+        })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 503, contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ error: "Browser acceptance: unrelated API intentionally unavailable" })
+    });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "日志查询" }).first().click();
+  await expect(page.getByRole("button", { name: "导出本页 CSV" })).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出本页 CSV" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^dns-query-\\d{4}-\\d{2}-\\d{2}\\.csv$/);
+
+  const stream = await download.createReadStream();
+  let csv = "";
+  for await (const chunk of stream) csv += chunk.toString("utf8");
+  expect(csv).toContain("时间,客户端,域名,类型,响应,分类,RCODE,耗时(ms),应答");
+  expect(csv).toContain('"Lab ""A"" 10.0.0.125"');
+  expect(csv).toContain('"csv.example.test"');
+  expect(csv).toContain('"192.0.2.1"');
+  expect(pageErrors).toEqual([]);
+});
