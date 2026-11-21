@@ -3,9 +3,10 @@
   import { onMount } from "svelte";
   import { apiWithTimeout, localTime, number } from "../lib/api";
 
-  let unified:any=$state(null), unifiedRemote:any=$state(null), legacy:any=$state(null);
+  let unified:any=$state(null), unifiedRemote:any=$state(null), legacy:any=$state(null), sourceConfig:any=$state(null);
+  let repositoryUrl=$state(""), sourceSaving=$state(false);
   let unifiedError=$state(""), unifiedChecking=$state(false), unifiedSyncing=$state(false), refreshing=$state(false);
-  const githubIndexUrl="https://github.com/wstxwd007/dns-query-intelligence/releases/tag/dqi-publisher-channel";
+
   const isoTime=(v:string|undefined|null)=>v?localTime(v):"未记录";
   async function refreshUnified(){
     refreshing=true;
@@ -14,6 +15,8 @@
     finally{refreshing=false;}
   }
   async function refreshLegacy(){try{legacy=await apiWithTimeout<any>("/api/dqi/status",undefined,4000);}catch{}}
+  async function refreshSourceConfig(){try{sourceConfig=await apiWithTimeout<any>("/api/dqi/unified/source-config",undefined,6000);repositoryUrl=sourceConfig.repositoryUrl||"";}catch{}}
+  async function saveSourceConfig(){sourceSaving=true;unifiedError="";try{sourceConfig=await apiWithTimeout<any>("/api/dqi/unified/source-config",{method:"POST",body:JSON.stringify({repositoryUrl})},12000);repositoryUrl=sourceConfig.repositoryUrl||"";await refreshUnified();unifiedRemote=null;}catch(e:any){unifiedError=e?.message||"保存数据源失败";}finally{sourceSaving=false;}}
   async function checkUnified(){
     unifiedChecking=true;unifiedError="";
     try{unifiedRemote=await apiWithTimeout<any>("/api/dqi/unified/remote-check",undefined,30000);}
@@ -28,7 +31,7 @@
     }catch(e:any){unifiedError=e?.message||"同步失败，本地旧库保留";await refreshUnified();}
     finally{unifiedSyncing=false;}
   }
-  onMount(()=>{void refreshUnified();void refreshLegacy();});
+  onMount(()=>{void refreshUnified();void refreshLegacy();void refreshSourceConfig();});
 </script>
 
 <section class="settings-card compact-settings-card dqi-settings" aria-label="统一 full 数据源">
@@ -44,9 +47,10 @@
   </div>
   <div class="dqi-source-controls">
     <div class="dqi-source-field">
-      <label for="dqi-unified-source">GitHub Publisher Channel v1（固定仓库与公钥）</label>
-      <input id="dqi-unified-source" readonly value={githubIndexUrl} />
-      <small>先验证带序号的发布指针，再按固定 Tag 下载并校验 ZIP、Index 和数据库结构；浏览器不会读取 GitHub Token。</small>
+      <label for="dqi-unified-source">GitHub 数据库仓库地址</label>
+      <input id="dqi-unified-source" type="url" placeholder="https://github.com/owner/repo" bind:value={repositoryUrl} autocomplete="url" />
+      <small>仅接受 GitHub 仓库地址（owner/repo）；服务器使用本地只读 Token。原有固定公钥仍是信任锚，切换仓库不会自动信任新发布者。</small>
+      <div class="dqi-source-buttons"><button type="button" class="primary" onclick={saveSourceConfig} disabled={sourceSaving||!repositoryUrl.trim()}>{sourceSaving ? "保存中…" : "保存数据源地址"}</button><span>{sourceConfig?.tokenReady ? "服务器 Token 已就绪" : "服务器尚未配置只读 Token"}</span></div>
     </div>
     <div class="dqi-source-buttons">
       <button type="button" onclick={checkUnified} disabled={unifiedChecking || !unified?.configured}>{unifiedChecking ? "正在检测…" : "检测在线版本"}</button>
