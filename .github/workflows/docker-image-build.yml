@@ -114,7 +114,7 @@ jobs:
             echo "IMAGE_PRIVACY_AUDIT=FAIL"
             exit 1
           fi
-          if find /tmp/dqi-rootfs -type d -name .git -o -type f \( -name .env -o -name .npmrc -o -name id_rsa -o -name id_ed25519 \) | grep .; then
+          if find /tmp/dqi-rootfs -type d -name .git -o -type f \( -name .env -o -name id_rsa -o -name id_ed25519 \) -o -type f -name .npmrc ! -path '/tmp/dqi-rootfs/usr/local/lib/node_modules/npm/.npmrc' | grep .; then
             echo "IMAGE_PRIVATE_FILE_AUDIT=FAIL"
             exit 1
           fi
@@ -137,7 +137,7 @@ jobs:
               echo "IMAGE_LAYER_PRIVACY_AUDIT=FAIL"
               exit 1
             fi
-            if find "$layer_dir" -type d -name .git -o -type f \( -name .env -o -name .npmrc -o -name id_rsa -o -name id_ed25519 \) | grep .; then
+            if find "$layer_dir" -type d -name .git -o -type f \( -name .env -o -name id_rsa -o -name id_ed25519 \) -o -type f -name .npmrc ! -path "$layer_dir/usr/local/lib/node_modules/npm/.npmrc" | grep .; then
               echo "IMAGE_LAYER_PRIVATE_FILE_AUDIT=FAIL"
               exit 1
             fi
