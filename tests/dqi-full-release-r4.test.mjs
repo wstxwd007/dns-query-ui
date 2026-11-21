@@ -37,18 +37,18 @@ function fakeFetch({tamperZip=false,otherRedirect=false}={}){
   };
 }
 
-test('release is discovered from fixed repo; same content has a durable tag',async()=>{
-  const remote=await inspectFullRelease({tokenReader:async()=> 'dummy',fetchImpl:fakeFetch()});
+test('legacy release reader uses the configured repository; same content has a durable tag',async()=>{
+  const remote=await inspectFullRelease({repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeFetch()});
   assert.equal(remote.releaseTag,tag);assert.equal(remote.unifiedId,manifest.unified_id);
   const files=await downloadFullRelease(remote,{fetchImpl:fakeFetch()});
   assert.equal(files.get('unified-manifest.json').toString(),JSON.stringify(manifest,null,2)+'\n');
 });
 test('rejects untrusted CDN redirect, even when release metadata looks valid',async()=>{
-  await assert.rejects(inspectFullRelease({tokenReader:async()=> 'dummy',fetchImpl:fakeFetch({otherRedirect:true})}),
+  await assert.rejects(inspectFullRelease({repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeFetch({otherRedirect:true})}),
     /DQI_RELEASE_REDIRECT_INVALID/);
 });
 test('checks ZIP sha256 before unpacking',async()=>{
-  const remote=await inspectFullRelease({tokenReader:async()=> 'dummy',fetchImpl:fakeFetch()});
+  const remote=await inspectFullRelease({repository:'example-owner/example-dqi',tokenReader:async()=> 'dummy',fetchImpl:fakeFetch()});
   await assert.rejects(downloadFullRelease(remote,{fetchImpl:fakeFetch({tamperZip:true})}),/DQI_RELEASE_DIGEST_INVALID/);
 });
 test('local manager downloads once, reuses verified cache on unchanged release and retains cache on error',async()=>{
