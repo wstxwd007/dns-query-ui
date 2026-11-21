@@ -41,7 +41,7 @@ test('settings component shows both profile identities and disabled production; 
   const {document}=installFakeDom({width:390});const{Settings,mount,tick,unmount}=await components();const urls=[];
   globalThis.fetch=async(url,init)=>{urls.push([url,init?.method||'GET']);return Response.json({enabled:false,isolatedAvailable:false,profiles:['cn-priority','full'].map(profile=>({profile,status:'not-loaded'}))});};
   const target=document.createElement('div');document.body.appendChild(target);const app=mount(Settings,{target});
-  try{await settle(tick);assert.match(target.textContent,/Unified Full/);assert.match(target.textContent,/未认证 \/ 未配置固定公钥 · 不启用可信在线更新/);assert.match(target.textContent,/签名不代表分类准确或获得儿童守护授权/);assert.deepEqual(urls,[['/api/dqi/unified/status','GET'],['/api/dqi/status','GET']]);}finally{await unmount(app);}
+  try{await settle(tick);assert.match(target.textContent,/Unified Full/);assert.match(target.textContent,/未认证 \/ 未配置固定公钥 · 不启用可信在线更新/);assert.match(target.textContent,/签名不代表分类准确或获得儿童守护授权/);assert.deepEqual(urls,[['/api/dqi/unified/status','GET'],['/api/dqi/status','GET'],['/api/dqi/unified/source-config','GET']]);}finally{await unmount(app);}
 });
 test('R3.1 real Behavior clicks keep all six tabs, inline candidate attribution, collapsed evidence, logs and return navigation',async()=>{
   const {document,window}=installFakeDom({width:390});const{Behavior,mount,tick,unmount}=await components();const fixture=await r3BehaviorFixture();assert.equal(fixture.queries,3);
