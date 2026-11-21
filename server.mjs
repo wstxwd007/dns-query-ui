@@ -14,6 +14,7 @@ import { createCoverageProbe, PROBE_PATH } from "./dqi-coverage-probe.mjs";
 import { createLocalValidation, LOCAL_VALIDATION_PATH } from './dqi-local-validation.mjs';
 import { inspectDqiGitHubOnline } from './dqi-github-source.mjs';
 import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
+import { readDqiRepositoryConfig, writeDqiRepositoryConfig } from './dqi-repository-config.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
 import { CLIENT_DEVICE_TYPES, readClientDeviceTypes, updateClientDeviceTypes, attachBehaviorDeviceTypes } from './client-note-types.mjs';
 import { createDqiManager, DQI_CONTROL_PATH, dqiOverrideVersion } from "./dqi-manager.mjs";
@@ -3497,17 +3498,15 @@ export function createAppServer(options = {}) {
     githubProfile:'full',
     requestTimeoutMs: dqiOptions.requestTimeoutMs,loadTimeoutMs:dqiOptions.loadTimeoutMs
   });
-  const unifiedCandidate = createUnifiedCandidateManager();
+  let dqiRepositoryConfig=readDqiRepositoryConfig();
+  const hasPublisherToken=()=>{try{const f=lstatSync('/data/dqi-github.token');return f.isFile()&&!f.isSymbolicLink()&&f.size<=512&&(f.mode&0o077)===0;}catch{return false;}};
+  const makeUnifiedCandidate=()=>createUnifiedCandidateManager({repository:dqiRepositoryConfig?.repository,enabled:Boolean(dqiRepositoryConfig&&hasPublisherToken())||process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1'});
+  let unifiedCandidate=makeUnifiedCandidate();
   let unifiedRemoteCheckedAt=0, unifiedRemote=null, unifiedRemotePending=null, unifiedManualSyncAt=0;
-  function localGitHubTokenReady() {
-    try {
-      const file = lstatSync('/data/dqi-github.token');
-      return file.isFile() && !file.isSymbolicLink() && file.size <= 512 && (file.mode & 0o077) === 0;
-    } catch { return false; }
-  }
-  function unifiedManualPermission(request, requireOrigin=false) {
+  function localGitHubTokenReady() { return hasPublisherToken(); }
+  function unifiedManualPermission(request, requireOrigin=false, configuring=false) {
     return allowManualUnifiedSync(request, {
-      configured: unifiedCandidate.status().configured,
+      configured: configuring || unifiedCandidate.status().configured,
       managementLogin: Boolean(username && password),
       tokenReady: localGitHubTokenReady(),
       lanModeEnabled: process.env.DQI_UNIFIED_LAN_MANUAL_SYNC !== '0',
@@ -3576,6 +3575,24 @@ export function createAppServer(options = {}) {
           'Cache-Control':'private, no-cache, must-revalidate','ETag':`\"${unifiedCandidate.status().current?.iconHashes?.[slug.slice(0,-4)]||''}\"`,'X-Content-Type-Options':'nosniff',
           'Content-Security-Policy':"default-src 'none'"});
         response.end(image);return;
+      }
+      if(requestUrl.pathname==="/api/dqi/unified/source-config"&&request.method==="GET"){
+        sendJson(response,200,{configured:Boolean(dqiRepositoryConfig),repositoryUrl:dqiRepositoryConfig?.url??"",tokenReady:hasPublisherToken()});return;
+      }
+      if(requestUrl.pathname==="/api/dqi/unified/source-config"&&request.method==="POST"){
+        if(request.headers['sec-fetch-site']&&request.headers['sec-fetch-site']!=='same-origin'){sendJson(response,403,{error:'仅允许同源操作'});return;}
+        if(String(request.headers['content-type']||'').split(';')[0].trim().toLowerCase()!=='application/json'){sendJson(response,415,{error:'请使用 JSON 请求'});return;}
+        if(!unifiedManualPermission(request,true,true)){sendJson(response,403,{error:'仅允许已认证管理员或局域网同源页面配置；请先在服务器安全配置只读 GitHub Token'});return;}
+        try{
+          const input=await readJsonBody(request);
+          const saved=writeDqiRepositoryConfig(input.repositoryUrl);
+          await unifiedCandidate.close();
+          dqiRepositoryConfig=saved;
+          unifiedCandidate=makeUnifiedCandidate();
+          unifiedRemote=null;unifiedRemoteCheckedAt=0;
+          sendJson(response,200,{status:'ok',repositoryUrl:saved.url,configured:true,tokenReady:hasPublisherToken()});
+        }catch(e){sendJson(response,400,{error:'仓库地址无效，仅支持 https://github.com/owner/repo',code:/^DQI_[A-Z_]+$/.test(e?.code||'')?e.code:'DQI_REPOSITORY_INVALID'});}
+        return;
       }
       if (requestUrl.pathname === "/api/dqi/unified/status" && request.method === "GET") {
         sendJson(response,200,{...unifiedCandidate.status(),manualSyncAvailable:unifiedManualPermission(request),manualSyncMode:username&&password?'authenticated':'lan-only'});return;
