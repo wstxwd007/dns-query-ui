@@ -47,7 +47,9 @@ RUN set -eu; \
       *) echo 'Unsupported Alpine architecture for DuckDB' >&2; exit 1 ;; \
     esac; \
     npm install --no-save --package-lock=false --ignore-scripts --omit=dev --include=optional "$NATIVE"; \
-    node --input-type=module -e 'import { DuckDBInstance } from "@duckdb/node-api"; await DuckDBInstance.create(":memory:"); console.log("DuckDB native binding ready")'
+    node --input-type=module -e 'import { DuckDBInstance } from "@duckdb/node-api"; await DuckDBInstance.create(":memory:"); console.log("DuckDB native binding ready")'; \
+    npm cache clean --force; \
+    rm -rf /root/.npm /root/.cache /tmp/*
 
 # Keep the runtime module set aligned with the source tree. A fixed list missed
 # client-note-types.mjs in R8-R4 and allowed a build that crashed at startup.
