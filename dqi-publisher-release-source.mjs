@@ -2,8 +2,7 @@
 import {createHash} from 'node:crypto';
 import {jsonResponse,tokenFromFile,readDqiArtifactZip} from './dqi-github-source.mjs';
 import {readPublisherTrust,TRUST_FILE} from './dqi-publisher-trust.mjs';
-import {CHANNEL_TAG,CHANNEL_ASSET,CONTENT_INDEX,CONTENT_ZIP,verifyChannel,verifyChannelIndex} from './dqi-publisher-channel.mjs';
-const API='https://api.github.com/repos/wstxwd007/dns-query-intelligence';
+import {CHANNEL_TAG,CHANNEL_ASSET,CONTENT_INDEX,CONTENT_ZIP,verifyChannel,verifyChannelIndex,normalizePublisherRepository} from './dqi-publisher-channel.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 function assetIn(release,name,max){
@@ -39,7 +38,9 @@ async function downloadAsset(a,token,fetchImpl,limit){
   return bytes;
 }
 export async function inspectPublisherRelease({tokenFile='/data/dqi-github.token',trustFile=TRUST_FILE,
-   tokenReader=tokenFromFile,fetchImpl=fetch,minimumSequence=0}={}){
+   tokenReader=tokenFromFile,fetchImpl=fetch,minimumSequence=0,repository}={}){
+  repository=normalizePublisherRepository(repository);
+  const API='https://api.github.com/repos/'+repository;
   // Fail closed before any network access when the owner has not installed the trust anchor.
   const trust=await readPublisherTrust(trustFile);
   if(!trust)fail('DQI_PUBLISHER_NOT_CONFIGURED');
@@ -49,7 +50,7 @@ export async function inspectPublisherRelease({tokenFile='/data/dqi-github.token
   const channelAsset=assetIn(channelRelease,CHANNEL_ASSET,8192);
   const channelBytes=await downloadAsset(channelAsset,token,fetchImpl,8192);
   let channel;try{channel=JSON.parse(channelBytes.toString('utf8'));}catch{fail('DQI_CHANNEL_CLAIMS_INVALID');}
-  const publisher=verifyChannel(channel,trust,{minimumSequence});
+  const publisher=verifyChannel(channel,trust,{minimumSequence,repository});
   const release=await jsonResponse(`${API}/releases/tags/${channel.release_tag}`,token,fetchImpl);
   if(release.draft!==false||release.prerelease!==false||release.tag_name!==channel.release_tag)fail('DQI_CHANNEL_CONTENT_RELEASE_INVALID');
   const indexAsset=assetIn(release,CONTENT_INDEX,65536);
@@ -59,7 +60,7 @@ export async function inspectPublisherRelease({tokenFile='/data/dqi-github.token
   if(archive.size!==index.asset_bytes)fail('DQI_CHANNEL_INDEX_INVALID');
   return {releaseTag:channel.release_tag,contentVersion:index.effective_data_sha256,
     unifiedId:index.unified_id,apps:index.apps,coreRecordCount:index.core_record_count,
-    createdAt:release.published_at??release.created_at??null,source:'wstxwd007/dns-query-intelligence',
+    createdAt:release.published_at??release.created_at??null,source:repository,repository,
     assetName:CONTENT_ZIP,assetSha256:index.asset_sha256,token,archive,
     channel,channelBytes,indexBytes,publisher};
 }
