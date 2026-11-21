@@ -11,7 +11,14 @@ export const CHANNEL_ASSET='dqi-publisher-channel.json';
 export const CONTENT_INDEX='dqi-unified-full-index.json';
 export const CONTENT_ZIP='dqi-unified-full.zip';
 export const CHANNEL_FORMAT='dqi-publisher-channel-v1';
-const REPOSITORY='wstxwd007/dns-query-intelligence';
+const DEFAULT_REPOSITORY='';
+export function normalizePublisherRepository(value){
+  if(typeof value!=='string')fail('DQI_REPOSITORY_INVALID');
+  const raw=value.trim();
+  const match=raw.match(/^(?:https:\/\/github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})?)\/([A-Za-z0-9_.-]{1,100})\/?$/);
+  if(!match||match[2].endsWith('.git')||match[2]==='.'||match[2]==='..')fail('DQI_REPOSITORY_INVALID');
+  return `${match[1]}/${match[2]}`;
+}
 const KEYS=['format','repository','key_id','sequence','issued_at','expires_at','release_tag','asset','asset_sha256','index','index_sha256','unified_id','scopes','candidate_only','guardian_authorized','risk_scoring_authorized','signature'].sort();
 const HASH=/^[a-f0-9]{64}$/;
 const SHA=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -22,11 +29,11 @@ export function channelMessage(c){return Buffer.from('DQI-PUBLISHER-CHANNEL-V1\n
   c.format,c.repository,c.key_id,c.sequence,c.issued_at,c.expires_at,c.release_tag,
   c.asset,c.asset_sha256,c.index,c.index_sha256,c.unified_id,c.scopes,
   c.candidate_only,c.guardian_authorized,c.risk_scoring_authorized]));}
-export function verifyChannel(channel,trust,{now=Date.now(),minimumSequence=0,allowExpired=false}={}){
+export function verifyChannel(channel,trust,{now=Date.now(),minimumSequence=0,allowExpired=false,repository=DEFAULT_REPOSITORY}={}){
   if(!trust)fail('DQI_PUBLISHER_NOT_CONFIGURED');
   const c=channel;
   if(!c||Array.isArray(c)||typeof c!=='object'||JSON.stringify(Object.keys(c).sort())!==JSON.stringify(KEYS)||
-    c.format!==CHANNEL_FORMAT||c.repository!==REPOSITORY||
+    c.format!==CHANNEL_FORMAT||c.repository!==normalizePublisherRepository(repository)||
     !/^[A-Za-z0-9_-]{1,64}$/.test(c.key_id||'')||!Number.isSafeInteger(c.sequence)||
     c.sequence<Math.max(trust.minimum_sequence,minimumSequence,1)||
     !/^dqi-full-[a-f0-9]{32}$/.test(c.release_tag||'')||
