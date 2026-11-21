@@ -63,6 +63,6 @@ test('TLS, timeout and token failures are sanitized and classified without chang
  }
  const {report}=await probe(t,{intercept:()=>{throw Object.assign(new TypeError('SECRET'),{cause:{code:'CERT_HAS_EXPIRED'}});}});assert.equal(report.errorCode,'DQI_GITHUB_TLS_FAILED');assert.equal(report.stage,'tls');
  process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';t.after(()=>delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW);
- const missing=await diagnoseDqiGitHub({tokenFile:'/data/guaranteed-missing-dqi-test-token'});assert.equal(missing.errorCode,'DQI_GITHUB_TOKEN_MISSING');assert.equal(missing.operation,'token_read');
+ const missing=await diagnoseDqiGitHub({repository:repo,tokenFile:'/data/guaranteed-missing-dqi-test-token'});assert.equal(missing.errorCode,'DQI_GITHUB_TOKEN_MISSING');assert.equal(missing.operation,'token_read');
  delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW;let read=false;const disabled=await diagnoseDqiGitHub({tokenReader:()=>{read=true;}});assert.equal(disabled.errorCode,'DQI_GITHUB_NOT_ENABLED');assert.equal(read,false);
 });
