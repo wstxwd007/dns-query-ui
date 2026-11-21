@@ -108,9 +108,9 @@ jobs:
           docker export "$CID" -o /tmp/dqi-rootfs.tar
           tar -xf /tmp/dqi-rootfs.tar -C /tmp/dqi-rootfs
           matches="$(grep -arIlE 'wstxwd007/dns-query-intelligence|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|-----BEGIN (OPENSSH|RSA|EC|DSA|PRIVATE) KEY-----' /tmp/dqi-rootfs || true)"
-          matches="$(printf '%s\\n' "$matches" | grep -vE '/usr/local/lib/node_modules/npm/(docs/|node_modules/@npmcli/config/lib/definitions/definitions.js$)' || true)"
+          matches="$(printf '%s\n' "$matches" | grep -vE '/usr/local/lib/node_modules/npm/(docs/|node_modules/@npmcli/config/lib/definitions/definitions.js$)' || true)"
           if [ -n "$matches" ]; then
-            printf '%s\\n' "$matches"
+            printf '%s\n' "$matches"
             echo "IMAGE_PRIVACY_AUDIT=FAIL"
             exit 1
           fi
@@ -131,9 +131,9 @@ jobs:
             mkdir -p "$layer_dir"
             tar -xf "$layer" -C "$layer_dir"
             matches="$(grep -arIlE 'wstxwd007/dns-query-intelligence|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|-----BEGIN (OPENSSH|RSA|EC|DSA|PRIVATE) KEY-----' "$layer_dir" || true)"
-            matches="$(printf '%s\\n' "$matches" | grep -vE '/usr/local/lib/node_modules/npm/(docs/|node_modules/@npmcli/config/lib/definitions/definitions.js$)' || true)"
+            matches="$(printf '%s\n' "$matches" | grep -vE '/usr/local/lib/node_modules/npm/(docs/|node_modules/@npmcli/config/lib/definitions/definitions.js$)' || true)"
             if [ -n "$matches" ]; then
-              printf '%s\\n' "$matches"
+              printf '%s\n' "$matches"
               echo "IMAGE_LAYER_PRIVACY_AUDIT=FAIL"
               exit 1
             fi
