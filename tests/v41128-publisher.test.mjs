@@ -14,21 +14,21 @@ const trust={format:'dqi-publisher-trust-v1',minimum_sequence:1,keys:[{id:'test-
 const files=readDqiArtifactZip(readFileSync('tests/fixtures/dqi-unified-r5-icon-synthetic.zip'),{unified:true});
 const manifest=files.get('unified-manifest.json'),unifiedId=JSON.parse(manifest).unified_id;
 function envelope(sequence=2,extra={}){
- const c={format:'dqi-publisher-signature-v1',repository:'wstxwd007/dns-query-intelligence',key_id:'test-only',sequence,
+ const c={format:'dqi-publisher-signature-v1',repository:'example-owner/example-dqi',key_id:'test-only',sequence,
  issued_at:new Date(Date.now()-10000).toISOString(),expires_at:new Date(Date.now()+3600000).toISOString(),
  unified_id:unifiedId,manifest_sha256:sha256(manifest),scopes:['display','icons'],...extra};
  return {...c,signature:sign(null,signatureMessage(c),privateKey).toString('base64')};
 }
 test('publisher authentication never grants security or Guardian authority',()=>{
- const result=verifyPublisherSignature(manifest,envelope(),trust);
+ const result=verifyPublisherSignature(manifest,envelope(),trust,{repository:'example-owner/example-dqi'});
  assert.equal(result.authenticated,true);assert.equal(result.securityEligible,false);assert.equal(result.guardianEligible,false);
 });
 test('forgery, wrong owner, scope escalation, expiration, rollback and content change fail closed',()=>{
  const valid=envelope();
- for(const c of [{...valid,signature:'A'.repeat(86)+'=='},envelope(2,{repository:'attacker/repo'}),envelope(2,{key_id:'unknown'}),envelope(2,{scopes:['display','icons','guardian']}),envelope(0),envelope(2,{expires_at:new Date(0).toISOString()})])assert.throws(()=>verifyPublisherSignature(manifest,c,trust));
- assert.throws(()=>verifyPublisherSignature(Buffer.concat([manifest,Buffer.from(' ')]),valid,trust));
- assert.throws(()=>verifyPublisherSignature(manifest,valid,trust,{minimumSequence:3}));
- assert.throws(()=>verifyPublisherSignature(manifest,valid,null));
+ for(const c of [{...valid,signature:'A'.repeat(86)+'=='},envelope(2,{repository:'attacker/repo'}),envelope(2,{key_id:'unknown'}),envelope(2,{scopes:['display','icons','guardian']}),envelope(0),envelope(2,{expires_at:new Date(0).toISOString()})])assert.throws(()=>verifyPublisherSignature(manifest,c,trust,{repository:'example-owner/example-dqi'}));
+ assert.throws(()=>verifyPublisherSignature(Buffer.concat([manifest,Buffer.from(' ')]),valid,trust,{repository:'example-owner/example-dqi'}));
+ assert.throws(()=>verifyPublisherSignature(manifest,valid,trust,{minimumSequence:3,repository:'example-owner/example-dqi'}));
+ assert.throws(()=>verifyPublisherSignature(manifest,valid,null,{repository:'example-owner/example-dqi'}));
 });
 test('signed cache survives rejected updates; missing signature cannot downgrade, icon bytes are rehashed',async()=>{
  const root=await mkdtemp(join(tmpdir(),'dqi-publisher-'));const trustFile=join(root,'owner.json');await writeFile(trustFile,JSON.stringify(trust));
