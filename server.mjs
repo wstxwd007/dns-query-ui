@@ -3577,6 +3577,7 @@ export function createAppServer(options = {}) {
         response.end(image);return;
       }
       if(requestUrl.pathname==="/api/dqi/unified/source-config"&&request.method==="GET"){
+        if(!unifiedManualPermission(request,false,true)){sendJson(response,403,{error:'仅允许已认证管理员或局域网同源页面查看数据源配置'});return;}
         sendJson(response,200,{configured:Boolean(dqiRepositoryConfig),repositoryUrl:dqiRepositoryConfig?.url??"",tokenReady:hasPublisherToken()});return;
       }
       if(requestUrl.pathname==="/api/dqi/unified/source-config"&&request.method==="POST"){
@@ -3609,6 +3610,7 @@ export function createAppServer(options = {}) {
         sendJson(response,200,{...unifiedCandidate.lookup(domain,true),core:unifiedCandidate.lookupCore(domain),candidateOnly:true,notUsageEvidence:true});return;
       }
       if (requestUrl.pathname === "/api/dqi/unified/remote-check" && request.method === "GET") {
+        if(!unifiedManualPermission(request)){sendJson(response,403,{error:'仅允许已认证管理员或局域网同源页面检测在线版本'});return;}
         if(!unifiedCandidate.status().configured){sendJson(response,409,{error:'统一候选数据源未启用'});return;}
         try{
           if(!unifiedRemote || Date.now()-unifiedRemoteCheckedAt>60000){
