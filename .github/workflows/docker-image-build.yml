@@ -115,7 +115,30 @@ jobs:
             echo "IMAGE_PRIVATE_FILE_AUDIT=FAIL"
             exit 1
           fi
-          echo "IMAGE_PRIVACY_AUDIT=PASS"
+          echo "IMAGE_PRIVACY_AUDIT_ROOTFS=PASS"
+          # Also inspect every saved layer: docker export shows only the merged
+          # filesystem and would miss files deleted by a later Docker layer.
+          docker save --output /tmp/dqi-image-layers.tar "$IMAGE"
+          mkdir -p /tmp/dqi-image-save
+          tar -xf /tmp/dqi-image-layers.tar -C /tmp/dqi-image-save
+          layer_index=0
+          while IFS= read -r -d '' layer; do
+            layer_index=$((layer_index + 1))
+            layer_dir="/tmp/dqi-layer-$layer_index"
+            mkdir -p "$layer_dir"
+            tar -xf "$layer" -C "$layer_dir"
+            if grep -aRIlE 'wstxwd007/dns-query-intelligence|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|-----BEGIN (OPENSSH|RSA|EC|DSA|PRIVATE) KEY-----' "$layer_dir"; then
+              echo "IMAGE_LAYER_PRIVACY_AUDIT=FAIL"
+              exit 1
+            fi
+            if find "$layer_dir" -type d -name .git -o -type f \( -name .env -o -name .npmrc -o -name id_rsa -o -name id_ed25519 \) | grep .; then
+              echo "IMAGE_LAYER_PRIVATE_FILE_AUDIT=FAIL"
+              exit 1
+            fi
+            rm -rf "$layer_dir"
+          done < <(find /tmp/dqi-image-save -type f -name layer.tar -print0)
+          test "$layer_index" -gt 0
+          echo "IMAGE_PRIVACY_AUDIT_LAYERS=PASS"
 
       - name: Upload candidate image artifact
         uses: actions/upload-artifact@v4
