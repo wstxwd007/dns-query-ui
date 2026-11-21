@@ -45,7 +45,8 @@ test('corrupted local database is never reused, even with matching artifact ID a
 test('unified settings checks one durable release source and keeps legacy cache display-only',async()=>{
   const {readFileSync}=await import('node:fs');
   const settings=readFileSync(new URL('../src/components/DqiSettings.svelte',import.meta.url),'utf8');
-  assert.match(settings,/releases\/tag\/dqi-publisher-channel/);
+  assert.match(settings,/type="url" placeholder=/);
+  assert.match(settings,/api\/dqi\/unified\/source-config/);
   assert.match(settings,/unified\.lastOnlineSuccess\.releaseTag/);
   assert.match(settings,/status === "failed"/);
   assert.match(settings,/旧版本离线回退/);
