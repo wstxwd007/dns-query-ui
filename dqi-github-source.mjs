@@ -1,5 +1,5 @@
 /**
- * Read-only GitHub Actions artifact source for private wstxwd007/dns-query-intelligence.
+ * Read-only legacy GitHub Actions artifact source; disabled unless explicitly enabled.
  * No DNS data, analytics results, or logs are ever sent to GitHub.
  * This is explicitly candidate-only local evidence (never production-trusted intelligence).
  */
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { githubSyncFailure, saveGithubSyncReceipt, readGithubSyncReceipt } from './dqi-sync-status.mjs';
 import { inspectCandidateBundle, openCandidateForIsolatedTest, openCandidateForOfflineValidation, BUNDLE_FILES, V040_BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
 
-export const DQI_GITHUB_REPO='wstxwd007/dns-query-intelligence';
+export const DQI_GITHUB_REPO='owner/repository';
 export const DQI_ARTIFACT_NAMES=Object.freeze({
   'cn-priority':'dqi-v033-cn-priority-candidate-not-for-production',
   full:'dqi-v033-full-candidate-not-for-production'
