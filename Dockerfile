@@ -48,7 +48,6 @@ RUN set -eu; \
     esac; \
     npm install --no-save --package-lock=false --ignore-scripts --omit=dev --include=optional "$NATIVE"; \
     node --input-type=module -e 'import { DuckDBInstance } from "@duckdb/node-api"; await DuckDBInstance.create(":memory:"); console.log("DuckDB native binding ready")'; \
-    npm cache clean --force; \
     rm -rf /root/.npm /root/.cache /tmp/*
 
 # Keep the runtime module set aligned with the source tree. A fixed list missed
