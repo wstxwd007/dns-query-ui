@@ -34,7 +34,7 @@ test('signed cache survives rejected updates; missing signature cannot downgrade
  const root=await mkdtemp(join(tmpdir(),'dqi-publisher-'));const trustFile=join(root,'owner.json');await writeFile(trustFile,JSON.stringify(trust));
  const old=process.env.NODE_ENV,flag=process.env.DQI_TEST_UNIFIED_PREVIEW;process.env.NODE_ENV='test';process.env.DQI_TEST_UNIFIED_PREVIEW='1';
  let currentFiles=new Map(files);currentFiles.set('publisher-signature.json',Buffer.from(JSON.stringify(envelope())));let tag='test-2';
- const manager=createUnifiedCandidateManager({root,trustFile,allowTestRoot:true,enabled:true,autoSchedule:false,
+ const manager=createUnifiedCandidateManager({root,trustFile,repository:'example-owner/example-dqi',allowTestRoot:true,enabled:true,autoSchedule:false,
  remoteInspect:async()=>({releaseTag:tag,unifiedId,contentVersion:tag}),remoteDownload:async()=>currentFiles});
  try{
   await manager.sync();assert.equal(manager.status().current.publisher.authenticated,true);
