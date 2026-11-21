@@ -153,3 +153,53 @@ test("dashboard renders successful API responses and runtime status", async ({ p
   await expect(page.getByText("查询结果", { exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
+
+
+test("logs quick search submits the entered filter", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const queryPayloads = [];
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/query" && request.method() === "POST") {
+      queryPayloads.push(request.postDataJSON());
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({
+          stats: {
+            total: 0, clients: 0, actionable: 0,
+            facets: {
+              diagnostics: { items: {} },
+              recordTypes: { items: [] },
+              responseTypes: { items: [] }
+            }
+          },
+          rows: [],
+          pagination: { page: 1, pageSize: 100, hasNext: false }
+        })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ error: "Browser acceptance: unrelated API intentionally unavailable" })
+    });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "日志查询" }).first().click();
+  await expect(page.getByRole("heading", { name: "日志查询" })).toBeVisible();
+  await expect(page.getByLabel("查询结果摘要")).toBeVisible();
+
+  const search = "example.test";
+  await page.getByPlaceholder("域名、IP、客户端备注或应答").fill(search);
+  await page.getByRole("button", { name: "查询", exact: true }).click();
+  await expect.poll(() => queryPayloads.length).toBeGreaterThanOrEqual(2);
+  expect(queryPayloads.at(-1).search).toBe(search);
+  expect(pageErrors).toEqual([]);
+});
