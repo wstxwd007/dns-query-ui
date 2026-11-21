@@ -97,6 +97,26 @@ jobs:
           process.exit(1);
           NODE
 
+      - name: Audit final image filesystem for private data
+        run: |
+          set -eu
+          IMAGE="dns-query-ui:4.11.28-candidate-${{ matrix.name }}"
+          CID="$(docker create "$IMAGE")"
+          cleanup_audit() { docker rm -f "$CID" >/dev/null 2>&1 || true; }
+          trap cleanup_audit EXIT
+          mkdir -p /tmp/dqi-rootfs
+          docker export "$CID" -o /tmp/dqi-rootfs.tar
+          tar -xf /tmp/dqi-rootfs.tar -C /tmp/dqi-rootfs
+          if grep -aRIlE 'wstxwd007/dns-query-intelligence|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|-----BEGIN (OPENSSH|RSA|EC|DSA|PRIVATE) KEY-----' /tmp/dqi-rootfs; then
+            echo "IMAGE_PRIVACY_AUDIT=FAIL"
+            exit 1
+          fi
+          if find /tmp/dqi-rootfs -type d -name .git -o -type f \( -name .env -o -name .npmrc -o -name id_rsa -o -name id_ed25519 \) | grep .; then
+            echo "IMAGE_PRIVATE_FILE_AUDIT=FAIL"
+            exit 1
+          fi
+          echo "IMAGE_PRIVACY_AUDIT=PASS"
+
       - name: Upload candidate image artifact
         uses: actions/upload-artifact@v4
         with:
