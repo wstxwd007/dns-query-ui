@@ -10,8 +10,9 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { githubSyncFailure, saveGithubSyncReceipt, readGithubSyncReceipt } from './dqi-sync-status.mjs';
 import { inspectCandidateBundle, openCandidateForIsolatedTest, openCandidateForOfflineValidation, BUNDLE_FILES, V040_BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
+import { readDqiRepositoryConfig } from './dqi-repository-config.mjs';
 
-export const DQI_GITHUB_REPO='owner/repository';
+
 export const DQI_ARTIFACT_NAMES=Object.freeze({
   'cn-priority':'dqi-v033-cn-priority-candidate-not-for-production',
   full:'dqi-v033-full-candidate-not-for-production'
@@ -97,10 +98,10 @@ async function readBytes(response,limit){
   const blocks=[];let size=0;for await(const block of response.body){size+=block.length;if(size>limit)fail('DQI_GITHUB_ZIP_LIMIT');blocks.push(block);}
   return Buffer.concat(blocks,size);
 }
-export async function downloadArtifact(url,token,fetchImpl,onStage=()=>{},artifactId){
+export async function downloadArtifact(url,token,fetchImpl,onStage=()=>{},artifactId,repository){
   onStage('artifact_redirect');
   let api;try{api=new URL(url);}catch{fail('DQI_GITHUB_URL_INVALID');}
-  if(api.protocol!=='https:'||api.hostname!=='api.github.com'||api.port||api.username||api.password||api.search||api.hash||api.pathname!=='/repos/'+DQI_GITHUB_REPO+'/actions/artifacts/'+artifactId+'/zip')fail('DQI_GITHUB_URL_INVALID');
+  if(api.protocol!=='https:'||api.hostname!=='api.github.com'||api.port||api.username||api.password||api.search||api.hash||api.pathname!=='/repos/'+repository+'/actions/artifacts/'+artifactId+'/zip')fail('DQI_GITHUB_URL_INVALID');
   const r=await fetchImpl(url,{headers:{authorization:'Bearer '+token,accept:'application/vnd.github+json',
     'x-github-api-version':'2022-11-28','user-agent':'dns-query-ui-dqi-github-reader'},redirect:'manual',signal:AbortSignal.timeout(30000)});
   if(![301,302,307].includes(r.status)){checkHttpResponse(r);fail('DQI_GITHUB_DOWNLOAD_FAILED');}
@@ -119,13 +120,15 @@ export async function tokenFromFile(tokenFile){
   return token;
 }
 function localRoot(root){return typeof root==='string'&&/^\/data\/[a-zA-Z0-9_./-]+$/.test(root)&&resolve(root)===root&&!root.split('/').includes('..');}
-async function selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage}){
+async function selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage,repository}){
+  repository=repository||readDqiRepositoryConfig()?.repository;
+  if(!repository||!/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repository))fail('DQI_GITHUB_CONFIG_INVALID');
   if(process.env.DQI_GITHUB_EVIDENCE_PREVIEW!=='1')fail('DQI_GITHUB_NOT_ENABLED');
   if(!Object.hasOwn(DQI_ARTIFACT_NAMES,profile)||!['0.3.3','0.4.0','0.4.1'].includes(dataVersion))fail('DQI_GITHUB_CONFIG_INVALID');
   markStage('token_read');
   const token=await tokenReader(tokenFile);
   const name=(dataVersion==='0.4.1'?DQI_V041_ARTIFACT_NAMES:dataVersion==='0.4.0'?DQI_V040_ARTIFACT_NAMES:DQI_ARTIFACT_NAMES)[profile];
-  const endpoint=`https://api.github.com/repos/${DQI_GITHUB_REPO}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
+  const endpoint=`https://api.github.com/repos/${repository}/actions/artifacts?name=${encodeURIComponent(name)}&per_page=100`;
   markStage('artifact_list');
   const artifacts=[];
   for(let page=1;page<=3;page++){
@@ -145,20 +148,20 @@ async function selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenRea
   let selected=null;
   for(const c of candidates.slice(0,10)){
     markStage('run_verify');
-    const run=await jsonResponse(`https://api.github.com/repos/${DQI_GITHUB_REPO}/actions/runs/${c.workflow_run.id}`,token,fetchImpl);
+    const run=await jsonResponse(`https://api.github.com/repos/${repository}/actions/runs/${c.workflow_run.id}`,token,fetchImpl);
     if(run.name==='V2Fly candidate database (manual review only)'&&run.conclusion==='success'&&run.head_branch==='main') {selected=c;break;}
   }
   if(!selected)fail('DQI_GITHUB_RUN_UNVERIFIED');
-  return {selected,token};
+  return {selected,token,repository};
 }
 /** Read-only remote version inspection. No archive is downloaded or activated. */
 export async function inspectDqiGitHubOnline({tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,tokenReader=tokenFromFile}={}){
-  const {selected}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage:()=>{}});
-  return {profile,dataVersion,artifactId:selected.id,artifactName:selected.name,createdAt:selected.created_at,expiresAt:selected.expires_at||null,source:DQI_GITHUB_REPO};
+  const {selected,repository}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage:()=>{}});
+  return {profile,dataVersion,artifactId:selected.id,artifactName:selected.name,createdAt:selected.created_at,expiresAt:selected.expires_at||null,sourceConfigured:Boolean(repository)};
 }
 async function fetchCandidate(options){
-  const {selected,token}=await selectCandidate(options);
-  const bytes=await downloadArtifact(selected.archive_download_url,token,options.fetchImpl,options.markStage,selected.id);
+  const {selected,token,repository}=await selectCandidate(options);
+  const bytes=await downloadArtifact(selected.archive_download_url,token,options.fetchImpl,options.markStage,selected.id,repository);
   options.markStage('unpack');
   return {files:readDqiArtifactZip(bytes),selected};
 }
@@ -207,16 +210,16 @@ export async function diagnoseDqiGitHub({tokenFile='/data/dqi-github.token',prof
  * A profile's last-good directory is preserved until a fully validated replacement exists.
  * Refuse newer classification IDs until reviewed pins in the adapter are updated.
  */
-export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,onStage=()=>{},tokenReader=tokenFromFile}={}){
+export async function syncDqiFromGitHub({root='/data/dqi-github',tokenFile='/data/dqi-github.token',profile='full',dataVersion='0.3.3',fetchImpl=fetch,onStage=()=>{},tokenReader=tokenFromFile,repository}={}){
   let operation='configuration';
   const markStage=value=>{operation=value;onStage(value);};
   try{
   if(!localRoot(root))fail('DQI_GITHUB_CONFIG_INVALID');
-  const {selected,token}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage});
+  const {selected,token}=await selectCandidate({tokenFile,profile,dataVersion,fetchImpl,tokenReader,markStage,repository});
   markStage('cache_verify');
   const reused=await reusableGithubCandidate({root,profile,dataVersion,selected});
   if(reused){markStage('cache_reuse');return reused;}
-  const bytes=await downloadArtifact(selected.archive_download_url,token,fetchImpl,markStage,selected.id);
+  const bytes=await downloadArtifact(selected.archive_download_url,token,fetchImpl,markStage,selected.id,repository);
   markStage('unpack');
   const files=readDqiArtifactZip(bytes);
   await mkdir(root,{recursive:true,mode:0o700});
