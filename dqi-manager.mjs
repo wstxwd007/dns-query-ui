@@ -49,7 +49,7 @@ export function createDqiManager({paths,storageRoot,sources={},eligible=false,gi
   }
   const manager={
     status(){expire();return {enabled,mode:enabled?(localGitHub?'github-candidate-evidence':'isolated-preview'):'disabled',isolatedAvailable:Boolean(isolatedAllowed)&&candidateAvailable(),
-      github:{configured:Boolean(localGitHub),dataVersion:githubDataVersion,source:'wstxwd007/dns-query-intelligence',candidateOnly:true,
+      github:{configured:Boolean(localGitHub),dataVersion:githubDataVersion,source:'legacy-github-artifact',candidateOnly:true,
         signed:false,authentication:'GitHub API token (read-only)',lastSync:githubLastSync,
         databaseLoaded:Boolean(enabled&&active),
         cache:{generatedAt:active?.updatedAt||null,loadedFrom:cacheLoadedFrom,classificationId:active?.classificationId||null},
