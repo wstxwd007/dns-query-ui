@@ -28,7 +28,7 @@ function channel(sequence=1,overrides={}){
   unified_id:manifest.unified_id,scopes:['display','icons'],candidate_only:true,guardian_authorized:false,risk_scoring_authorized:false,...overrides};
  return {...doc,signature:sign(null,channelMessage(doc),privateKey).toString('base64')};
 }
-function remoteOf(doc){return {releaseTag:doc.release_tag,contentVersion:effective,unifiedId:doc.unified_id,
+function remoteOf(doc){return {releaseTag:doc.release_tag,contentVersion:effective,unifiedId:doc.unified_id,repository:'example-owner/example-dqi',
   channel:doc,channelBytes:Buffer.from(JSON.stringify(doc)),indexBytes,publisher:verifyChannel(doc,trust,{repository:'example-owner/example-dqi'})};}
 function fakeGithub(doc,{tamperIndex=false,badRedirect=false}={}){
  const b=Buffer.from(JSON.stringify(doc));const payloads=new Map([[1,b],[2,tamperIndex?Buffer.concat([indexBytes,Buffer.from(' ') ]):indexBytes],[3,zip]]);
