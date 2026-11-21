@@ -17,7 +17,7 @@ import { behaviorEvidenceDomains,overlayBehaviorEvidence } from './dqi-behavior-
 import { overlayBehaviorAppCandidates } from './dqi-app-behavior.mjs';
 import { openDqiAppCatalog } from './dqi-app-catalog-reader.mjs';
 
-const REPO='wstxwd007/dns-query-intelligence';
+
 const ROOT='/data/dqi-unified';
 const sha=data=>createHash('sha256').update(data).digest('hex');
 // Keep this source/license/kind allowlist aligned with DQI R7's icon_assets.verify.
@@ -161,7 +161,7 @@ export async function verifyUnifiedDirectory(directory,options={}){
 
 /** Durable release consumer; fixed remote, single active cache, one rollback copy. */
 export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-github.token',fetchImpl=fetch,enabled=process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1',
-    remoteInspect=inspectUnifiedOnline,remoteDownload=downloadPublisherRelease,allowTestRoot=false,
+    remoteInspect=inspectUnifiedOnline,remoteDownload=downloadPublisherRelease,repository,allowTestRoot=false,
     autoSchedule=true,trustFile=TRUST_FILE}={}){
   if(trustFile!==TRUST_FILE&&!(allowTestRoot&&process.env.NODE_ENV==='test'))fail('DQI_TRUST_CONFIG_INVALID');
   if(root!==ROOT&&!(allowTestRoot&&process.env.NODE_ENV==='test'))fail('DQI_UNIFIED_ROOT_INVALID');
@@ -236,7 +236,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
 
   async function restore({checkAcceptance=true}={}){try{
     await loadAccepted();
-    const next=await verifyUnifiedDirectory(join(root,'full'),{trustFile,minimumSequence:accepted?.sequence||0});
+    const next=await verifyUnifiedDirectory(join(root,'full'),{trustFile,minimumSequence:accepted?.sequence||0,repository});
     if(accepted&&checkAcceptance){
       const bytes=await readFile(join(root,'full',CHANNEL_ASSET));
       if(next.metadata.publisher.sequence!==accepted.sequence||sha(bytes)!==accepted.digest){
@@ -256,15 +256,15 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
   async function inspect(){
     if(!enabled)fail('DQI_UNIFIED_DISABLED');
     await ready;
-    const remote=await remoteInspect({tokenFile,fetchImpl,trustFile,minimumSequence:accepted?.sequence||0});
+    const remote=await remoteInspect({tokenFile,fetchImpl,trustFile,minimumSequence:accepted?.sequence||0,repository});
     checkPointer(remote);
     return {releaseTag:remote.releaseTag,contentVersion:remote.contentVersion,unifiedId:remote.unifiedId,
       publisher:remote.publisher?{authenticated:true,sequence:remote.publisher.sequence,keyId:remote.publisher.keyId,expiresAt:remote.publisher.expiresAt}:null,
-      createdAt:remote.createdAt,assetName:remote.assetName,source:REPO,
+      createdAt:remote.createdAt,assetName:remote.assetName,source:repository,
       downloaded:remote.releaseTag===lastSuccess?.releaseTag&&Boolean(active),
       pointerRefreshNeeded:Boolean(remote.channel&&remote.channel.sequence>(accepted?.sequence||0))};
   }
-  function status(){return {configured:enabled,format:'dqi-unified-full-v1',source:REPO,
+  function status(){return {configured:enabled&&Boolean(repository),format:'dqi-unified-full-v1',source:repository,
     distribution:'publisher-channel-v1',assetName:'dqi-unified-full.zip',loaded:Boolean(reader),
     current:active,acceptedSequence:accepted?.sequence??active?.publisher?.sequence??0,lastAttempt:attempt,lastOnlineSuccess:lastSuccess,
     nextCheckAt,legacyCoreAutomaticallyActivated:false};}
@@ -308,7 +308,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
           await writeFile(join(stage,CONTENT_INDEX),remote.indexBytes,{mode:0o600,flag:'wx'});
         }
         attempt.stage='validate';
-        const checked=await verifyUnifiedDirectory(stage,{trustFile,minimumSequence:Math.max(accepted?.sequence||0,active?.publisher?.sequence||0)});
+        const checked=await verifyUnifiedDirectory(stage,{trustFile,minimumSequence:Math.max(accepted?.sequence||0,active?.publisher?.sequence||0),repository});
         const valid=checked.metadata.unifiedId===remote.unifiedId&&
           (!remote.channel||(checked.metadata.publisher.authenticated&&checked.metadata.publisher.sequence===remote.channel.sequence))&&
           (!active?.publisher?.authenticated||checked.metadata.publisher.authenticated||legacyTest);
@@ -371,7 +371,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     // Recover a power loss between moving the active directory aside and installing the new one.
     try{await stat(join(root,'full'));return false;}catch(e){if(e.code!=='ENOENT')return false;}
     try{
-      const old=await verifyUnifiedDirectory(join(root,'.previous-full'),{trustFile,minimumSequence:accepted?.sequence||0});
+      const old=await verifyUnifiedDirectory(join(root,'.previous-full'),{trustFile,minimumSequence:accepted?.sequence||0,repository});
       old.reader.close();old.coreReader.close();
       await rename(join(root,'.previous-full'),join(root,'full'));
       return await restore();
