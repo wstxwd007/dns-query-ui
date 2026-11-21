@@ -35,6 +35,12 @@ jobs:
       - name: Build production UI
         run: npm run build
 
+      - name: Run complete Node.js regression suite
+        run: node --test tests/*.test.mjs
+
+      - name: Check Svelte and TypeScript diagnostics
+        run: npm run check
+
       - name: Install pinned Playwright runner
         run: npm install --no-save --package-lock=false @playwright/test@1.56.1
 
