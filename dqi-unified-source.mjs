@@ -264,7 +264,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
       downloaded:remote.releaseTag===lastSuccess?.releaseTag&&Boolean(active),
       pointerRefreshNeeded:Boolean(remote.channel&&remote.channel.sequence>(accepted?.sequence||0))};
   }
-  function status(){return {configured:enabled&&Boolean(repository),format:'dqi-unified-full-v1',source:repository,
+  function status(){return {configured:enabled&&Boolean(repository),format:'dqi-unified-full-v1',sourceConfigured:Boolean(repository),
     distribution:'publisher-channel-v1',assetName:'dqi-unified-full.zip',loaded:Boolean(reader),
     current:active,acceptedSequence:accepted?.sequence??active?.publisher?.sequence??0,lastAttempt:attempt,lastOnlineSuccess:lastSuccess,
     nextCheckAt,legacyCoreAutomaticallyActivated:false};}
@@ -274,12 +274,12 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     pending=(async()=>{
       attempt={at:new Date().toISOString(),status:'running',stage:'release_check'};
       await ready;
-      const remote=await remoteInspect({tokenFile,fetchImpl,trustFile,minimumSequence:accepted?.sequence||0});
+      const remote=await remoteInspect({tokenFile,fetchImpl,trustFile,minimumSequence:accepted?.sequence||0,repository});
       checkPointer(remote);
       const sameContent=Boolean(active&&remote.releaseTag===lastSuccess?.releaseTag&&remote.unifiedId===active.unifiedId);
       const samePointer=remote.channel&&accepted?.digest===channelDigest(remote.channelBytes);
       if(sameContent&&((legacyTest&&!remote.channel)||samePointer)){
-        const cached=await verifyUnifiedDirectory(join(root,'full'),{trustFile,minimumSequence:accepted?.sequence||0});
+        const cached=await verifyUnifiedDirectory(join(root,'full'),{trustFile,minimumSequence:accepted?.sequence||0,repository});
         cached.reader.close();cached.coreReader.close();
         attempt={...attempt,status:'success',stage:'cache_reuse',unchanged:true,completedAt:new Date().toISOString()};
         return status();
