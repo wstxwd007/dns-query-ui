@@ -159,7 +159,7 @@ export async function verifyUnifiedDirectory(directory,options={}){
 
 }
 
-/** Durable release consumer; fixed remote, single active cache, one rollback copy. */
+/** Durable release consumer; configured GitHub source, single active cache, one rollback copy. */
 export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-github.token',fetchImpl=fetch,enabled=process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1',
     remoteInspect=inspectUnifiedOnline,remoteDownload=downloadPublisherRelease,repository,allowTestRoot=false,
     autoSchedule=true,trustFile=TRUST_FILE}={}){
@@ -260,7 +260,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     checkPointer(remote);
     return {releaseTag:remote.releaseTag,contentVersion:remote.contentVersion,unifiedId:remote.unifiedId,
       publisher:remote.publisher?{authenticated:true,sequence:remote.publisher.sequence,keyId:remote.publisher.keyId,expiresAt:remote.publisher.expiresAt}:null,
-      createdAt:remote.createdAt,assetName:remote.assetName,source:repository,
+      createdAt:remote.createdAt,assetName:remote.assetName,
       downloaded:remote.releaseTag===lastSuccess?.releaseTag&&Boolean(active),
       pointerRefreshNeeded:Boolean(remote.channel&&remote.channel.sequence>(accepted?.sequence||0))};
   }
