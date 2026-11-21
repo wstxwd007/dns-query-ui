@@ -80,7 +80,7 @@ jobs:
             try {
               const response = await fetch("http://127.0.0.1:18080/healthz", { signal: AbortSignal.timeout(3000) });
               const body = await response.json();
-              if (!response.ok || body.status !== "ok" || body.version !== "4.11.28" ||
+              if (!response.ok || body.status !== "ok" || body.version !== "v4.11.28" ||
                   body.buildRevision !== process.env.DQI_BUILD_REVISION ||
                   body.uiRevision !== process.env.DQI_UI_REVISION) {
                 throw new Error("unexpected health response: " + JSON.stringify(body));
