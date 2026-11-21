@@ -5,14 +5,14 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {diagnoseDqiGitHub,DQI_ARTIFACT_NAMES,DQI_V040_ARTIFACT_NAMES,DQI_V041_ARTIFACT_NAMES} from '../dqi-github-source.mjs';
 import {githubSyncFailure} from '../dqi-sync-status.mjs';
-const token='github_pat_'+'SYNTHETIC'.repeat(6),repo='wstxwd007/dns-query-intelligence';
+const token='github_pat_'+'SYNTHETIC'.repeat(6),repo='example-owner/example-dqi';
 const artifact=(name,id=81)=>({id,name,expired:false,created_at:'2026-11-03T00:00:00Z',archive_download_url:`https://api.github.com/repos/${repo}/actions/artifacts/${id}/zip`,workflow_run:{id:42,head_branch:'main'}});
 const run={name:'V2Fly candidate database (manual review only)',conclusion:'success',head_branch:'main'};
 async function probe(t,{version='0.4.1',profile='full',intercept}={}){
  process.env.DQI_GITHUB_EVIDENCE_PREVIEW='1';t.after(()=>delete process.env.DQI_GITHUB_EVIDENCE_PREVIEW);
  const short=version.replaceAll('.',''),name=({'0.3.3':DQI_ARTIFACT_NAMES,'0.4.0':DQI_V040_ARTIFACT_NAMES,'0.4.1':DQI_V041_ARTIFACT_NAMES})[version][profile];
  const bytes=await readFile(new URL('./fixtures/github-artifacts/'+short+'-'+profile+'.zip',import.meta.url)),calls=[];
- const report=await diagnoseDqiGitHub({dataVersion:version,profile,tokenReader:async()=>token,fetchImpl:async(url,options)=>{
+ const report=await diagnoseDqiGitHub({repository:repo,dataVersion:version,profile,tokenReader:async()=>token,fetchImpl:async(url,options)=>{
   calls.push({url,options});const override=await intercept?.(url,options);if(override)return override;
   if(url.includes('/actions/artifacts?'))return Response.json({total_count:1,artifacts:[artifact(name)]});
   if(url.includes('/actions/runs/'))return Response.json(run);
