@@ -141,7 +141,7 @@ jobs:
               echo "IMAGE_LAYER_PRIVACY_AUDIT=FAIL"
               exit 1
             fi
-            private_files="$(find "$layer_dir" \\( -type d -name .git -o -type f \\( -name .env -o -name id_rsa -o -name id_ed25519 -o -name .npmrc \\) \\) ! -path "$layer_dir/usr/local/lib/node_modules/npm/.npmrc" -print)"
+            private_files="$(find "$layer_dir" \( -type d -name .git -o -type f \( -name .env -o -name id_rsa -o -name id_ed25519 -o -name .npmrc \) \) ! -path "$layer_dir/usr/local/lib/node_modules/npm/.npmrc" -print)"
             if [ -n "$private_files" ]; then
               printf 'IMAGE_LAYER_PRIVATE_FILE_AUDIT=FAIL (layer %s)\n%s\n' "$layer_index" "$private_files"
               exit 1
