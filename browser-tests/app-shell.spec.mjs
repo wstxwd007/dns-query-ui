@@ -203,3 +203,54 @@ test("logs quick search submits the entered filter", async ({ page }) => {
   expect(queryPayloads.at(-1).search).toBe(search);
   expect(pageErrors).toEqual([]);
 });
+
+
+test("logs pagination requests the next page", async ({ page }) => {
+  await page.unroute("**/api/**");
+  const queryPayloads = [];
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/query" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      queryPayloads.push(payload);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json; charset=utf-8",
+        body: JSON.stringify({
+          stats: {
+            total: 150, clients: 2, actionable: 0,
+            facets: {
+              diagnostics: { items: {} },
+              recordTypes: { items: [] },
+              responseTypes: { items: [] }
+            }
+          },
+          rows: [],
+          pagination: { page: payload.page || 1, pageSize: 100, hasNext: (payload.page || 1) < 2 }
+        })
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json; charset=utf-8",
+      body: JSON.stringify({ error: "Browser acceptance: unrelated API intentionally unavailable" })
+    });
+  });
+
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "日志查询" }).first().click();
+  await expect(page.getByLabel("查询结果摘要")).toBeVisible();
+  await expect.poll(() => queryPayloads.length).toBeGreaterThanOrEqual(1);
+
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect.poll(() => queryPayloads.length).toBeGreaterThanOrEqual(2);
+  expect(queryPayloads.at(-1).page).toBe(2);
+  await expect(page.locator(".page-jump")).toContainText("/ 2 页");
+  await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
+  expect(pageErrors).toEqual([]);
+});
