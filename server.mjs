@@ -3,6 +3,7 @@ import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
 import http from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { createLocalBehaviorSample, loadOrCreateBehaviorKey } from "./dqi-local-behavior-sample.mjs";
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -3091,6 +3092,9 @@ export function createAppServer(options = {}) {
   const operationalError = (message, error) => {
     if (operationalLogging) console.error(`[DNS 查询台 ${APP_VERSION}] ${message}：`, error);
   };
+  const behaviorSampleKeyPath = options.behaviorSampleKeyPath
+    || process.env.DQI_BEHAVIOR_KEY_PATH
+    || (configPath === ":memory:" ? "" : path.join(path.dirname(configPath), "dqi-behavior-hmac.key"));
   const database = createDatabase(configPath);
   seedSettings(database, ingestToken, retentionDays, archiveAfterDays);
   const xdbPath = options.xdbPath
@@ -4055,6 +4059,55 @@ export function createAppServer(options = {}) {
 
       if (requestUrl.pathname === "/api/stat-exclusions" && request.method === "GET") {
         sendJson(response, 200, { rules: listStatisticExclusions(database) });
+        return;
+      }
+
+      if (requestUrl.pathname === "/api/dqi/behavior-sample" && request.method === "GET") {
+        if (!behaviorSampleKeyPath) {
+          sendJson(response, 503, { error: "当前内存测试模式不支持本地行为样本导出" });
+          return;
+        }
+        const daysValue = requestUrl.searchParams.get("days") || "7";
+        if (daysValue !== "7" && daysValue !== "30") {
+          sendJson(response, 400, { error: "样本时间范围仅支持 7 或 30 天" });
+          return;
+        }
+        const days = Number(daysValue);
+        const end = new Date();
+        const start = new Date(end.getTime() - days * 86400000);
+        const startIso = start.toISOString();
+        const endIso = end.toISOString();
+        const exclusionFilter = statisticsExclusionFilter(database);
+        const rows = await logs.all(`
+          SELECT
+            strftime(
+              date_trunc('hour', CAST(timestamp AS TIMESTAMPTZ)) AT TIME ZONE 'UTC',
+              '%Y-%m-%dT%H:00:00Z'
+            ) AS bucket_start,
+            client_ip,
+            lower(qname) AS domain,
+            COUNT(*) AS query_count
+          FROM all_logs
+          WHERE CAST(timestamp AS TIMESTAMPTZ) >= CAST(? AS TIMESTAMPTZ)
+            AND CAST(timestamp AS TIMESTAMPTZ) <= CAST(? AS TIMESTAMPTZ)
+            AND response_type <> 'Blocked'
+            AND rcode = 'NoError'
+            AND client_ip <> ''
+            AND qname <> ''
+            AND (${exclusionFilter.where})
+          GROUP BY 1, 2, 3
+          ORDER BY 1, 2, 3
+          LIMIT 500001
+        `, [startIso, endIso, ...exclusionFilter.params], null, { timeoutMs: 30000 });
+        if (rows.length > 500000) {
+          sendJson(response, 413, { error: "聚合样本超过 500,000 条上限；请缩短时间范围或缩小日志范围" });
+          return;
+        }
+        const key = loadOrCreateBehaviorKey(behaviorSampleKeyPath);
+        const sample = createLocalBehaviorSample(rows, { key, days, asOf: end });
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Content-Disposition", `attachment; filename="dqi-behavior-sample-${days}d.json"`);
+        sendJson(response, 200, sample);
         return;
       }
 
