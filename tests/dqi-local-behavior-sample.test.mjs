@@ -63,3 +63,12 @@ test("fails closed on event and aggregate bounds", () => {
   const key = Buffer.alloc(32, 1);
   assert.throws(() => createLocalBehaviorSample([], { key, days: 7, asOf: "invalid" }));
 });
+
+test("canonicalizes equivalent IPv6 client spellings before pseudonymization", () => {
+  const sample = createLocalBehaviorSample([
+    { bucket_start: "2026-11-22T22:00:00Z", client_ip: "2001:db8::1", domain: "api.example.com", query_count: 1 },
+    { bucket_start: "2026-11-22T22:30:00Z", client_ip: "2001:0db8:0:0:0:0:0:1", domain: "api.example.com", query_count: 2 }
+  ], { key: Buffer.alloc(32, 4), days: 7, asOf: "2026-11-23T00:00:00Z" });
+  assert.equal(sample.events.length, 1);
+  assert.equal(sample.events[0].query_count, 3);
+});
