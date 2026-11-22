@@ -249,3 +249,4 @@ jobs:
           docker buildx imagetools inspect "$REPOSITORY:4.11.28"
           docker buildx imagetools inspect "$REPOSITORY:latest"
           echo "DOCKERHUB_MULTIARCH_PUBLISH=PASS"
+          # Publish is gated on successful audited build jobs and configured repository secrets.
