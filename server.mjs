@@ -4078,27 +4078,40 @@ export function createAppServer(options = {}) {
         const startIso = start.toISOString();
         const endIso = end.toISOString();
         const exclusionFilter = statisticsExclusionFilter(database);
-        const rows = await logs.all(`
-          SELECT
-            strftime(
-              date_trunc('hour', CAST(timestamp AS TIMESTAMPTZ)) AT TIME ZONE 'UTC',
-              '%Y-%m-%dT%H:00:00Z'
-            ) AS bucket_start,
-            client_ip,
-            lower(qname) AS domain,
-            COUNT(*) AS query_count
-          FROM all_logs
-          WHERE CAST(timestamp AS TIMESTAMPTZ) >= CAST(? AS TIMESTAMPTZ)
-            AND CAST(timestamp AS TIMESTAMPTZ) <= CAST(? AS TIMESTAMPTZ)
-            AND response_type <> 'Blocked'
-            AND rcode = 'NoError'
-            AND client_ip <> ''
-            AND qname <> ''
-            AND (${exclusionFilter.where})
-          GROUP BY 1, 2, 3
-          ORDER BY 1, 2, 3
-          LIMIT 500001
-        `, [startIso, endIso, ...exclusionFilter.params], null, { timeoutMs: 30000 });
+        let rows;
+        try {
+          rows = await logs.all(`
+            SELECT
+              strftime(
+                date_trunc('hour', CAST(timestamp AS TIMESTAMPTZ)) AT TIME ZONE 'UTC',
+                '%Y-%m-%dT%H:00:00Z'
+              ) AS bucket_start,
+              client_ip,
+              lower(qname) AS domain,
+              COUNT(*) AS query_count
+            FROM all_logs
+            WHERE CAST(timestamp AS TIMESTAMPTZ) >= CAST(? AS TIMESTAMPTZ)
+              AND CAST(timestamp AS TIMESTAMPTZ) <= CAST(? AS TIMESTAMPTZ)
+              AND response_type <> 'Blocked'
+              AND rcode = 'NoError'
+              AND client_ip <> ''
+              AND qname <> ''
+              AND (${exclusionFilter.where})
+            GROUP BY 1, 2, 3
+            ORDER BY 1, 2, 3
+            LIMIT 500001
+          `, [startIso, endIso, ...exclusionFilter.params], null, { timeoutMs: 30000 });
+        } catch (error) {
+          if (error?.code === "DQI_BUSY") {
+            sendJson(response, 503, { error: "日志数据库正忙，请稍后重试" });
+            return;
+          }
+          if (error?.code === "DQI_TIMEOUT") {
+            sendJson(response, 504, { error: "本地聚合查询超时；请缩短时间范围或减少日志量" });
+            return;
+          }
+          throw error;
+        }
         if (rows.length > 500000) {
           sendJson(response, 413, { error: "聚合样本超过 500,000 条上限；请缩短时间范围或缩小日志范围" });
           return;
