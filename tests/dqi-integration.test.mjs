@@ -137,3 +137,31 @@ test('candidate overlay cannot outlive the original R1 thirty-minute session',as
   try{Date.now=()=>originalNow()+1800001;assert.equal(await m.enrich(sample),sample);assert.equal(m.status().enabled,false);assert.equal(m.status().isolatedAvailable,false);assert.equal(m.status().reasonCode,'DQI_SESSION_EXPIRED');await assert.rejects(m.control('enable','full'),e=>e.code==='DQI_SESSION_EXPIRED');}
   finally{Date.now=originalNow;}
 });
+
+
+test('local DQI behavior sample endpoint exports HMAC aggregates without client IPs',async t=>{
+  const f=await fixture(t);
+  const now=new Date();
+  const stamp=new Date(now.getTime()-5*60*1000).toISOString();
+  const createdAt=now.toISOString();
+  const rows=[
+    {eventHash:'a'.repeat(64),timestamp:stamp,clientIp:'192.168.1.20',protocol:'Udp',responseType:'Recursive',responseRtt:1,rcode:'NoError',qname:'api.example.com',qtype:'A',qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt},
+    {eventHash:'b'.repeat(64),timestamp:stamp,clientIp:'192.168.1.20',protocol:'Udp',responseType:'Cached',responseRtt:1,rcode:'NoError',qname:'api.example.com',qtype:'A',qclass:'IN',answers:'',diagnosticClass:'normal',rawJson:'{}',createdAt},
+    {eventHash:'c'.repeat(64),timestamp:stamp,clientIp:'192.168.1.20',protocol:'Udp',responseType:'Blocked',responseRtt:1,rcode:'NoError',qname:'blocked.example.com',qtype:'A',qclass:'IN',answers:'',diagnosticClass:'blocked',rawJson:'{}',createdAt},
+    {eventHash:'d'.repeat(64),timestamp:stamp,clientIp:'192.168.1.20',protocol:'Udp',responseType:'Recursive',responseRtt:1,rcode:'NxDomain',qname:'missing.example.com',qtype:'A',qclass:'IN',answers:'',diagnosticClass:'nxdomain',rawJson:'{}',createdAt}
+  ];
+  await f.app.logs.ingest(rows);
+  const response=await fetch(f.base+'/api/dqi/behavior-sample?days=7',{headers:f.headers});
+  assert.equal(response.status,200);
+  const raw=await response.text();
+  const sample=JSON.parse(raw);
+  assert.equal(sample.format,'dqi-local-behavior-sample-v1');
+  assert.equal(sample.events.length,1);
+  assert.equal(sample.events[0].query_count,2);
+  assert.equal(sample.events[0].domain,'api.example.com');
+  assert.doesNotMatch(raw,/192\.168\.1\.20|blocked\.example\.com|missing\.example\.com/);
+  assert.equal(sample.privacy.raw_client_ip_included,false);
+  assert.equal((await stat(path.join(f.root,'dqi-behavior-hmac.key'))).mode&0o777,0o600);
+  assert.equal((await fetch(f.base+'/api/dqi/behavior-sample?days=14',{headers:f.headers})).status,400);
+  assert.equal((await fetch(f.base+'/api/dqi/behavior-sample?days=7')).status,401);
+});
