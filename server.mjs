@@ -4096,6 +4096,7 @@ export function createAppServer(options = {}) {
               AND rcode = 'NoError'
               AND client_ip <> ''
               AND qname <> ''
+              AND event_hash <> ''
               AND (${exclusionFilter.where})
             GROUP BY 1, 2, 3
             ORDER BY 1, 2, 3
