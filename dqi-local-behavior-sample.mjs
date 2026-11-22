@@ -53,13 +53,16 @@ export function createLocalBehaviorSample(rows, { key, days = 7, asOf = new Date
     if (stamp < start || stamp > end) { excludedRows++; continue; }
     const ip = String(row.client_ip ?? row.clientIp ?? "").trim();
     if (!ip || isIP(ip) === 0 || ip.includes("%")) throw new Error("DQI_BEHAVIOR_SAMPLE_CLIENT_INVALID");
+    // URL's host parser canonicalizes equivalent IPv6 spellings before HMAC.
+    const canonicalIp = new URL(`http://${ip.includes(":") ? `[${ip}]` : ip}/`).hostname
+      .replace(/^\\[/, "").replace(/\\]$/, "");
     const domain = normalizeDqiDomain(row.domain);
     if (!domain) throw new Error("DQI_BEHAVIOR_SAMPLE_DOMAIN_INVALID");
     const count = Number(row.query_count ?? row.queryCount);
     if (!Number.isSafeInteger(count) || count < 1 || count > MAX_QUERY_COUNT) {
       throw new Error("DQI_BEHAVIOR_SAMPLE_COUNT_INVALID");
     }
-    const deviceKey = createHmac("sha256", key).update(ip).digest("hex").slice(0, 32);
+    const deviceKey = createHmac("sha256", key).update(canonicalIp).digest("hex").slice(0, 32);
     const bucket = new Date(stamp);
     bucket.setUTCMinutes(0, 0, 0);
     const bucketStart = bucket.toISOString().replace(".000Z", "Z");
