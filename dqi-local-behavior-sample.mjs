@@ -54,8 +54,8 @@ export function createLocalBehaviorSample(rows, { key, days = 7, asOf = new Date
     const ip = String(row.client_ip ?? row.clientIp ?? "").trim();
     if (!ip || isIP(ip) === 0 || ip.includes("%")) throw new Error("DQI_BEHAVIOR_SAMPLE_CLIENT_INVALID");
     // URL's host parser canonicalizes equivalent IPv6 spellings before HMAC.
-    const canonicalIp = new URL(`http://${ip.includes(":") ? `[${ip}]` : ip}/`).hostname
-      .replace(/^\\[/, "").replace(/\\]$/, "");
+    const host = new URL(`http://${ip.includes(":") ? `[${ip}]` : ip}/`).hostname;
+    const canonicalIp = host.startsWith("[") ? host.slice(1, -1) : host;
     const domain = normalizeDqiDomain(row.domain);
     if (!domain) throw new Error("DQI_BEHAVIOR_SAMPLE_DOMAIN_INVALID");
     const count = Number(row.query_count ?? row.queryCount);
