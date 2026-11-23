@@ -52,10 +52,14 @@ async function closeApp(app) {
 test("local DQI behavior export is feature-gated, authenticated and HMAC-pseudonymized", async (t) => {
   const previousFlag = process.env.DQI_BEHAVIOR_EXPORT;
   const previousKeyPath = process.env.DQI_BEHAVIOR_HMAC_KEY_PATH;
+  const previousSnapshotEnabled = process.env.DASHBOARD_SNAPSHOT_ENABLED;
+  const previousSnapshotBackfill = process.env.DASHBOARD_SNAPSHOT_BACKFILL;
   const root = await mkdtemp(path.join(tmpdir(), "dqi-behavior-export-"));
   const keyPath = path.join(root, "private", "device.key");
   process.env.DQI_BEHAVIOR_EXPORT = "0";
   process.env.DQI_BEHAVIOR_HMAC_KEY_PATH = keyPath;
+  process.env.DASHBOARD_SNAPSHOT_ENABLED = "0";
+  process.env.DASHBOARD_SNAPSHOT_BACKFILL = "0";
   const app = createAppServer({
     configPath: ":memory:",
     logDatabasePath: ":memory:",
@@ -72,6 +76,10 @@ test("local DQI behavior export is feature-gated, authenticated and HMAC-pseudon
     else process.env.DQI_BEHAVIOR_EXPORT = previousFlag;
     if (previousKeyPath === undefined) delete process.env.DQI_BEHAVIOR_HMAC_KEY_PATH;
     else process.env.DQI_BEHAVIOR_HMAC_KEY_PATH = previousKeyPath;
+    if (previousSnapshotEnabled === undefined) delete process.env.DASHBOARD_SNAPSHOT_ENABLED;
+    else process.env.DASHBOARD_SNAPSHOT_ENABLED = previousSnapshotEnabled;
+    if (previousSnapshotBackfill === undefined) delete process.env.DASHBOARD_SNAPSHOT_BACKFILL;
+    else process.env.DASHBOARD_SNAPSHOT_BACKFILL = previousSnapshotBackfill;
   });
 
   const base = "http://127.0.0.1:" + app.address().port;
