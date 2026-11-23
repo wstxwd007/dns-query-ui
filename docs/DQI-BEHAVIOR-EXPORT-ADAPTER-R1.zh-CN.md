@@ -26,7 +26,7 @@ device_key,bucket_start,normalized_domain,query_count
 - 密钥不进入 API 响应、CSV、仓库、CI 或 Unified Full
 - 密钥丢失或更换会改变设备伪名，历史反馈将不再匹配；应将密钥作为本地敏感配置单独备份，不得上传
 
-HMAC 输入使用固定用途域分隔符与原始 client_ip，输出 64 位小写十六进制伪名。模块拒绝非 IPv4/IPv6 标识，不会把 MAC 或任意设备名称当作设备键。
+HMAC 输入使用固定用途域分隔符与规范化 IPv4/IPv6 地址；等价的 IPv6 展开/压缩形式得到相同伪名，输出为 64 位小写十六进制。模块拒绝非 IPv4/IPv6 标识，不会把 MAC 或任意设备名称当作设备键。
 
 ## API
 
