@@ -60,10 +60,23 @@ function csvField(value) {
   return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
 }
 
-function pseudonym(clientIp, key) {
+function canonicalClientIp(clientIp) {
   const value = String(clientIp || '').trim().toLowerCase();
-  if (!value || isIP(value) === 0) fail('DQI_BEHAVIOR_DEVICE_INVALID');
-  return createHmac('sha256', key).update(DOMAIN_SEPARATOR, 'utf8').update(value, 'utf8').digest('hex');
+  const family = isIP(value);
+  if (!value || family === 0 || value.includes('%')) fail('DQI_BEHAVIOR_DEVICE_INVALID');
+  if (family === 4) return value;
+  try {
+    const hostname = new URL('http://[' + value + ']/').hostname;
+    if (!hostname.startsWith('[') || !hostname.endsWith(']')) fail('DQI_BEHAVIOR_DEVICE_INVALID');
+    return hostname.slice(1, -1).toLowerCase();
+  } catch {
+    fail('DQI_BEHAVIOR_DEVICE_INVALID');
+  }
+}
+
+function pseudonym(clientIp, key) {
+  const canonical = canonicalClientIp(clientIp);
+  return createHmac('sha256', key).update(DOMAIN_SEPARATOR, 'utf8').update(canonical, 'utf8').digest('hex');
 }
 
 /**
