@@ -3595,7 +3595,7 @@ export function createAppServer(options = {}) {
             throw Object.assign(new Error('DQI_BEHAVIOR_EXPORT_REQUEST_INVALID'), { code: 'DQI_BEHAVIOR_EXPORT_REQUEST_INVALID' });
           }
           behaviorExportAt = Date.now();
-          const hmacKey = await loadOrCreateBehaviorHmacKey();
+          const hmacKey = await loadOrCreateBehaviorHmacKey(process.env.DQI_BEHAVIOR_HMAC_KEY_PATH || undefined);
           const exported = await exportDqiBehaviorBuckets({
             logs,
             exclusionFilter: statisticsExclusionFilter(database),
