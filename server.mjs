@@ -4422,7 +4422,8 @@ export function createAppServer(options = {}) {
             clients: [],
             intelligence: domainLearning.status(),
             range: { key: behaviorProfile.key, label: behaviorProfile.label, comparisonLabel: behaviorProfile.comparisonLabel },
-            performance: { onDemand: true, cacheSeconds: settings.cacheSeconds, queryCount: 0 }
+            performance: { onDemand: true, cacheSeconds: settings.cacheSeconds, queryCount: 0 },
+            dqiExportAvailable: process.env.DQI_BEHAVIOR_EXPORT === '1' && Boolean(username && password)
           });
           return;
         }
@@ -4479,7 +4480,10 @@ export function createAppServer(options = {}) {
           });
           return;
         }
-        sendJson(response, 200, behaviorWithDeviceTypes);
+        sendJson(response, 200, {
+          ...behaviorWithDeviceTypes,
+          dqiExportAvailable: process.env.DQI_BEHAVIOR_EXPORT === '1' && Boolean(username && password)
+        });
         return;
       }
 
