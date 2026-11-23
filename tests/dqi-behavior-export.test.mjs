@@ -99,8 +99,8 @@ test('same local key gives stable pseudonyms and different keys cannot correlate
     }]), hmacKey: KEY, now: NOW
   });
   assert.equal(
-    ipv6Expanded.csv.split('\\n')[1].split(',')[0],
-    ipv6Compressed.csv.split('\\n')[1].split(',')[0]
+    ipv6Expanded.csv.split('\n')[1].split(',')[0],
+    ipv6Compressed.csv.split('\n')[1].split(',')[0]
   );
 });
 
