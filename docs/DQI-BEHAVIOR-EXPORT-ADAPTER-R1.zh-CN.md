@@ -16,7 +16,7 @@ device_key,bucket_start,normalized_domain,query_count
 
 ## 启用与安全
 
-默认关闭。只有管理员明确设置环境变量 DQI_BEHAVIOR_EXPORT=1 后，服务端才开放 POST /api/behavior/dqi-export。该接口还要求配置 APP_USER / APP_PASSWORD、通过 UI Basic Auth、同源 JSON POST，并有 60 秒限流。维护或快照任务运行时会拒绝导出。
+默认关闭。只有管理员明确设置环境变量 DQI_BEHAVIOR_EXPORT=1 后，服务端才开放 POST /api/behavior/dqi-export。该接口还要求配置 APP_USER / APP_PASSWORD、通过 UI Basic Auth、同源 JSON POST，并有 60 秒限流。导出通过现有日志 worker 排队执行只读查询，不直接改写 DNS 日志。
 
 首次导出时在本机创建 32 字节随机 HMAC 密钥：
 
