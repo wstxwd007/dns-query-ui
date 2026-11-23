@@ -81,6 +81,27 @@ test('same local key gives stable pseudonyms and different keys cannot correlate
   assert.equal(a, b);
   assert.notEqual(a, c);
   assert.equal(a.length, 64);
+
+  const ipv6Expanded = await exportDqiBehaviorBuckets({
+    logs: fakeLogs([{
+      client_ip: '2001:0db8:0:0:0:0:0:8',
+      bucket_start: '2026-11-20T08:00:00.000Z',
+      normalized_domain: 'api.alpha.com',
+      query_count: 1
+    }]), hmacKey: KEY, now: NOW
+  });
+  const ipv6Compressed = await exportDqiBehaviorBuckets({
+    logs: fakeLogs([{
+      client_ip: '2001:db8::8',
+      bucket_start: '2026-11-20T08:00:00.000Z',
+      normalized_domain: 'api.alpha.com',
+      query_count: 1
+    }]), hmacKey: KEY, now: NOW
+  });
+  assert.equal(
+    ipv6Expanded.csv.split('\\n')[1].split(',')[0],
+    ipv6Compressed.csv.split('\\n')[1].split(',')[0]
+  );
 });
 
 test('local HMAC key is generated once with owner-only permissions and is never replaced', async () => {
