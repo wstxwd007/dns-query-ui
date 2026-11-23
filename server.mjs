@@ -3581,7 +3581,7 @@ export function createAppServer(options = {}) {
         if (Date.now() - behaviorExportAt < 60000) {
           sendJson(response, 429, { error: '请等待至少一分钟再导出' }); return;
         }
-        if (maintenanceState.status === 'running' || snapshotBuildActive || logs.pending.size > 1) {
+        if (maintenanceState.status === 'running' || snapshotBuildActive) {
           sendJson(response, 409, { error: '日志维护或快照任务进行中，请稍后重试' }); return;
         }
         try {
