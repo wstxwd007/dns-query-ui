@@ -1,0 +1,152 @@
+/**
+ * Local-only exporter from the UI's real all_logs view to the DQI behavior CSV contract.
+ * Raw client IPs are used only in memory for HMAC pseudonymization and are never emitted.
+ */
+import { createHmac, randomBytes } from 'node:crypto';
+import { isIP } from 'node:net';
+import { chmod, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { normalizeDqiDomain } from './dqi-readonly-adapter.mjs';
+
+export const DQI_BEHAVIOR_HMAC_KEY = '/data/dqi-behavior-hmac.key';
+export const DQI_BEHAVIOR_CSV_HEADER = 'device_key,bucket_start,normalized_domain,query_count';
+export const DQI_BEHAVIOR_MAX_ROWS = 500_000;
+const MAX_QUERY_COUNT = 1_000_000_000_000;
+const KEY_BYTES = 32;
+const DOMAIN_SEPARATOR = 'dqi-device-behavior-v1\0';
+
+function fail(code) {
+  throw Object.assign(new Error(code), { code });
+}
+
+export async function loadOrCreateBehaviorHmacKey(path = DQI_BEHAVIOR_HMAC_KEY) {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  let key;
+  try {
+    const stat = await lstat(path);
+    if (!stat.isFile() || stat.isSymbolicLink()) fail('DQI_BEHAVIOR_KEY_INVALID');
+    key = await readFile(path);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    const candidate = randomBytes(KEY_BYTES);
+    try {
+      await writeFile(path, candidate, { flag: 'wx', mode: 0o600 });
+      key = candidate;
+    } catch (writeError) {
+      if (writeError.code !== 'EEXIST') throw writeError;
+      const stat = await lstat(path);
+      if (!stat.isFile() || stat.isSymbolicLink()) fail('DQI_BEHAVIOR_KEY_INVALID');
+      key = await readFile(path);
+    }
+  }
+  if (!Buffer.isBuffer(key) || key.length !== KEY_BYTES) fail('DQI_BEHAVIOR_KEY_INVALID');
+  await chmod(path, 0o600);
+  return Buffer.from(key);
+}
+
+function timestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z$/.test(value)) {
+    fail('DQI_BEHAVIOR_BUCKET_INVALID');
+  }
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString() !== value) {
+    fail('DQI_BEHAVIOR_BUCKET_INVALID');
+  }
+  return parsed;
+}
+
+function csvField(value) {
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
+}
+
+function pseudonym(clientIp, key) {
+  const value = String(clientIp || '').trim().toLowerCase();
+  if (!value || isIP(value) === 0) fail('DQI_BEHAVIOR_DEVICE_INVALID');
+  return createHmac('sha256', key).update(DOMAIN_SEPARATOR, 'utf8').update(value, 'utf8').digest('hex');
+}
+
+/**
+ * Export 7/30 days of successful local DNS queries from the existing DuckDB all_logs view.
+ * The caller supplies the exact statistics exclusion filter already used by Behavior.
+ */
+export async function exportDqiBehaviorBuckets({
+  logs,
+  exclusionFilter,
+  hmacKey,
+  windowDays = 7,
+  bucketMinutes = 5,
+  now = new Date()
+} = {}) {
+  if (!logs || typeof (logs.behaviorAll || logs.all) !== 'function') fail('DQI_BEHAVIOR_LOG_READER_REQUIRED');
+  if (!Buffer.isBuffer(hmacKey) || hmacKey.length !== KEY_BYTES) fail('DQI_BEHAVIOR_KEY_INVALID');
+  if (![7, 30].includes(windowDays) || ![5, 15, 60].includes(bucketMinutes)) fail('DQI_BEHAVIOR_RANGE_INVALID');
+
+  const asOf = now instanceof Date ? new Date(now.getTime()) : new Date(now);
+  if (!Number.isFinite(asOf.getTime())) fail('DQI_BEHAVIOR_RANGE_INVALID');
+  const end = asOf.toISOString();
+  const start = new Date(asOf.getTime() - windowDays * 86_400_000).toISOString();
+  const filter = typeof exclusionFilter?.where === 'string' && exclusionFilter.where.trim()
+    ? exclusionFilter.where : '1 = 1';
+  const filterParams = Array.isArray(exclusionFilter?.params) ? exclusionFilter.params : [];
+  const bucketExpression = "strftime(" +
+    "date_trunc('minute', CAST(timestamp AS TIMESTAMP)) " +
+    "- (CAST(EXTRACT(minute FROM CAST(timestamp AS TIMESTAMP)) AS INTEGER) % " + bucketMinutes + ") * INTERVAL '1 minute', " +
+    "'%Y-%m-%dT%H:%M:%S.000Z')";
+
+  const read = (logs.behaviorAll || logs.all).bind(logs);
+  const rows = await read(
+    "SELECT client_ip, " + bucketExpression + " AS bucket_start, " +
+    "lower(rtrim(qname, '.')) AS normalized_domain, COUNT(*) AS query_count " +
+    "FROM all_logs " +
+    "WHERE timestamp >= ? AND timestamp < ? " +
+    "AND client_ip <> '' AND qname <> '' AND response_type <> 'Blocked' " +
+    "AND " + filter + " " +
+    "GROUP BY client_ip, bucket_start, normalized_domain " +
+    "ORDER BY client_ip, bucket_start, normalized_domain LIMIT ?",
+    [start, end, ...filterParams, DQI_BEHAVIOR_MAX_ROWS + 1]
+  );
+
+  if (!Array.isArray(rows) || rows.length > DQI_BEHAVIOR_MAX_ROWS) fail('DQI_BEHAVIOR_EXPORT_LIMIT');
+
+  const output = [DQI_BEHAVIOR_CSV_HEADER];
+  const seen = new Set();
+  const devices = new Set();
+  const domains = new Set();
+  let excludedDomains = 0;
+  for (const row of rows) {
+    const deviceKey = pseudonym(row.client_ip, hmacKey);
+    const bucket = String(row.bucket_start || '');
+    const bucketDate = timestamp(bucket);
+    if (bucketDate.getUTCMinutes() % bucketMinutes !== 0) fail('DQI_BEHAVIOR_BUCKET_INVALID');
+    const domain = normalizeDqiDomain(String(row.normalized_domain || ''));
+    if (!domain) {
+      excludedDomains += 1;
+      continue;
+    }
+    const queryCount = Number(row.query_count);
+    if (!Number.isSafeInteger(queryCount) || queryCount < 1 || queryCount > MAX_QUERY_COUNT) {
+      fail('DQI_BEHAVIOR_COUNT_INVALID');
+    }
+    const eventKey = deviceKey + '|' + bucket + '|' + domain;
+    if (seen.has(eventKey)) fail('DQI_BEHAVIOR_DUPLICATE_EVENT');
+    seen.add(eventKey);
+    devices.add(deviceKey);
+    domains.add(domain);
+    output.push([deviceKey, bucket, domain, String(queryCount)].map(csvField).join(','));
+  }
+
+  return {
+    csv: output.join('\n') + '\n',
+    summary: {
+      windowDays,
+      bucketMinutes,
+      windowStart: start,
+      windowEnd: end,
+      rows: output.length - 1,
+      devices: devices.size,
+      distinctDomains: domains.size,
+      excludedDomains
+    }
+  };
+}
