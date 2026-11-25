@@ -17,7 +17,7 @@ import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
 import { reconcileUnifiedRemoteStatus } from './dqi-remote-status.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
 import { CLIENT_DEVICE_TYPES, readClientDeviceTypes, updateClientDeviceTypes, attachBehaviorDeviceTypes } from './client-note-types.mjs';
-import { readClientDeviceIdentities, ensureClientDeviceIdentities, updateClientDeviceIdentities } from './client-device-identity.mjs';
+import { readClientDeviceIdentities, ensureClientDeviceIdentities, updateClientDeviceIdentities, inferClientDeviceVendor } from './client-device-identity.mjs';
 import { createDqiManager, DQI_CONTROL_PATH, dqiOverrideVersion } from "./dqi-manager.mjs";
 import {
   createIpIntelligence, DEFAULT_IP2REGION_DATABASE_URL, DEFAULT_IP2REGION_MIRROR_URL, DEFAULT_IP2REGION_VERSION_URL,
@@ -3607,12 +3607,14 @@ export function createAppServer(options = {}) {
           );
           saveClientDeviceIdentities(database, identities);
           const deviceTypeByClientIp = Object.fromEntries(notes.map(item => [item.clientIp, item.deviceType || "auto"]));
+          const deviceVendorByClientIp = Object.fromEntries(notes.map(item => [item.clientIp, inferClientDeviceVendor(item.note)]));
           const exported = await exportDqiBehaviorBuckets({
             logs,
             exclusionFilter: statisticsExclusionFilter(database),
             hmacKey,
             deviceIdentityByClientIp: identities,
             deviceTypeByClientIp,
+            deviceVendorByClientIp,
             windowDays,
             bucketMinutes,
             now: new Date()

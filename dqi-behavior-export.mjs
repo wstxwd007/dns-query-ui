@@ -9,13 +9,14 @@ import { dirname } from 'node:path';
 import { normalizeDqiDomain } from './dqi-readonly-adapter.mjs';
 
 export const DQI_BEHAVIOR_HMAC_KEY = '/data/dqi-behavior-hmac.key';
-export const DQI_BEHAVIOR_CSV_HEADER = 'device_key,bucket_start,normalized_domain,query_count,device_type';
+export const DQI_BEHAVIOR_CSV_HEADER = 'device_key,bucket_start,normalized_domain,query_count,device_type,device_vendor';
 export const DQI_BEHAVIOR_MAX_ROWS = 500_000;
 const MAX_QUERY_COUNT = 1_000_000_000_000;
 const KEY_BYTES = 32;
 const DOMAIN_SEPARATOR = 'dqi-device-behavior-v1\0';
 const IDENTITY_SEPARATOR = 'dqi-device-identity-v1\0';
 const DEVICE_TYPES = new Set(['phone','tablet','pc','router','nas','game','tv','monitor','container','wearable','smart_home','iot','other']);
+const DEVICE_VENDORS = new Set(['vivo','xiaomi','huawei','honor','oppo','oneplus','realme','zte','apple','samsung','motorola','google','unknown']);
 const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function fail(code) {
@@ -95,6 +96,7 @@ export async function exportDqiBehaviorBuckets({
   hmacKey,
   deviceIdentityByClientIp = {},
   deviceTypeByClientIp = {},
+  deviceVendorByClientIp = {},
   windowDays = 7,
   bucketMinutes = 5,
   now = new Date()
@@ -136,11 +138,14 @@ export async function exportDqiBehaviorBuckets({
   const devices = new Set();
   const domains = new Set();
   const deviceTypeCounts = Object.create(null);
+  const deviceVendorCounts = Object.create(null);
   let excludedDomains = 0;
   for (const row of rows) {
     const deviceKey = pseudonym(row.client_ip, hmacKey, deviceIdentityByClientIp?.[row.client_ip]);
     const rawDeviceType = deviceTypeByClientIp?.[row.client_ip];
     const deviceType = DEVICE_TYPES.has(rawDeviceType) ? rawDeviceType : 'unknown';
+    const rawDeviceVendor = deviceVendorByClientIp?.[row.client_ip];
+    const deviceVendor = DEVICE_VENDORS.has(rawDeviceVendor) ? rawDeviceVendor : 'unknown';
     const bucket = String(row.bucket_start || '');
     const bucketDate = timestamp(bucket);
     if (bucketDate.getUTCMinutes() % bucketMinutes !== 0) fail('DQI_BEHAVIOR_BUCKET_INVALID');
@@ -161,9 +166,10 @@ export async function exportDqiBehaviorBuckets({
     if (existing) {
       existing.queryCount += queryCount;
       if (existing.deviceType !== deviceType) existing.deviceType = 'unknown';
+      if (existing.deviceVendor !== deviceVendor) existing.deviceVendor = 'unknown';
       if (!Number.isSafeInteger(existing.queryCount) || existing.queryCount > MAX_QUERY_COUNT) fail('DQI_BEHAVIOR_COUNT_INVALID');
     } else {
-      aggregates.set(eventKey, { deviceKey, bucket, domain, queryCount, deviceType });
+      aggregates.set(eventKey, { deviceKey, bucket, domain, queryCount, deviceType, deviceVendor });
     }
     devices.add(deviceKey);
     domains.add(domain);
@@ -172,14 +178,16 @@ export async function exportDqiBehaviorBuckets({
   for (const item of [...aggregates.values()].sort((a, b) =>
     a.deviceKey.localeCompare(b.deviceKey) || a.bucket.localeCompare(b.bucket) || a.domain.localeCompare(b.domain)
   )) {
-    output.push([item.deviceKey, item.bucket, item.domain, String(item.queryCount), item.deviceType].map(csvField).join(','));
+    output.push([item.deviceKey, item.bucket, item.domain, String(item.queryCount), item.deviceType, item.deviceVendor].map(csvField).join(','));
     deviceTypeCounts[item.deviceType] = (deviceTypeCounts[item.deviceType] || 0) + 1;
+    deviceVendorCounts[item.deviceVendor] = (deviceVendorCounts[item.deviceVendor] || 0) + 1;
   }
 
   return {
     csv: output.join('\n') + '\n',
     summary: {
       deviceTypeCounts,
+      deviceVendorCounts,
       windowDays,
       bucketMinutes,
       windowStart: start,
