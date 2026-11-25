@@ -43,9 +43,9 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   const lines = result.csv.trimEnd().split('\n');
   assert.equal(lines[0], DQI_BEHAVIOR_CSV_HEADER);
   assert.equal(lines.length, 4);
-  assert.match(lines[1], /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5$/);
+  assert.match(lines[1], /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5,phone$/);
   assert.equal(lines[1].split(',')[0], lines[2].split(',')[0]);
-  assert.match(lines[3], /^[a-f0-9]{64},2026-11-20T08:10:00\.000Z,printer\.lan,3$/);
+  assert.match(lines[3], /^[a-f0-9]{64},2026-11-20T08:10:00\.000Z,printer\.lan,3,nas$/);
   assert.doesNotMatch(result.csv, /10\.0\.0\.8|2001:db8::8|10\.0\.0\.9/);
   assert.equal(result.summary.rows, 3);
   assert.equal(result.summary.devices, 2);
