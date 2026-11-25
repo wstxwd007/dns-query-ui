@@ -113,7 +113,7 @@ export async function exportDqiBehaviorBuckets({
     "lower(rtrim(qname, '.')) AS normalized_domain, COUNT(*) AS query_count " +
     "FROM all_logs " +
     "WHERE timestamp >= ? AND timestamp < ? " +
-    "AND client_ip <> '' AND qname <> '' AND response_type <> 'Blocked' " +
+    "AND client_ip <> '' AND qname <> '' AND response_type <> 'Blocked' AND rcode = 'NoError' " +
     "AND " + filter + " " +
     "GROUP BY client_ip, bucket_start, normalized_domain " +
     "ORDER BY client_ip, bucket_start, normalized_domain LIMIT ?",
