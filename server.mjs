@@ -14,6 +14,7 @@ import { createCoverageProbe, PROBE_PATH } from "./dqi-coverage-probe.mjs";
 import { createLocalValidation, LOCAL_VALIDATION_PATH } from './dqi-local-validation.mjs';
 import { inspectDqiGitHubOnline } from './dqi-github-source.mjs';
 import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
+import { reconcileUnifiedRemoteStatus } from './dqi-remote-status.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
 import { CLIENT_DEVICE_TYPES, readClientDeviceTypes, updateClientDeviceTypes, attachBehaviorDeviceTypes } from './client-note-types.mjs';
 import { createDqiManager, DQI_CONTROL_PATH, dqiOverrideVersion } from "./dqi-manager.mjs";
@@ -3662,7 +3663,8 @@ export function createAppServer(options = {}) {
             if(!unifiedRemotePending)unifiedRemotePending=unifiedCandidate.inspect();
             try{unifiedRemote=await unifiedRemotePending;unifiedRemoteCheckedAt=Date.now();}finally{unifiedRemotePending=null;}
           }
-          sendJson(response,200,{...unifiedRemote,checkedAt:new Date().toISOString()});
+          const localStatus=unifiedCandidate.status();
+          sendJson(response,200,{...reconcileUnifiedRemoteStatus(unifiedRemote,localStatus),checkedAt:new Date().toISOString()});
         }catch(e){sendJson(response,502,{error:'统一候选库在线检查失败',code:/^DQI_[A-Z_]+$/.test(e?.code||'')?e.code:'DQI_UNIFIED_SYNC_FAILED'});}
         return;
       }
@@ -3678,8 +3680,11 @@ export function createAppServer(options = {}) {
         }
         if(Date.now()-unifiedManualSyncAt<60000){sendJson(response,429,{error:'请等待至少一分钟再重试'});return;}
         unifiedManualSyncAt=Date.now();
-        try{sendJson(response,200,{status:'ok',unified:await unifiedCandidate.sync()});}
-        catch(e){sendJson(response,502,{error:'同步未完成，原缓存保持可用',code:/^DQI_[A-Z_]+$/.test(e?.code||'')?e.code:'DQI_UNIFIED_SYNC_FAILED'});}
+        try{
+          const state=await unifiedCandidate.sync();
+          unifiedRemote=null;unifiedRemoteCheckedAt=0;
+          sendJson(response,200,{status:'ok',unified:state});
+        }catch(e){sendJson(response,502,{error:'同步未完成，原缓存保持可用',code:/^DQI_[A-Z_]+$/.test(e?.code||'')?e.code:'DQI_UNIFIED_SYNC_FAILED'});}
         return;
       }
       if (requestUrl.pathname === "/api/dqi/status" && request.method === "GET") {
