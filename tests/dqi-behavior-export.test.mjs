@@ -108,6 +108,27 @@ test('same local key gives stable pseudonyms and different keys cannot correlate
   );
 });
 
+test('stable UI device identity survives a client IP change and merges the same device', async () => {
+  const identity = '11111111-1111-4111-8111-111111111111';
+  const rows = [
+    { client_ip: '10.0.0.8', bucket_start: '2026-11-20T08:00:00.000Z', normalized_domain: 'api.alpha.com', query_count: 2 },
+    { client_ip: '10.0.0.18', bucket_start: '2026-11-20T08:00:00.000Z', normalized_domain: 'api.alpha.com', query_count: 3 }
+  ];
+  const result = await exportDqiBehaviorBuckets({
+    logs: fakeLogs(rows),
+    hmacKey: KEY,
+    deviceIdentityByClientIp: { '10.0.0.8': identity, '10.0.0.18': identity },
+    deviceTypeByClientIp: { '10.0.0.8': 'phone', '10.0.0.18': 'phone' },
+    now: NOW
+  });
+  const lines = result.csv.trimEnd().split('\\n');
+  assert.equal(lines.length, 2);
+  assert.match(lines[1], /^[a-f0-9]{64},2026-11-20T08:00:00\\.000Z,api\\.alpha\\.com,5,phone$/);
+  assert.doesNotMatch(result.csv, /10\\.0\\.0\\.(8|18)|11111111-1111/);
+  assert.equal(result.summary.devices, 1);
+  assert.equal(result.summary.rows, 1);
+});
+
 test('local HMAC key is generated once with owner-only permissions and is never replaced', async () => {
   const root = await mkdtemp(join(tmpdir(), 'dqi-behavior-key-'));
   const path = join(root, 'private', 'device.key');
