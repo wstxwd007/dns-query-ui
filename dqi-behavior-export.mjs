@@ -14,6 +14,9 @@ export const DQI_BEHAVIOR_MAX_ROWS = 500_000;
 const MAX_QUERY_COUNT = 1_000_000_000_000;
 const KEY_BYTES = 32;
 const DOMAIN_SEPARATOR = 'dqi-device-behavior-v1\0';
+const IDENTITY_SEPARATOR = 'dqi-device-identity-v1\0';
+const DEVICE_TYPES = new Set(['phone','tablet','pc','router','nas','game','tv','monitor','container','wearable','smart_home','iot','other']);
+const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function fail(code) {
   throw Object.assign(new Error(code), { code });
