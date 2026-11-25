@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readClientDeviceIdentities, ensureClientDeviceIdentities, updateClientDeviceIdentities
+  readClientDeviceIdentities, ensureClientDeviceIdentities, updateClientDeviceIdentities, inferClientDeviceVendor
 } from '../client-device-identity.mjs';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -32,4 +32,12 @@ test('creates independent identities for different clients', () => {
   const ids = [A, B];
   const result = ensureClientDeviceIdentities({}, ['10.0.0.8', '10.0.0.9'], () => ids.shift());
   assert.notEqual(result['10.0.0.8'], result['10.0.0.9']);
+});
+
+test('infers only an allowlisted coarse vendor from a private manual note', () => {
+  assert.equal(inferClientDeviceVendor('vivo X100s'), 'vivo');
+  assert.equal(inferClientDeviceVendor('小米 13'), 'xiaomi');
+  assert.equal(inferClientDeviceVendor('华为手机'), 'huawei');
+  assert.equal(inferClientDeviceVendor('HUAWEI Mate 60 Pro'), 'huawei');
+  assert.equal(inferClientDeviceVendor('unrecognized client label'), 'unknown');
 });
