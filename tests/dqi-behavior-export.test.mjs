@@ -32,6 +32,7 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   ]);
   const result = await exportDqiBehaviorBuckets({
     logs,
+    deviceTypeByClientIp: { '10.0.0.8': 'phone', '2001:db8::8': 'nas' },
     exclusionFilter: { where: 'qname <> ?', params: ['excluded.test'], ruleCount: 1 },
     hmacKey: KEY,
     windowDays: 7,
@@ -50,6 +51,8 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   assert.equal(result.summary.devices, 2);
   assert.equal(result.summary.distinctDomains, 3);
   assert.equal(result.summary.excludedDomains, 1);
+  assert.equal(result.summary.deviceTypeCounts.phone, 2);
+  assert.equal(result.summary.deviceTypeCounts.nas, 1);
   assert.equal(result.summary.windowDays, 7);
   assert.equal(result.summary.bucketMinutes, 5);
 
