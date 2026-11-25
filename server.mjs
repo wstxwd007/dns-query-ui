@@ -33,6 +33,7 @@ import {
   resolveBehaviorWindow
 } from "./behavior-analytics.mjs";
 import { createDomainLearning, LEARNING_REFRESH_MILLISECONDS } from "./domain-learning.mjs";
+import { loadOrCreateBehaviorHmacKey, exportDqiBehaviorBuckets } from './dqi-behavior-export.mjs';
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_INDEX_CLAUSES, diagnosticReason } from "./diagnostic-rules.mjs";
 
 const APP_VERSION = "v4.11.28";
@@ -3515,6 +3516,7 @@ export function createAppServer(options = {}) {
     });
   }
   const localValidation=createLocalValidation({enabled:process.env.DQI_LOCAL_VALIDATION==='1',username,password,logs,getExclusionFilter:()=>statisticsExclusionFilter(database),getBusy:()=>maintenanceState.status==='running'||snapshotBuildActive});
+  let behaviorExportAt = 0;
   let dqiEvidenceWindow = 0, dqiEvidenceRequests = 0;
   let dqiRemoteCheckedAt = 0, dqiRemoteResult = null, dqiRemotePending = null, dqiManualSyncAt = 0;
   const server = http.createServer(async (request, response) => {
@@ -3557,6 +3559,68 @@ export function createAppServer(options = {}) {
       if (!isUiAuthorized(request, username, password)) {
         response.setHeader("WWW-Authenticate", 'Basic realm="DNS Query UI", charset="UTF-8"');
         sendJson(response, 401, { error: "需要登录" });
+        return;
+      }
+
+      if (requestUrl.pathname === '/api/behavior/dqi-export') {
+        if (process.env.DQI_BEHAVIOR_EXPORT !== '1') {
+          sendJson(response, 404, { error: '本地行为导出未启用' }); return;
+        }
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { error: '只允许 POST' }); return;
+        }
+        if (!username || !password) {
+          sendJson(response, 403, { error: '请先配置管理端登录认证' }); return;
+        }
+        if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') {
+          sendJson(response, 403, { error: '仅允许同源操作' }); return;
+        }
+        if (String(request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/json') {
+          sendJson(response, 415, { error: '请使用 JSON 请求' }); return;
+        }
+        if (Date.now() - behaviorExportAt < 60000) {
+          sendJson(response, 429, { error: '请等待至少一分钟再导出' }); return;
+        }
+        try {
+          const body = await readJsonBody(request);
+          if (!body || Array.isArray(body) || Object.keys(body).some(key => !['windowDays', 'bucketMinutes'].includes(key))) {
+            throw Object.assign(new Error('DQI_BEHAVIOR_EXPORT_REQUEST_INVALID'), { code: 'DQI_BEHAVIOR_EXPORT_REQUEST_INVALID' });
+          }
+          const windowDays = body.windowDays ?? 7;
+          const bucketMinutes = body.bucketMinutes ?? 5;
+          if (![7, 30].includes(windowDays) || ![5, 15, 60].includes(bucketMinutes)) {
+            throw Object.assign(new Error('DQI_BEHAVIOR_EXPORT_REQUEST_INVALID'), { code: 'DQI_BEHAVIOR_EXPORT_REQUEST_INVALID' });
+          }
+          behaviorExportAt = Date.now();
+          const hmacKey = await loadOrCreateBehaviorHmacKey(process.env.DQI_BEHAVIOR_HMAC_KEY_PATH || undefined);
+          const exported = await exportDqiBehaviorBuckets({
+            logs,
+            exclusionFilter: statisticsExclusionFilter(database),
+            hmacKey,
+            windowDays,
+            bucketMinutes,
+            now: new Date()
+          });
+          const filename = 'dqi-device-behavior-' + windowDays + 'd.csv';
+          const bytes = Buffer.byteLength(exported.csv);
+          response.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="' + filename + '"',
+            'Cache-Control': 'private, no-store',
+            'Content-Length': bytes,
+            'X-Content-Type-Options': 'nosniff',
+            'X-DQI-Export-Rows': String(exported.summary.rows),
+            'X-DQI-Export-Window-Days': String(windowDays),
+            'X-DQI-Export-Bucket-Minutes': String(bucketMinutes)
+          });
+          response.end(exported.csv);
+        } catch (error) {
+          const code = /^DQI_BEHAVIOR_[A-Z_]+$/.test(error?.code || '')
+            ? error.code : 'DQI_BEHAVIOR_EXPORT_FAILED';
+          sendJson(response, code === 'DQI_BEHAVIOR_EXPORT_LIMIT' ? 413 : 500, {
+            error: '本地行为数据导出未完成', code
+          });
+        }
         return;
       }
 
@@ -4355,7 +4419,8 @@ export function createAppServer(options = {}) {
             clients: [],
             intelligence: domainLearning.status(),
             range: { key: behaviorProfile.key, label: behaviorProfile.label, comparisonLabel: behaviorProfile.comparisonLabel },
-            performance: { onDemand: true, cacheSeconds: settings.cacheSeconds, queryCount: 0 }
+            performance: { onDemand: true, cacheSeconds: settings.cacheSeconds, queryCount: 0 },
+            dqiExportAvailable: process.env.DQI_BEHAVIOR_EXPORT === '1' && Boolean(username && password)
           });
           return;
         }
@@ -4412,7 +4477,10 @@ export function createAppServer(options = {}) {
           });
           return;
         }
-        sendJson(response, 200, behaviorWithDeviceTypes);
+        sendJson(response, 200, {
+          ...behaviorWithDeviceTypes,
+          dqiExportAvailable: process.env.DQI_BEHAVIOR_EXPORT === '1' && Boolean(username && password)
+        });
         return;
       }
 

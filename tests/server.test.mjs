@@ -48,6 +48,92 @@ async function closeApp(app) {
   await app.closeStorage();
 }
 
+
+test("local DQI behavior export is feature-gated, authenticated and HMAC-pseudonymized", async (t) => {
+  const previousFlag = process.env.DQI_BEHAVIOR_EXPORT;
+  const previousKeyPath = process.env.DQI_BEHAVIOR_HMAC_KEY_PATH;
+  const previousSnapshotEnabled = process.env.DASHBOARD_SNAPSHOT_ENABLED;
+  const previousSnapshotBackfill = process.env.DASHBOARD_SNAPSHOT_BACKFILL;
+  const root = await mkdtemp(path.join(tmpdir(), "dqi-behavior-export-"));
+  const keyPath = path.join(root, "private", "device.key");
+  process.env.DQI_BEHAVIOR_EXPORT = "0";
+  process.env.DQI_BEHAVIOR_HMAC_KEY_PATH = keyPath;
+  process.env.DASHBOARD_SNAPSHOT_ENABLED = "0";
+  process.env.DASHBOARD_SNAPSHOT_BACKFILL = "0";
+  const app = createAppServer({
+    configPath: ":memory:",
+    logDatabasePath: ":memory:",
+    ingestToken: "behavior-export",
+    username: "admin",
+    password: "secret"
+  });
+  app.listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(async () => {
+    await closeApp(app);
+    await rm(root, { recursive: true, force: true });
+    if (previousFlag === undefined) delete process.env.DQI_BEHAVIOR_EXPORT;
+    else process.env.DQI_BEHAVIOR_EXPORT = previousFlag;
+    if (previousKeyPath === undefined) delete process.env.DQI_BEHAVIOR_HMAC_KEY_PATH;
+    else process.env.DQI_BEHAVIOR_HMAC_KEY_PATH = previousKeyPath;
+    if (previousSnapshotEnabled === undefined) delete process.env.DASHBOARD_SNAPSHOT_ENABLED;
+    else process.env.DASHBOARD_SNAPSHOT_ENABLED = previousSnapshotEnabled;
+    if (previousSnapshotBackfill === undefined) delete process.env.DASHBOARD_SNAPSHOT_BACKFILL;
+    else process.env.DASHBOARD_SNAPSHOT_BACKFILL = previousSnapshotBackfill;
+  });
+
+  const base = "http://127.0.0.1:" + app.address().port;
+  const auth = { authorization: "Basic " + Buffer.from("admin:secret").toString("base64") };
+  const request = (init = {}) => fetch(base + "/api/behavior/dqi-export", init);
+  const disabled = await request({
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ windowDays: 7, bucketMinutes: 5 })
+  });
+  assert.equal(disabled.status, 404);
+
+  process.env.DQI_BEHAVIOR_EXPORT = "1";
+  const unauthorized = await request({
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ windowDays: 7, bucketMinutes: 5 })
+  });
+  assert.equal(unauthorized.status, 401);
+
+  const value = entry({
+    timestamp: new Date(Date.now() - 60_000).toISOString(),
+    clientIp: "10.0.0.12",
+    question: { questionName: "api.alpha.com", questionType: "A", questionClass: "IN" }
+  });
+  const ingest = await fetch(base + "/api/ingest", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer behavior-export" },
+    body: JSON.stringify(envelope(value))
+  });
+  assert.equal(ingest.status, 200);
+
+  const behavior = await fetch(base + "/api/behavior", { headers: auth });
+  assert.equal(behavior.status, 200);
+  assert.equal((await behavior.json()).dqiExportAvailable, true);
+
+  const response = await request({
+    method: "POST",
+    headers: { ...auth, "content-type": "application/json" },
+    body: JSON.stringify({ windowDays: 7, bucketMinutes: 5 })
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/csv/);
+  assert.match(response.headers.get("content-disposition"), /dqi-device-behavior-7d\.csv/);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  const csv = await response.text();
+  const lines = csv.trimEnd().split("\n");
+  assert.equal(lines[0], "device_key,bucket_start,normalized_domain,query_count");
+  assert.equal(lines.length, 2);
+  assert.match(lines[1], /^[a-f0-9]{64},\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z,api\.alpha\.com,1$/);
+  assert.doesNotMatch(csv, /10\.0\.0\.12/);
+  assert.equal((await readFile(keyPath)).length, 32);
+});
+
 test("ingest parser unwraps Serilog and filters preserve diagnostic classes", () => {
   const [parsed] = parseIngestPayload(JSON.stringify(envelope(entry())));
   assert.equal(parsed.clientIp, "10.0.0.12");

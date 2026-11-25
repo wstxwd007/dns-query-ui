@@ -34,6 +34,8 @@
   let data: any = $state(null);
   let loading = $state(true);
   let refreshing = $state(false);
+  let exportingDqi = $state(false);
+  let exportError = $state("");
   let error = $state("");
   let selected: any = $state(null);
   let summaryFilter = $state("all");
@@ -175,6 +177,42 @@
     onStateChange({ search });
   }
 
+  async function exportDqiBuckets() {
+    if (exportingDqi) return;
+    exportingDqi = true;
+    exportError = "";
+    try {
+      const response = await fetch("/api/behavior/dqi-export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ windowDays: 7, bucketMinutes: 5 })
+      });
+      if (!response.ok) {
+        let message = "";
+        try {
+          const detail = await response.json();
+          message = detail.error || detail.code || "";
+        } catch {}
+        throw new Error(message || "本地行为数据导出失败");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "dqi-device-behavior-7d.csv";
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause: any) {
+      exportError = cause?.message || "本地行为数据导出失败";
+    } finally {
+      exportingDqi = false;
+    }
+  }
+
+
   async function load(force = false) {
     const id = ++requestId;
     controller?.abort();
@@ -311,8 +349,13 @@
               {/each}
             </div>
             <button class="behavior-settings-link" onclick={() => onOpenSettings("analysis")}>行为设置</button>
+            {#if data.dqiExportAvailable && !privacy}
+              <button class="behavior-settings-link" onclick={exportDqiBuckets} disabled={exportingDqi} aria-label="导出本地 DQI 设备行为数据">{exportingDqi ? "正在导出…" : "导出 DQI 行为数据"}</button>
+            {/if}
           </div>
         </div>
+        {#if data.dqiExportAvailable && !privacy}<p class="behavior-export-note">仅本地导出：设备标识为 HMAC 伪名，不包含原始 IP/MAC；CSV 含时间桶、域名和查询量，请勿上传或分享。</p>{/if}
+        {#if exportError}<p class="behavior-export-error" role="alert">{exportError}</p>{/if}
         <div class="behavior-summary-grid">
           {#each ["stable", "observe", "anomalous", "high", "learning"] as key}
             <button class:active={summaryFilter === key} class={statusMeta[key].tone} aria-pressed={summaryFilter === key} onclick={() => toggleSummaryFilter(key)} title={`筛选${statusMeta[key].label}设备，当前 ${number(data.summary[key])} 台`}>
