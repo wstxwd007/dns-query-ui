@@ -33,6 +33,7 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   const result = await exportDqiBehaviorBuckets({
     logs,
     deviceTypeByClientIp: { '10.0.0.8': 'phone', '2001:db8::8': 'nas' },
+    deviceVendorByClientIp: { '10.0.0.8': 'vivo', '2001:db8::8': 'unknown' },
     exclusionFilter: { where: 'qname <> ?', params: ['excluded.test'], ruleCount: 1 },
     hmacKey: KEY,
     windowDays: 7,
@@ -56,6 +57,7 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   assert.equal(result.summary.excludedDomains, 1);
   assert.equal(result.summary.deviceTypeCounts.phone, 2);
   assert.equal(result.summary.deviceTypeCounts.nas, 1);
+  assert.equal(result.summary.deviceVendorCounts.vivo, 2);
   assert.equal(result.summary.windowDays, 7);
   assert.equal(result.summary.bucketMinutes, 5);
 
@@ -122,6 +124,7 @@ test('stable UI device identity survives a client IP change and merges the same 
     hmacKey: KEY,
     deviceIdentityByClientIp: { '10.0.0.8': identity, '10.0.0.18': identity },
     deviceTypeByClientIp: { '10.0.0.8': 'phone', '10.0.0.18': 'phone' },
+    deviceVendorByClientIp: { '10.0.0.8': 'vivo', '10.0.0.18': 'vivo' },
     now: NOW
   });
   const lines = result.csv.trimEnd().split('\n');
