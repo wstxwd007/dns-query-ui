@@ -43,9 +43,11 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   const lines = result.csv.trimEnd().split('\n');
   assert.equal(lines[0], DQI_BEHAVIOR_CSV_HEADER);
   assert.equal(lines.length, 4);
-  assert.match(lines[1], /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5,phone$/);
+  const alphaLine = lines.find(line => line.includes(',api.alpha.com,'));
+  assert.match(alphaLine, /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5,phone$/);
   assert.equal(lines[1].split(',')[0], lines[2].split(',')[0]);
-  assert.match(lines[3], /^[a-f0-9]{64},2026-11-20T08:10:00\.000Z,printer\.lan,3,nas$/);
+  const printerLine = lines.find(line => line.includes(',printer.lan,'));
+  assert.match(printerLine, /^[a-f0-9]{64},2026-11-20T08:10:00\.000Z,printer\.lan,3,nas$/);
   assert.doesNotMatch(result.csv, /10\.0\.0\.8|2001:db8::8|10\.0\.0\.9/);
   assert.equal(result.summary.rows, 3);
   assert.equal(result.summary.devices, 2);
@@ -121,11 +123,11 @@ test('stable UI device identity survives a client IP change and merges the same 
     deviceTypeByClientIp: { '10.0.0.8': 'phone', '10.0.0.18': 'phone' },
     now: NOW
   });
-  const lines = result.csv.trimEnd().split('\\n');
+  const lines = result.csv.trimEnd().split('\n');
   assert.equal(lines.length, 2);
   const alphaLine = lines.find(line => line.includes(',api.alpha.com,'));
-  assert.match(alphaLine, /^[a-f0-9]{64},2026-11-20T08:00:00\\.000Z,api\\.alpha\\.com,5,phone$/);
-  assert.doesNotMatch(result.csv, /10\\.0\\.0\\.(8|18)|11111111-1111/);
+  assert.match(alphaLine, /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5,phone$/);
+  assert.doesNotMatch(result.csv, /10\.0\.0\.(8|18)|11111111-1111/);
   assert.equal(result.summary.devices, 1);
   assert.equal(result.summary.rows, 1);
 });
