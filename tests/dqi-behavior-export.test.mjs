@@ -123,7 +123,8 @@ test('stable UI device identity survives a client IP change and merges the same 
   });
   const lines = result.csv.trimEnd().split('\\n');
   assert.equal(lines.length, 2);
-  assert.match(lines[1], /^[a-f0-9]{64},2026-11-20T08:00:00\\.000Z,api\\.alpha\\.com,5,phone$/);
+  const alphaLine = lines.find(line => line.includes(',api.alpha.com,'));
+  assert.match(alphaLine, /^[a-f0-9]{64},2026-11-20T08:00:00\\.000Z,api\\.alpha\\.com,5,phone$/);
   assert.doesNotMatch(result.csv, /10\\.0\\.0\\.(8|18)|11111111-1111/);
   assert.equal(result.summary.devices, 1);
   assert.equal(result.summary.rows, 1);
