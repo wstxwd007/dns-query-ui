@@ -56,6 +56,7 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   const call = logs.calls[0];
   assert.match(call.sql, /FROM all_logs/);
   assert.match(call.sql, /response_type <> 'Blocked'/);
+  assert.match(call.sql, /rcode = 'NoError'/);
   assert.match(call.sql, /date_trunc\('minute'/);
   assert.match(call.sql, /EXTRACT\(minute/);
   assert.match(call.sql, /GROUP BY client_ip, bucket_start, normalized_domain/);
