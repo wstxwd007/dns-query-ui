@@ -132,6 +132,7 @@ export async function exportDqiBehaviorBuckets({
 
   const output = [DQI_BEHAVIOR_CSV_HEADER];
   const aggregates = new Map();
+  const seenSourceEvents = new Set();
   const devices = new Set();
   const domains = new Set();
   const deviceTypeCounts = Object.create(null);
@@ -152,6 +153,9 @@ export async function exportDqiBehaviorBuckets({
     if (!Number.isSafeInteger(queryCount) || queryCount < 1 || queryCount > MAX_QUERY_COUNT) {
       fail('DQI_BEHAVIOR_COUNT_INVALID');
     }
+    const sourceEventKey = canonicalClientIp(row.client_ip) + '|' + bucket + '|' + domain;
+    if (seenSourceEvents.has(sourceEventKey)) fail('DQI_BEHAVIOR_DUPLICATE_EVENT');
+    seenSourceEvents.add(sourceEventKey);
     const eventKey = deviceKey + '|' + bucket + '|' + domain;
     const existing = aggregates.get(eventKey);
     if (existing) {
