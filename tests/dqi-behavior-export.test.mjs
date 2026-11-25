@@ -32,6 +32,7 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   ]);
   const result = await exportDqiBehaviorBuckets({
     logs,
+    deviceTypeByClientIp: { '10.0.0.8': 'phone', '2001:db8::8': 'nas' },
     exclusionFilter: { where: 'qname <> ?', params: ['excluded.test'], ruleCount: 1 },
     hmacKey: KEY,
     windowDays: 7,
@@ -42,14 +43,19 @@ test('exports real all_logs aggregates as the strict DQI CSV contract with HMAC-
   const lines = result.csv.trimEnd().split('\n');
   assert.equal(lines[0], DQI_BEHAVIOR_CSV_HEADER);
   assert.equal(lines.length, 4);
-  assert.match(lines[1], /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5$/);
-  assert.equal(lines[1].split(',')[0], lines[2].split(',')[0]);
-  assert.match(lines[3], /^[a-f0-9]{64},2026-11-20T08:10:00\.000Z,printer\.lan,3$/);
+  const alphaLine = lines.find(line => line.includes(',api.alpha.com,'));
+  assert.match(alphaLine, /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5,phone$/);
+  const cdnLine = lines.find(line => line.includes(',cdn.example.com,'));
+  assert.equal(alphaLine.split(',')[0], cdnLine.split(',')[0]);
+  const printerLine = lines.find(line => line.includes(',printer.lan,'));
+  assert.match(printerLine, /^[a-f0-9]{64},2026-11-20T08:10:00\.000Z,printer\.lan,3,nas$/);
   assert.doesNotMatch(result.csv, /10\.0\.0\.8|2001:db8::8|10\.0\.0\.9/);
   assert.equal(result.summary.rows, 3);
   assert.equal(result.summary.devices, 2);
   assert.equal(result.summary.distinctDomains, 3);
   assert.equal(result.summary.excludedDomains, 1);
+  assert.equal(result.summary.deviceTypeCounts.phone, 2);
+  assert.equal(result.summary.deviceTypeCounts.nas, 1);
   assert.equal(result.summary.windowDays, 7);
   assert.equal(result.summary.bucketMinutes, 5);
 
@@ -103,6 +109,40 @@ test('same local key gives stable pseudonyms and different keys cannot correlate
     ipv6Expanded.csv.split('\n')[1].split(',')[0],
     ipv6Compressed.csv.split('\n')[1].split(',')[0]
   );
+});
+
+test('stable UI device identity survives a client IP change and merges the same device', async () => {
+  const identity = '11111111-1111-4111-8111-111111111111';
+  const rows = [
+    { client_ip: '10.0.0.8', bucket_start: '2026-11-20T08:00:00.000Z', normalized_domain: 'api.alpha.com', query_count: 2 },
+    { client_ip: '10.0.0.18', bucket_start: '2026-11-20T08:00:00.000Z', normalized_domain: 'api.alpha.com', query_count: 3 }
+  ];
+  const result = await exportDqiBehaviorBuckets({
+    logs: fakeLogs(rows),
+    hmacKey: KEY,
+    deviceIdentityByClientIp: { '10.0.0.8': identity, '10.0.0.18': identity },
+    deviceTypeByClientIp: { '10.0.0.8': 'phone', '10.0.0.18': 'phone' },
+    now: NOW
+  });
+  const lines = result.csv.trimEnd().split('\n');
+  assert.equal(lines.length, 2);
+  const alphaLine = lines.find(line => line.includes(',api.alpha.com,'));
+  assert.match(alphaLine, /^[a-f0-9]{64},2026-11-20T08:00:00\.000Z,api\.alpha\.com,5,phone$/);
+  assert.doesNotMatch(result.csv, /10\.0\.0\.(8|18)|11111111-1111/);
+  assert.equal(result.summary.devices, 1);
+  assert.equal(result.summary.rows, 1);
+});
+
+test('duplicate source aggregates are rejected even when migrated client identities merge', async () => {
+  const base = { bucket_start: '2026-11-20T08:00:00.000Z', normalized_domain: 'api.alpha.com', query_count: 1 };
+  await assert.rejects(exportDqiBehaviorBuckets({
+    logs: fakeLogs([
+      { ...base, client_ip: '10.0.0.8' },
+      { ...base, client_ip: '10.0.0.8' }
+    ]),
+    hmacKey: KEY,
+    now: NOW
+  }), error => error.code === 'DQI_BEHAVIOR_DUPLICATE_EVENT');
 });
 
 test('local HMAC key is generated once with owner-only permissions and is never replaced', async () => {

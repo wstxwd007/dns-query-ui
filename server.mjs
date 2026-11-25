@@ -2,7 +2,7 @@ import {describeDomain} from './domain-intelligence.mjs';
 import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
 import http from "node:http";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +17,7 @@ import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
 import { reconcileUnifiedRemoteStatus } from './dqi-remote-status.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
 import { CLIENT_DEVICE_TYPES, readClientDeviceTypes, updateClientDeviceTypes, attachBehaviorDeviceTypes } from './client-note-types.mjs';
+import { readClientDeviceIdentities, ensureClientDeviceIdentities, updateClientDeviceIdentities } from './client-device-identity.mjs';
 import { createDqiManager, DQI_CONTROL_PATH, dqiOverrideVersion } from "./dqi-manager.mjs";
 import {
   createIpIntelligence, DEFAULT_IP2REGION_DATABASE_URL, DEFAULT_IP2REGION_MIRROR_URL, DEFAULT_IP2REGION_VERSION_URL,
@@ -176,6 +177,12 @@ function clientDeviceTypes(database) {
 }
 function saveClientDeviceTypes(database, types) {
   setSetting(database, "client_device_types_json", JSON.stringify(types));
+}
+function clientDeviceIdentities(database) {
+  return readClientDeviceIdentities(getSetting(database, "client_device_identities_json", "{}"));
+}
+function saveClientDeviceIdentities(database, identities) {
+  setSetting(database, "client_device_identities_json", JSON.stringify(identities));
 }
 function listClientNotes(database) {
   const types = clientDeviceTypes(database);
@@ -3594,10 +3601,18 @@ export function createAppServer(options = {}) {
           }
           behaviorExportAt = Date.now();
           const hmacKey = await loadOrCreateBehaviorHmacKey(process.env.DQI_BEHAVIOR_HMAC_KEY_PATH || undefined);
+          const notes = listClientNotes(database);
+          const identities = ensureClientDeviceIdentities(
+            clientDeviceIdentities(database), notes.map(item => item.clientIp), randomUUID
+          );
+          saveClientDeviceIdentities(database, identities);
+          const deviceTypeByClientIp = Object.fromEntries(notes.map(item => [item.clientIp, item.deviceType || "auto"]));
           const exported = await exportDqiBehaviorBuckets({
             logs,
             exclusionFilter: statisticsExclusionFilter(database),
             hmacKey,
+            deviceIdentityByClientIp: identities,
+            deviceTypeByClientIp,
             windowDays,
             bucketMinutes,
             now: new Date()
@@ -4734,6 +4749,7 @@ export function createAppServer(options = {}) {
           ? Boolean(previousNote?.guardian_enabled)
           : Boolean(input.guardianEnabled);
         const existingDeviceTypes = clientDeviceTypes(database);
+        const existingDeviceIdentities = clientDeviceIdentities(database);
         const deviceType = input.deviceType === undefined
           ? (existingDeviceTypes[originalClientIp || clientIp] || "auto") : input.deviceType;
         if (!CLIENT_DEVICE_TYPES.has(deviceType)) {
@@ -4773,6 +4789,8 @@ export function createAppServer(options = {}) {
           `).run(clientIp, note, guardianEnabled ? 1 : 0, updatedAt);
         }
         saveClientDeviceTypes(database, updateClientDeviceTypes(existingDeviceTypes, { clientIp, originalClientIp, deviceType }));
+        const nextIdentities = updateClientDeviceIdentities(existingDeviceIdentities, { clientIp, originalClientIp });
+        saveClientDeviceIdentities(database, ensureClientDeviceIdentities(nextIdentities, [clientIp], randomUUID));
         clearAnalyticsCaches();
         sendJson(response, 200, { status: "ok", clientIp, note, guardianEnabled, deviceType, updatedAt, originalClientIp: originalClientIp || clientIp });
         return;
@@ -4785,7 +4803,10 @@ export function createAppServer(options = {}) {
           return;
         }
         const result = database.prepare("DELETE FROM client_notes WHERE client_ip = ?").run(clientIp);
-        if (result.changes) { const types = clientDeviceTypes(database); delete types[clientIp]; saveClientDeviceTypes(database, types); }
+        if (result.changes) {
+          const types = clientDeviceTypes(database); delete types[clientIp]; saveClientDeviceTypes(database, types);
+          const identities = clientDeviceIdentities(database); delete identities[clientIp]; saveClientDeviceIdentities(database, identities);
+        }
         if (result.changes) clearAnalyticsCaches();
         sendJson(response, 200, { status: "ok", deleted: Number(result.changes || 0) });
         return;
