@@ -129,6 +129,18 @@ test('stable UI device identity survives a client IP change and merges the same 
   assert.equal(result.summary.rows, 1);
 });
 
+test('duplicate source aggregates are rejected even when migrated client identities merge', async () => {
+  const base = { bucket_start: '2026-11-20T08:00:00.000Z', normalized_domain: 'api.alpha.com', query_count: 1 };
+  await assert.rejects(exportDqiBehaviorBuckets({
+    logs: fakeLogs([
+      { ...base, client_ip: '10.0.0.8' },
+      { ...base, client_ip: '10.0.0.8' }
+    ]),
+    hmacKey: KEY,
+    now: NOW
+  }), error => error.code === 'DQI_BEHAVIOR_DUPLICATE_EVENT');
+});
+
 test('local HMAC key is generated once with owner-only permissions and is never replaced', async () => {
   const root = await mkdtemp(join(tmpdir(), 'dqi-behavior-key-'));
   const path = join(root, 'private', 'device.key');
