@@ -39,3 +39,26 @@ export function updateClientDeviceIdentities(previous, { clientIp, originalClien
   }
   return result;
 }
+
+const DEVICE_VENDOR_PATTERNS = [
+  ['vivo', /vivo|维沃/i],
+  ['xiaomi', /小米|xiaomi|redmi|红米|poco/i],
+  ['huawei', /华为|huawei|harmonyos/i],
+  ['honor', /荣耀|honor/i],
+  ['oppo', /oppo/i],
+  ['oneplus', /一加|oneplus/i],
+  ['realme', /realme|真我/i],
+  ['zte', /中兴|zte/i],
+  ['apple', /苹果|apple|iphone|ipad/i],
+  ['samsung', /三星|samsung|galaxy/i],
+  ['motorola', /摩托罗拉|motorola/i],
+  ['google', /pixel|google/i],
+];
+
+export function inferClientDeviceVendor(note) {
+  const value = String(note || '').trim();
+  for (const [vendor, pattern] of DEVICE_VENDOR_PATTERNS) {
+    if (pattern.test(value)) return vendor;
+  }
+  return 'unknown';
+}
