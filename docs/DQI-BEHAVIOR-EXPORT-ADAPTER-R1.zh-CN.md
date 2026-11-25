@@ -4,7 +4,7 @@
 
 ## 作用
 
-此适配器从 DNS Query UI 现有 DuckDB 的 all_logs 视图生成 DQI Python 行为分析器所需的本地预聚合 CSV。它复用 Behavior 页相同的统计排除规则，只导出非 Blocked 的实际 DNS 请求，并按设备、UTC 时间桶和归一化域名聚合。
+此适配器从 DNS Query UI 现有 DuckDB 的 all_logs 视图生成 DQI Python 行为分析器所需的本地预聚合 CSV。它复用 Behavior 页相同的统计排除规则，只导出 `response_type <> 'Blocked'` 且 `rcode = 'NoError'` 的成功 DNS 请求，并按设备、UTC 时间桶和归一化域名聚合。
 
 CSV 严格匹配 DQI 输入契约：
 
@@ -44,7 +44,7 @@ curl --fail --silent --show-error \
   -o /data/dqi-device-behavior-7d.csv
 ~~~
 
-允许的窗口为 7 或 30 天；时间桶为 5、15 或 60 分钟。服务端限制最多 500,000 行，超限拒绝整批，不截断后冒充完整数据。查询使用现有 statisticsExclusionFilter；Blocked 请求不进入行为查询量。
+允许的窗口为 7 或 30 天；时间桶为 5、15 或 60 分钟。服务端限制最多 500,000 行，超限拒绝整批，不截断后冒充完整数据。查询使用现有 statisticsExclusionFilter；Blocked、NXDOMAIN、SERVFAIL、REFUSED 等非 NoError 响应不进入导出数据。
 
 ## 接入 DQI Python 适配器
 
