@@ -127,7 +127,7 @@ test("local DQI behavior export is feature-gated, authenticated and HMAC-pseudon
   assert.match(response.headers.get("cache-control"), /no-store/);
   const csv = await response.text();
   const lines = csv.trimEnd().split("\n");
-  assert.equal(lines[0], "device_key,bucket_start,normalized_domain,query_count");
+  assert.equal(lines[0], "device_key,bucket_start,normalized_domain,query_count,device_type");
   assert.equal(lines.length, 2);
   assert.match(lines[1], /^[a-f0-9]{64},\d{4}-\d\d-\d\dT\d\d:\d\d:00\.000Z,api\.alpha\.com,1$/);
   assert.doesNotMatch(csv, /10\.0\.0\.12/);
