@@ -35,6 +35,8 @@ jobs:
 
       - name: Build candidate image locally
         uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           platforms: linux/amd64
@@ -91,6 +93,8 @@ jobs:
       - name: Push candidate tags (never latest)
         if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
         uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           platforms: linux/amd64
