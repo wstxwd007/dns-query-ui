@@ -105,4 +105,5 @@ jobs:
 
       - name: Report skipped Docker Hub push
         if: ${{ github.ref != 'refs/heads/main' || steps.dockerhub.outputs.available != 'true' }}
-        run: echo "Docker Hub push skipped: PR validation is build-only, or Docker Hub credentials are not configured."
+        run: |
+          echo "Docker Hub push skipped: PR validation is build-only, or Docker Hub credentials are not configured."
