@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - automation/dockerhub-amd64-candidate-**
+      - "automation/dockerhub-amd64-candidate-**"
   pull_request:
     branches: [main]
   workflow_dispatch:
