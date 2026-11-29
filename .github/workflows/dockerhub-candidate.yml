@@ -102,6 +102,27 @@ jobs:
             DQI_BUILD_REVISION=${{ steps.fingerprint.outputs.build_revision }}
             DQI_UI_REVISION=${{ steps.fingerprint.outputs.ui_revision }}
 
+      - name: Verify published candidate tags and linux/amd64 manifest
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="wstxwd007/dns-query-ui"
+          candidate_ref="$image:v4.11.28-candidate"
+          sha_ref="$image:sha-${{ github.sha }}"
+          candidate_output="$(docker buildx imagetools inspect "$candidate_ref")"
+          sha_output="$(docker buildx imagetools inspect "$sha_ref")"
+          candidate_digest="$(printf '%s\\n' "$candidate_output" | awk '/^Digest:/ {print $2; exit}')"
+          sha_digest="$(printf '%s\\n' "$sha_output" | awk '/^Digest:/ {print $2; exit}')"
+          test -n "$candidate_digest"
+          test -n "$sha_digest"
+          test "$candidate_digest" = "$sha_digest"
+          printf '%s\\n' "$candidate_output" | grep -Fq 'Platform: linux/amd64'
+          printf '%s\\n' "$sha_output" | grep -Fq 'Platform: linux/amd64'
+          echo "DOCKERHUB_CANDIDATE_DIGEST=$candidate_digest"
+          echo "DOCKERHUB_SHA_DIGEST=$sha_digest"
+          echo "DOCKERHUB_MANIFEST_ARCH=linux/amd64"
+
       - name: Report skipped Docker Hub push
         if: ${{ github.ref != 'refs/heads/main' || steps.dockerhub.outputs.available != 'true' }}
         run: |
