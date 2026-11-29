@@ -2,7 +2,9 @@ name: Docker Hub amd64 candidate
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - automation/dockerhub-amd64-candidate-**
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -81,14 +83,14 @@ jobs:
           fi
 
       - name: Log in to Docker Hub
-        if: ${{ github.event_name != 'pull_request' && steps.dockerhub.outputs.available == 'true' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Push candidate tags (never latest)
-        if: ${{ github.event_name != 'pull_request' && steps.dockerhub.outputs.available == 'true' }}
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -102,5 +104,5 @@ jobs:
             DQI_UI_REVISION=${{ steps.fingerprint.outputs.ui_revision }}
 
       - name: Report skipped Docker Hub push
-        if: ${{ github.event_name == 'pull_request' || steps.dockerhub.outputs.available != 'true' }}
+        if: ${{ github.ref != 'refs/heads/main' || steps.dockerhub.outputs.available != 'true' }}
         run: echo "Docker Hub push skipped: PR validation is build-only, or Docker Hub credentials are not configured."
