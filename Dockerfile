@@ -17,6 +17,7 @@ WORKDIR /app
 ARG DQI_BUILD_REVISION
 ARG DQI_UI_REVISION
 LABEL org.opencontainers.image.version="4.11.28" \
+    org.opencontainers.image.source="https://github.com/wstxwd007/dns-query-ui" \
     org.opencontainers.image.revision=$DQI_BUILD_REVISION \
     io.dns-query-ui.ui-revision=$DQI_UI_REVISION \
     io.dns-query-ui.candidate="v4.11.28-candidate"
