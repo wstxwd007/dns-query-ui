@@ -68,6 +68,16 @@ jobs:
           echo "IMAGE_HEALTHZ=FAIL" >&2
           exit 1
 
+      - name: Test Buildx manifest parser whitespace handling
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$(printf 'Name: docker.io/wstxwd007/dns-query-ui:test\nDigest:    sha256:0123456789abcdef\nManifests:\n  Platform:  linux/amd64\n')"
+          digest="$(printf '%s\n' "$fixture" | awk '$1 == "Digest:" {print $2; exit}')"
+          test "$digest" = "sha256:0123456789abcdef"
+          printf '%s\n' "$fixture" | awk '$1 == "Platform:" && $2 == "linux/amd64" { found=1 } END { exit !found }'
+          echo "BUILDX_MANIFEST_PARSER=PASS"
+
       - name: Check Docker Hub credential availability
         id: dockerhub
         shell: bash
@@ -116,13 +126,19 @@ jobs:
           sha_ref="$image:sha-${{ github.sha }}"
           candidate_output="$(docker buildx imagetools inspect "$candidate_ref")"
           sha_output="$(docker buildx imagetools inspect "$sha_ref")"
-          candidate_digest="$(printf '%s\\n' "$candidate_output" | awk '/^Digest:/ {print $2; exit}')"
-          sha_digest="$(printf '%s\\n' "$sha_output" | awk '/^Digest:/ {print $2; exit}')"
+          candidate_digest="$(printf '%s\n' "$candidate_output" | awk '$1 == "Digest:" {print $2; exit}')"
+          sha_digest="$(printf '%s\n' "$sha_output" | awk '$1 == "Digest:" {print $2; exit}')"
           test -n "$candidate_digest"
           test -n "$sha_digest"
           test "$candidate_digest" = "$sha_digest"
-          printf '%s\\n' "$candidate_output" | grep -Fq 'Platform: linux/amd64'
-          printf '%s\\n' "$sha_output" | grep -Fq 'Platform: linux/amd64'
+          if ! printf '%s\n' "$candidate_output" | awk '$1 == "Platform:" && $2 == "linux/amd64" { found=1 } END { exit !found }'; then
+            echo "Candidate tag does not expose linux/amd64" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$sha_output" | awk '$1 == "Platform:" && $2 == "linux/amd64" { found=1 } END { exit !found }'; then
+            echo "SHA tag does not expose linux/amd64" >&2
+            exit 1
+          fi
           echo "DOCKERHUB_CANDIDATE_DIGEST=$candidate_digest"
           echo "DOCKERHUB_SHA_DIGEST=$sha_digest"
           echo "DOCKERHUB_MANIFEST_ARCH=linux/amd64"
