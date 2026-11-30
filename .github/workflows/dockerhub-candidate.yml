@@ -55,6 +55,15 @@ jobs:
           actual_ui="$(docker image inspect dns-query-ui:smoke --format '{{ index .Config.Labels "io.dns-query-ui.ui-revision" }}')"
           test "$actual_build" = "${{ steps.fingerprint.outputs.build_revision }}"
           test "$actual_ui" = "${{ steps.fingerprint.outputs.ui_revision }}"
+          actual_source="$(docker image inspect dns-query-ui:smoke --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')"
+          actual_version="$(docker image inspect dns-query-ui:smoke --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')"
+          actual_candidate="$(docker image inspect dns-query-ui:smoke --format '{{ index .Config.Labels "io.dns-query-ui.candidate" }}')"
+          test "$actual_source" = "https://github.com/wstxwd007/dns-query-ui"
+          test "$actual_version" = "4.11.28"
+          test "$actual_candidate" = "v4.11.28-candidate"
+          echo "OCI_SOURCE_LABEL=PASS"
+          echo "OCI_VERSION_LABEL=PASS"
+          echo "OCI_CANDIDATE_LABEL=PASS"
           docker run -d --name dns-query-ui-smoke -p 18080:80 dns-query-ui:smoke
           cleanup() { docker logs dns-query-ui-smoke || true; docker rm -f dns-query-ui-smoke >/dev/null 2>&1 || true; }
           trap cleanup EXIT
@@ -142,6 +151,40 @@ jobs:
           echo "DOCKERHUB_CANDIDATE_DIGEST=$candidate_digest"
           echo "DOCKERHUB_SHA_DIGEST=$sha_digest"
           echo "DOCKERHUB_MANIFEST_ARCH=linux/amd64"
+
+      - name: Verify published OCI labels and remote /healthz
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="wstxwd007/dns-query-ui"
+          candidate_ref="$image:v4.11.28-candidate"
+          docker pull --platform linux/amd64 "$candidate_ref"
+          remote_platform="$(docker image inspect "$candidate_ref" --format '{{.Os}}/{{.Architecture}}')"
+          remote_source="$(docker image inspect "$candidate_ref" --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')"
+          remote_build="$(docker image inspect "$candidate_ref" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')"
+          remote_ui="$(docker image inspect "$candidate_ref" --format '{{ index .Config.Labels "io.dns-query-ui.ui-revision" }}')"
+          remote_version="$(docker image inspect "$candidate_ref" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')"
+          remote_candidate="$(docker image inspect "$candidate_ref" --format '{{ index .Config.Labels "io.dns-query-ui.candidate" }}')"
+          test "$remote_platform" = "linux/amd64"
+          test "$remote_source" = "https://github.com/wstxwd007/dns-query-ui"
+          test "$remote_build" = "${{ steps.fingerprint.outputs.build_revision }}"
+          test "$remote_ui" = "${{ steps.fingerprint.outputs.ui_revision }}"
+          test "$remote_version" = "4.11.28"
+          test "$remote_candidate" = "v4.11.28-candidate"
+          docker run -d --name dns-query-ui-registry-smoke -p 18081:80 "$candidate_ref"
+          cleanup() { docker logs dns-query-ui-registry-smoke || true; docker rm -f dns-query-ui-registry-smoke >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18081/healthz >/dev/null; then
+              echo "DOCKERHUB_REMOTE_IMAGE_LABELS=PASS"
+              echo "DOCKERHUB_REMOTE_HEALTHZ=PASS"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "DOCKERHUB_REMOTE_HEALTHZ=FAIL" >&2
+          exit 1
 
       - name: Report skipped Docker Hub push
         if: ${{ github.ref != 'refs/heads/main' || steps.dockerhub.outputs.available != 'true' }}
