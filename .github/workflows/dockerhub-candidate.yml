@@ -43,6 +43,8 @@ jobs:
           load: true
           push: false
           tags: dns-query-ui:smoke
+          cache-from: type=gha,scope=dns-query-ui-main
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=dns-query-ui-main,mode=max' || '' }}
           build-args: |
             DQI_BUILD_REVISION=${{ steps.fingerprint.outputs.build_revision }}
             DQI_UI_REVISION=${{ steps.fingerprint.outputs.ui_revision }}
@@ -118,6 +120,8 @@ jobs:
           context: .
           platforms: linux/amd64
           push: true
+          cache-from: type=gha,scope=dns-query-ui-main
+          cache-to: type=gha,scope=dns-query-ui-main,mode=max
           tags: |
             wstxwd007/dns-query-ui:v4.11.28-candidate
             wstxwd007/dns-query-ui:sha-${{ github.sha }}
