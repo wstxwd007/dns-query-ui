@@ -8,8 +8,22 @@ on:
     paths-ignore:
       - '.github/workflows/ci.yml'
       - '.github/workflows/dockerhub-candidate.yml'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'AGENTS.md'
+      - 'SECURITY.md'
+      - 'docs/**'
   pull_request:
     branches: [main]
+    # Documentation and workflow-only changes cannot change the container image.
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'AGENTS.md'
+      - 'SECURITY.md'
+      - 'docs/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/dockerhub-candidate.yml'
   workflow_dispatch:
 
 permissions:
@@ -193,6 +207,74 @@ jobs:
           done
           echo "DOCKERHUB_REMOTE_HEALTHZ=FAIL" >&2
           exit 1
+
+      - name: Record candidate image identity receipt
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
+        shell: bash
+        env:
+          IMAGE: wstxwd007/dns-query-ui
+          CANDIDATE_TAG: v4.11.28-candidate
+          SOURCE_COMMIT: ${{ github.sha }}
+          BUILD_REVISION: ${{ steps.fingerprint.outputs.build_revision }}
+          UI_REVISION: ${{ steps.fingerprint.outputs.ui_revision }}
+          WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p image-identity
+          docker buildx imagetools inspect --raw "$IMAGE:$CANDIDATE_TAG" > image-identity/manifest-index.json
+          candidate_digest="$(docker buildx imagetools inspect "$IMAGE:$CANDIDATE_TAG" | awk '$1 == "Digest:" {print $2; exit}')"
+          sha_digest="$(docker buildx imagetools inspect "$IMAGE:sha-$SOURCE_COMMIT" | awk '$1 == "Digest:" {print $2; exit}')"
+          test -n "$candidate_digest"
+          test "$candidate_digest" = "$sha_digest"
+          CANDIDATE_DIGEST="$candidate_digest" SOURCE_TREE="$(git rev-parse 'HEAD^{tree}')" python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          manifest = json.loads(Path("image-identity/manifest-index.json").read_text("utf-8"))
+          platforms = [
+              {
+                  "digest": item.get("digest"),
+                  "media_type": item.get("mediaType"),
+                  "platform": item.get("platform", {}),
+              }
+              for item in manifest.get("manifests", [])
+          ]
+          record = {
+              "schema": "dns-query-ui-image-identity-v1",
+              "repository": os.environ["IMAGE"],
+              "application_version": "4.11.28",
+              "tags": [
+                  f'{os.environ["IMAGE"]}:{os.environ["CANDIDATE_TAG"]}',
+                  f'{os.environ["IMAGE"]}:sha-{os.environ["SOURCE_COMMIT"]}',
+              ],
+              "manifest_index_digest": os.environ["CANDIDATE_DIGEST"],
+              "source_commit": os.environ["SOURCE_COMMIT"],
+              "source_tree": os.environ["SOURCE_TREE"],
+              "build_revision": os.environ["BUILD_REVISION"],
+              "ui_revision": os.environ["UI_REVISION"],
+              "platform_manifests": platforms,
+              "workflow_run_url": os.environ["WORKFLOW_RUN_URL"],
+              "verified": {
+                  "candidate_and_commit_tag_digest_equal": True,
+                  "remote_oci_labels": True,
+                  "remote_healthz": True,
+              },
+              "recorded_at": datetime.now(timezone.utc).isoformat(),
+          }
+          Path("image-identity/image-identity.json").write_text(
+              json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Upload candidate identity receipt
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-identity-${{ github.sha }}
+          path: image-identity/
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Report skipped Docker Hub push
         if: ${{ github.ref != 'refs/heads/main' || steps.dockerhub.outputs.available != 'true' }}
