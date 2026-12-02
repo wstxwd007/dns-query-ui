@@ -12,7 +12,7 @@
 ## Image identity — current evidence and gaps
 The checked-in Docker workflow publishes `wstxwd007/dns-query-ui:v4.11.28-candidate` and `sha-<source-commit>`, for `linux/amd64` only, when a main push occurs and Docker Hub credentials exist. It verifies tag digest equality, platform, OCI source, build revision, UI revision, version, candidate label and remote health. It never writes `latest`.
 
-The Dockerfile embeds OCI source, version and revision labels, plus the DNS Query UI UI-revision and candidate labels.
+The Dockerfile embeds OCI source, version and revision labels, plus the DNS Query UI UI-revision and candidate labels. The candidate workflow now saves a machine-readable image identity JSON and raw OCI manifest index as a 90-day Actions artifact after successful remote verification; docs/workflow-only changes are excluded from image build/push triggers.
 
 **已验证的候选镜像：** 2026-12-02 的 Docker Hub 发布工作流 Run 46809541555 已确认 v4.11.28-candidate 与 sha-afa30eb7f3ade6f02fc5b6737386d52d462495bb 指向同一顶层 digest `sha256:0265c44e63fc0d903d95592284e0967f4151b09b41702b1cd7faf31415ba25ff`，平台 linux/amd64，远端 OCI 标签及 /healthz 均通过。构建源 commit 为 afa30eb7f3ade6f02fc5b6737386d52d462495bb；当前 main 7a253062a8a0190199efebad0a9dd8da3ab18abf 与其比较仅有 dockerhub-candidate.yml 一行工作流变更，应用源码未变。完整证据见 [镜像身份记录](IMAGE-IDENTITY-2026-12-02.md)。
 
