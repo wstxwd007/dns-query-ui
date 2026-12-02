@@ -14,7 +14,9 @@ The checked-in Docker workflow publishes `wstxwd007/dns-query-ui:v4.11.28-candid
 
 The Dockerfile embeds OCI source, version and revision labels, plus the DNS Query UI UI-revision and candidate labels.
 
-**UNVERIFIED in this repository snapshot:** live Docker Hub tag inventory, current tag-to-manifest digest, per-platform manifest/config labels, actual production image digest, and the latest completed Actions run conclusion. Do not infer these from source labels or workflow configuration. A registry-side digest and manifest inspection is required before claiming image identity ACCEPT.
+**已验证的候选镜像：** 2026-12-02 的 Docker Hub 发布工作流 Run 46809541555 已确认 v4.11.28-candidate 与 sha-afa30eb7f3ade6f02fc5b6737386d52d462495bb 指向同一顶层 digest `sha256:0265c44e63fc0d903d95592284e0967f4151b09b41702b1cd7faf31415ba25ff`，平台 linux/amd64，远端 OCI 标签及 /healthz 均通过。构建源 commit 为 afa30eb7f3ade6f02fc5b6737386d52d462495bb；当前 main 7a253062a8a0190199efebad0a9dd8da3ab18abf 与其比较仅有 dockerhub-candidate.yml 一行工作流变更，应用源码未变。完整证据见 [镜像身份记录](IMAGE-IDENTITY-2026-12-02.md)。
+
+**仍 UNVERIFIED：** 当前生产部署实际使用的镜像 tag/digest、Docker Hub 当前生产标签状态及独立的 platform child manifest digest。不得将候选镜像 digest 冒充生产镜像身份。
 
 ## Delivery and rollback record requirements
 For each delivery record: repository + source commit + Git tree; workflow/run URL; application version; build revision + UI revision; tag(s); top-level manifest/index digest; platform-specific manifest digest(s); OCI labels; health/smoke result; creation time; and previous known-good digest. Keep the record with CI evidence; do not rebuild solely to update documentation.
