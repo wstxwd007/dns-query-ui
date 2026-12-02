@@ -266,8 +266,16 @@ jobs:
               json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
           )
           PY
-        env:
-          CANDIDATE_DIGEST: ${{ steps.fingerprint.outputs.build_revision }}
+
+      - name: Upload candidate identity receipt
+        if: ${{ github.ref == 'refs/heads/main' && steps.dockerhub.outputs.available == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-identity-${{ github.sha }}
+          path: image-identity/
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Report skipped Docker Hub push
         if: ${{ github.ref != 'refs/heads/main' || steps.dockerhub.outputs.available != 'true' }}
         run: |
