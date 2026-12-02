@@ -1,3 +1,9 @@
+## 2026-12-02 — Candidate image provenance
+
+- Recorded the successful Docker Hub candidate push and remote verification: `v4.11.28-candidate` and `sha-afa30eb7f3ade6f02fc5b6737386d52d462495bb` resolved to `sha256:0265c44e63fc0d903d95592284e0967f4151b09b41702b1cd7faf31415ba25ff` for `linux/amd64`.
+- Build source: `afa30eb7f3ade6f02fc5b6737386d52d462495bb`; build revision `r41128-0894d07a39e8`; UI revision `0894d07a39e8`; remote OCI labels and `/healthz` passed (Run 46809541555).
+- Current main differs from that image source only by a Docker workflow-only edit; application source is unchanged. Production deployed image digest remains unverified.
+
 # v4.11.28 开发验收候选
 
 - 增加固定所有者 Ed25519 公钥验签、内容/序号/有效期/用途校验；拒绝降级，保留旧库。
