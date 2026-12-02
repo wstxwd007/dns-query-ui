@@ -8,8 +8,22 @@ on:
     paths-ignore:
       - '.github/workflows/ci.yml'
       - '.github/workflows/dockerhub-candidate.yml'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'AGENTS.md'
+      - 'SECURITY.md'
+      - 'docs/**'
   pull_request:
     branches: [main]
+    # Documentation and workflow-only changes cannot change the container image.
+    paths-ignore:
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'AGENTS.md'
+      - 'SECURITY.md'
+      - 'docs/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/dockerhub-candidate.yml'
   workflow_dispatch:
 
 permissions:
