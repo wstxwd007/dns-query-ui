@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    # A CI-only audit/test change does not alter the image and must not republish it.
+    paths-ignore:
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [main]
   workflow_dispatch:

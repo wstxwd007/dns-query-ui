@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,6 +23,76 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Audit Actions artifacts, caches and Release assets (read-only)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          audit_dir="$RUNNER_TEMP/dns-query-ui-storage"
+          mkdir -p "$audit_dir"
+          if ! gh api --paginate "repos/$GH_REPO/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | [.id, .name, (.size_in_bytes|tostring), (.expired|tostring), .expires_at, (.workflow_run.id // "" | tostring), (.workflow_run.head_branch // "")] | @tsv' \
+            > "$audit_dir/artifacts.tsv"; then
+            echo "Artifact inventory unavailable; no cleanup attempted." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" \
+            --jq '.actions_caches[]? | [.id, .key, .ref, (.size_in_bytes|tostring), .last_accessed_at] | @tsv' \
+            > "$audit_dir/caches.tsv"; then
+            echo "Cache inventory unavailable; no cleanup attempted." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | .tag_name as $tag | .assets[]? | [$tag, .name, (.size|tostring), .updated_at] | @tsv' \
+            > "$audit_dir/release-assets.tsv"; then
+            echo "Release asset inventory unavailable; no cleanup attempted." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python - "$audit_dir" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          summary = Path(sys.argv[2])
+
+          def rows(name):
+              path = root / name
+              if not path.exists():
+                  return []
+              return [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+          all_artifacts = rows("artifacts.tsv")
+          artifacts = [row for row in all_artifacts if row[3].lower() != "true"]
+          expired = [row for row in all_artifacts if row[3].lower() == "true"]
+          caches = rows("caches.tsv")
+          releases = rows("release-assets.tsv")
+          artifact_bytes = sum(int(row[2]) for row in artifacts)
+          cache_bytes = sum(int(row[3]) for row in caches)
+          release_bytes = sum(int(row[2]) for row in releases)
+          lines = [
+              "### Read-only GitHub storage audit",
+              "",
+              "| Storage class | Items | Total size |",
+              "|---|---:|---:|",
+              f"| Active Actions artifacts | {len(artifacts)} | {artifact_bytes / 1024**2:.2f} MiB |",
+              f"| Expired artifacts listed | {len(expired)} | excluded from active total |",
+              f"| Actions caches | {len(caches)} | {cache_bytes / 1024**2:.2f} MiB |",
+              f"| GitHub Release assets | {len(releases)} | {release_bytes / 1024**2:.2f} MiB |",
+              "",
+              "Largest retained artifacts (size; expiry; run; branch):",
+          ]
+          for row in sorted(artifacts, key=lambda item: int(item[2]), reverse=True)[:10]:
+              lines.append(f"- {row[1]} — {int(row[2]) / 1024**2:.2f} MiB; expires={row[4]}; run={row[5]}; branch={row[6]}")
+          lines.extend(["", "Actions caches (size; last access; ref):"])
+          for row in sorted(caches, key=lambda item: int(item[3]), reverse=True)[:10]:
+              lines.append(f"- {row[1]} — {int(row[3]) / 1024**2:.2f} MiB; last={row[4]}; ref={row[2]}")
+          summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
 
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
