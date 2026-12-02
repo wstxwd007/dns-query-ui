@@ -2,7 +2,7 @@
 
 DNS Query UI is the application/runtime repository. DQI is its independently built, tested and released data-intelligence repository. They form one product system but have separate source trees, CI, artifacts and release authority. DQI data is consumed only through the application's explicit verification and compatibility contract.
 
-**Current source baseline (2026-12-02):** main `7a253062a8a0190199efebad0a9dd8da3ab18abf`; application version `4.11.28`; SQLite Schema 4111. This is a development/acceptance candidate, not a declaration of production image acceptance. The current Docker Hub workflow builds `linux/amd64` only and publishes versioned candidate and commit-specific tags; it does not publish `latest`.
+**Current source baseline (2026-12-02):** main `7a253062a8a0190199efebad0a9dd8da3ab18abf`; application version `4.11.28`; SQLite Schema 4111. This is a development/acceptance candidate, not a declaration of production image acceptance. The current Docker Hub workflow builds `linux/amd64` only and publishes versioned candidate and commit-specific tags; it does not publish `latest`. The verified v4.11.28 candidate identity and its source delta are recorded in [the image identity record](docs/IMAGE-IDENTITY-2026-12-02.md).
 
 **Phase 1.1-R2 DQI acceptance record:** DQI main `cbd353003c4f167520e30522459045d003ec0b04`, accepted Git Tree `dec7cf3e57e9a80fffe86a74b8005d670a98ecd1`; PR #48 merged. QA Run `46898867387`, QA Artifact `15612068172`, Preflight Run `46899090056`; Python 291 passed and Publisher Channel 5 passed. Production Release and Publisher Channel were unchanged by the merge. This records the DQI contract acceptance; it does not replace device-side UI/image acceptance.
 
