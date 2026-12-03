@@ -1,5 +1,6 @@
 <script lang="ts">
   import ServiceLabel from "./ui/ServiceLabel.svelte";
+  import DqiLogDisplay from "./ui/DqiLogDisplay.svelte";
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
   import { onMount } from "svelte";
@@ -506,7 +507,7 @@
               <tr>
                 <td>{localTime(item.time)}</td>
                 <td>{clientLabel(item, privacy)}</td>
-                <td><ServiceLabel descriptor={item.serviceDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
+                <td><ServiceLabel descriptor={item.serviceDisplay} {privacy}/><DqiLogDisplay display={item.dqiDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
                 <td><span class={`tag diag ${item.diagnostic}`}>{diagnosticLabels[item.diagnostic] || item.diagnostic}</span></td>
                 <td>
                   {item.responseType}<small class:danger={Number(item.responseRtt) >= 2000}>{item.rcode} · {latency(item.responseRtt)}</small>

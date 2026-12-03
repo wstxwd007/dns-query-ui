@@ -20,7 +20,8 @@ export const DQI_V040_ARTIFACT_NAMES=Object.freeze({'cn-priority':'dqi-v040-cn-p
 export const DQI_V041_ARTIFACT_NAMES=Object.freeze({'cn-priority':'dqi-v041-cn-priority-candidate-not-for-production',full:'dqi-v041-full-candidate-not-for-production'});
 const MAX_ARCHIVE=16*1024*1024,MAX_FILES=160,MAX_TOTAL=64*1024*1024;
 const UNIFIED_FILES=['unified-manifest.json','candidate-bundle.json',...BUNDLE_FILES,'app-catalog/dns-app-catalog.sqlite','app-catalog/manifest.json','app-catalog/SHA256SUMS','icons/manifest.json'];
-const ALLOWED_FILES=new Set(['publisher-signature.json','candidate-bundle.json',...V040_BUNDLE_FILES,...UNIFIED_FILES]);
+const DISPLAY_PREVIEW_FILE='display/identity-preview.json';
+const ALLOWED_FILES=new Set([DISPLAY_PREVIEW_FILE,'publisher-signature.json','candidate-bundle.json',...V040_BUNDLE_FILES,...UNIFIED_FILES]);
 function fail(code){throw Object.assign(new Error(code),{code});}
 function equalSafePath(name){return /^[A-Za-z0-9._/-]+$/.test(name)&&!name.startsWith('/')&&!name.split('/').some(p=>['','..','.'].includes(p));}
 function githubRedirect(url){
@@ -61,6 +62,7 @@ export function readDqiArtifactZip(bytes,{unified=false}={}){
   }
   let binding;try{binding=JSON.parse(files.get('candidate-bundle.json')?.toString('utf8'));}catch{fail('DQI_GITHUB_ZIP_CONTENT');}
   let expected=unified?UNIFIED_FILES.filter(n=>n!=='icons/manifest.json'):['candidate-bundle.json',...(binding?.format==='dqi-candidate-bundle-v3'?V040_BUNDLE_FILES:BUNDLE_FILES)];
+  if(unified && files.has(DISPLAY_PREVIEW_FILE))expected.push(DISPLAY_PREVIEW_FILE);
   if(unified && files.has('publisher-signature.json'))expected.push('publisher-signature.json');
   if(unified && files.has('icons/manifest.json')){
     let iconDoc;try{iconDoc=JSON.parse(files.get('icons/manifest.json').toString('utf8'));}catch{fail('DQI_GITHUB_ZIP_CONTENT');}
@@ -73,7 +75,7 @@ export function readDqiArtifactZip(bytes,{unified=false}={}){
     expected.push('icons/manifest.json');
   }
   if(unified){let m;try{m=JSON.parse(files.get('unified-manifest.json')?.toString('utf8'));}catch{fail('DQI_GITHUB_ZIP_CONTENT');}
-    if(m.format!=='dqi-unified-full-v1'||m.profile!=='full'||m.candidate_only!==true||m.signed!==false)fail('DQI_GITHUB_ZIP_CONTENT');}
+    if(m.format!=='dqi-unified-full-v1'||m.profile!=='full'||m.candidate_only!==true||m.signed!==false||files.has(DISPLAY_PREVIEW_FILE)!==Object.hasOwn(m.files||{},DISPLAY_PREVIEW_FILE))fail('DQI_GITHUB_ZIP_CONTENT');}
   if(files.size!==expected.length||expected.some(name=>!files.has(name)))fail('DQI_GITHUB_ZIP_INCOMPLETE');
   return files;
 }

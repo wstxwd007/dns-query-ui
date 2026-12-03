@@ -5051,7 +5051,7 @@ export function createAppServer(options = {}) {
 
         const displayRules=behaviorSettings(database).guardian.customRules;
         sendJson(response, 200, {
-          rows: rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)})),
+          rows: await unifiedCandidate.decorateLogRows(rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}))),
           stats: {
             total,
             clients: Number(stats.clients || 0),

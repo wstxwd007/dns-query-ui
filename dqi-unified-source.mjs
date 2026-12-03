@@ -16,6 +16,7 @@ import { openUnifiedCorePreview, BUNDLE_FILES } from './dqi-readonly-adapter.mjs
 import { behaviorEvidenceDomains,overlayBehaviorEvidence } from './dqi-behavior-overlay.mjs';
 import { overlayBehaviorAppCandidates } from './dqi-app-behavior.mjs';
 import { openDqiAppCatalog } from './dqi-app-catalog-reader.mjs';
+import { DISPLAY_PREVIEW_FILE, compileDisplayPreview, publisherAllowsDisplay, attachLogDisplay } from './dqi-log-display.mjs';
 
 const REPO='wstxwd007/dns-query-intelligence';
 const ROOT='/data/dqi-unified';
@@ -51,6 +52,12 @@ export async function verifyUnifiedDirectory(directory,options={}){
   if(manifest.format!=='dqi-unified-full-v1'||manifest.profile!=='full'||manifest.candidate_only!==true||manifest.signed!==false
      ||typeof manifest.files!=='object'||!manifest.files)fail('DQI_UNIFIED_MANIFEST_INVALID');
   const known=['candidate-bundle.json',...BUNDLE_FILES,'app-catalog/dns-app-catalog.sqlite','app-catalog/manifest.json','app-catalog/SHA256SUMS'];
+  const hasDisplay=Object.hasOwn(manifest.files,DISPLAY_PREVIEW_FILE);
+  if(hasDisplay){
+    // A new research extension requires the owner-pinned signed Channel; an unsigned/legacy candidate is not enough.
+    if(!stored||!publisher.authenticated||manifest.files[DISPLAY_PREVIEW_FILE]?.bytes>512*1024)fail('DQI_DISPLAY_PREVIEW_UNTRUSTED');
+    known.push(DISPLAY_PREVIEW_FILE);
+  }
   let icons=[];
   const ligeMappings=[];
   if(Object.hasOwn(manifest.files,'icons/manifest.json')){
@@ -125,11 +132,13 @@ export async function verifyUnifiedDirectory(directory,options={}){
     known.push('icons/manifest.json');
   }
   if(Object.keys(manifest.files).length!==known.length||known.some(n=>!Object.hasOwn(manifest.files,n)))fail('DQI_UNIFIED_MANIFEST_INVALID');
+  let displayBytes=null;
   for(const [name,entry] of Object.entries(manifest.files)){
     if(!/^[a-zA-Z0-9._/-]+$/.test(name)||name.startsWith('/')||name.split('/').some(p=>!p||p==='.'||p==='..')
       ||!Number.isSafeInteger(entry.bytes)||entry.bytes<0||!/^([a-f0-9]{64})$/.test(entry.sha256))fail('DQI_UNIFIED_MANIFEST_INVALID');
     const data=await readFile(join(root,name));
     if(data.byteLength!==entry.bytes||sha(data)!==entry.sha256)fail('DQI_UNIFIED_HASH_INVALID');
+    if(name===DISPLAY_PREVIEW_FILE)displayBytes=data;
   }
   const identity=sha(Buffer.from(canonical(Object.fromEntries(['core_classification_id','app_content_sha256','files','profile'].map(k=>[k,manifest[k]])))));
   if(manifest.unified_id!=='dqi-unified-'+identity)fail('DQI_UNIFIED_IDENTITY_INVALID');
@@ -150,10 +159,17 @@ export async function verifyUnifiedDirectory(directory,options={}){
     coreReader=openUnifiedCorePreview({bundleRoot:root});
     if(coreReader.metadata.classificationId!==manifest.core_classification_id||
        coreReader.metadata.recordCount!==manifest.core_record_count)fail('DQI_UNIFIED_CORE_INVALID');
-    return {reader,coreReader,metadata:{format:manifest.format,unifiedId:manifest.unified_id,
+    let displayPreview=null;
+    if(hasDisplay){
+      const original=Object.fromEntries(['core_classification_id','app_content_sha256','files','profile'].map(k=>[k,manifest[k]]));
+      original.files=Object.fromEntries(Object.entries(original.files).filter(([name])=>name!==DISPLAY_PREVIEW_FILE));
+      const baseId='dqi-unified-'+sha(Buffer.from(canonical(original)));
+      displayPreview=compileDisplayPreview(displayBytes,manifest,reader,baseId);
+    }
+    return {reader,coreReader,displayPreview,metadata:{format:manifest.format,unifiedId:manifest.unified_id,
       coreClassificationId:manifest.core_classification_id,corePreviewVerified:true,
       publisher,coreApproved:false,coreRecordCount:coreReader.metadata.recordCount,
-      coreDatabaseVersion:manifest.core_database_version,appCatalog:meta,iconCount:icons.length,iconKeys:icons.map(i=>i.key),iconHashes:Object.fromEntries(icons.map(i=>[i.key,i.sha256])),brandIconKeys:icons.filter(i=>i.kind==='brand-mark-third-party-trademark'&&i.source!=='sooyaaabo/IconLibrary').map(i=>i.key),
+      coreDatabaseVersion:manifest.core_database_version,displayPreviewClaimCount:displayPreview?.claimCount??0,appCatalog:meta,iconCount:icons.length,iconKeys:icons.map(i=>i.key),iconHashes:Object.fromEntries(icons.map(i=>[i.key,i.sha256])),brandIconKeys:icons.filter(i=>i.kind==='brand-mark-third-party-trademark'&&i.source!=='sooyaaabo/IconLibrary').map(i=>i.key),
       displayIconKeys:icons.filter(i=>(i.kind==='symbolic-not-official-logo'&&i.source==='dns-query-intelligence')||(i.kind==='brand-mark-third-party-trademark'&&i.source!=='sooyaaabo/IconLibrary')).map(i=>i.key),candidateOnly:true,signed:false}};
   }catch(e){reader?.close();coreReader?.close();throw e;}
 
@@ -162,9 +178,10 @@ export async function verifyUnifiedDirectory(directory,options={}){
 /** Durable release consumer; fixed remote, single active cache, one rollback copy. */
 export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-github.token',fetchImpl=fetch,enabled=process.env.DQI_GITHUB_EVIDENCE_PREVIEW==='1',
     remoteInspect=inspectUnifiedOnline,remoteDownload=downloadPublisherRelease,allowTestRoot=false,
-    autoSchedule=true,trustFile=TRUST_FILE}={}){
+    autoSchedule=true,trustFile=TRUST_FILE,logDisplayEnabled=process.env.DQI_LOG_DISPLAY_PREVIEW==='1'}={}){
   if(trustFile!==TRUST_FILE&&!(allowTestRoot&&process.env.NODE_ENV==='test'))fail('DQI_TRUST_CONFIG_INVALID');
   if(root!==ROOT&&!(allowTestRoot&&process.env.NODE_ENV==='test'))fail('DQI_UNIFIED_ROOT_INVALID');
+  let displayPreview=null,displayPending=false;
   let active=null,reader=null,coreReader=null,attempt=null,pending=null,lastSuccess=null,accepted=null,acceptanceInvalid=false,timer=null,nextCheckAt=null,failures=0,closed=false;
   const legacyTest=(allowTestRoot&&process.env.NODE_ENV==='test'&&remoteInspect!==inspectUnifiedOnline);
   function channelDigest(bytes){return sha(bytes);}
@@ -199,7 +216,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     workerPending.clear();await old.terminate();
   }
   function failQuery(code){return Object.assign(new Error(code),{code});}
-  async function queryBatch(names){
+  async function queryBatch(names,includeEvidence=false){
     if(!worker){
       worker=new Worker(new URL('./dqi-unified-preview-worker.mjs',import.meta.url),
         {workerData:{bundleRoot:join(root,'full')},resourceLimits:{maxOldGenerationSizeMb:64}});
@@ -230,7 +247,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     const id=++workerSeq;
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>{workerPending.delete(id);reject(failQuery('DQI_UNIFIED_READER_TIMEOUT'));},8000);timer.unref?.();
-      workerPending.set(id,{resolve,reject,timer});worker.postMessage({id,names});
+      workerPending.set(id,{resolve,reject,timer});worker.postMessage({id,names,includeEvidence});
     });
   }
 
@@ -247,7 +264,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
       const bytes=await readFile(join(root,'full',CHANNEL_ASSET)).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
       if(bytes)accepted={format:'dqi-channel-acceptance-v1',sequence:next.metadata.publisher.sequence,digest:sha(bytes),releaseTag:''};
     }
-    reader?.close();coreReader?.close();reader=next.reader;coreReader=next.coreReader;active=next.metadata;
+    reader?.close();coreReader?.close();reader=next.reader;coreReader=next.coreReader;active=next.metadata;displayPreview=next.displayPreview;
     try{const receipt=JSON.parse(await readFile(join(root,'last-success.json'),'utf8'));
       if(receipt.unifiedId===active.unifiedId&&typeof receipt.releaseTag==='string')lastSuccess=receipt;
     }catch{}
@@ -266,7 +283,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
   }
   function status(){return {configured:enabled,format:'dqi-unified-full-v1',source:REPO,
     distribution:'publisher-channel-v1',assetName:'dqi-unified-full.zip',loaded:Boolean(reader),
-    current:active,acceptedSequence:accepted?.sequence??active?.publisher?.sequence??0,lastAttempt:attempt,lastOnlineSuccess:lastSuccess,
+    current:active,logDisplayPreviewEnabled:logDisplayEnabled,logDisplayPreviewActive:Boolean(logDisplayEnabled&&displayPreview&&reader&&coreReader&&publisherAllowsDisplay(active?.publisher)),acceptedSequence:accepted?.sequence??active?.publisher?.sequence??0,lastAttempt:attempt,lastOnlineSuccess:lastSuccess,
     nextCheckAt,legacyCoreAutomaticallyActivated:false};}
   async function sync(){
     if(!enabled)fail('DQI_UNIFIED_DISABLED');
@@ -391,6 +408,20 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     listIcons(){return active?.iconKeys||[];},listApps(limit=100){return reader?reader.listApps(limit):[];},
     lookup(name,includeCandidates=false){return reader?.lookup(name,{includeCandidates})??{status:'unavailable',primary_app:null,evidence:[]};},
     lookupCore(name){return coreReader?.matchBatch([name])[0]??{status:'unavailable',primary_service:null};},
+    async decorateLogRows(rows){
+      // Keep primary log path available. At most one display batch in flight; fall back after 250ms.
+      if(!logDisplayEnabled||closed||pending||displayPending||!reader||!coreReader||!displayPreview||!publisherAllowsDisplay(active?.publisher)||!Array.isArray(rows)||rows.length>500)return rows;
+      const snapshot=active,extension=displayPreview,appReader=reader;
+      const names=[...new Set(rows.map(r=>r.domain))];if(!names.length)return rows;
+      displayPending=true;
+      let timeout;
+      const task=queryBatch(names,true).then(results=>{
+        if(closed||pending||active!==snapshot||reader!==appReader||!publisherAllowsDisplay(snapshot.publisher))return rows;
+        return attachLogDisplay(rows,names,results,extension,appReader,snapshot.brandIconKeys||[]);
+      }).catch(()=>rows).finally(()=>{displayPending=false;});
+      try{return await Promise.race([task,new Promise(resolve=>{timeout=setTimeout(()=>resolve(rows),250);timeout.unref?.();})]);}
+      finally{clearTimeout(timeout);}
+    },
     async enrich(payload){
       if(!active||!coreReader)return payload;
       const names=behaviorEvidenceDomains(payload);
