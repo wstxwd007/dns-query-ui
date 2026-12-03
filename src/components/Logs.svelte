@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ServiceLabel from "./ui/ServiceLabel.svelte";
   import DqiLogDisplay from "./ui/DqiLogDisplay.svelte";
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
@@ -507,7 +506,7 @@
               <tr>
                 <td>{localTime(item.time)}</td>
                 <td>{clientLabel(item, privacy)}</td>
-                <td><ServiceLabel descriptor={item.serviceDisplay} {privacy}/><DqiLogDisplay display={item.dqiDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
+                <td><DqiLogDisplay descriptor={item.serviceDisplay} display={item.dqiDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
                 <td><span class={`tag diag ${item.diagnostic}`}>{diagnosticLabels[item.diagnostic] || item.diagnostic}</span></td>
                 <td>
                   {item.responseType}<small class:danger={Number(item.responseRtt) >= 2000}>{item.rcode} · {latency(item.responseRtt)}</small>
@@ -581,6 +580,7 @@
   <div class="modal-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && closeDetail()}>
     <div class="modal detail-modal" role="dialog" aria-modal="true" aria-label="DNS 日志详情">
       <header><div><span class="eyebrow blue">结构化详情</span><h2>{displayDomain(detail.item.domain, privacy)}</h2></div><button class="close" onclick={closeDetail}>×</button></header>
+      <DqiLogDisplay descriptor={detail.item.serviceDisplay} display={detail.item.dqiDisplay} {privacy}/>
       <dl class="detail-grid">
         <div><dt>查询时间</dt><dd>{localTime(detail.item.time)}</dd></div>
         <div><dt>客户端</dt><dd>{clientLabel(detail.item, privacy)}</dd></div>

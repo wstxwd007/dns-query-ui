@@ -35,6 +35,18 @@ test('signed exact display scope and expiry; local classifier, count, policy and
  const result=attachLogDisplay([a,b,c],[a.domain],[core(a.domain)],compile(doc),reader,['youtube']);
  assert.equal(result[0].dqiDisplay.logoKey,'youtube');assert.equal(result[0].serviceDisplay,a.serviceDisplay);assert.equal(result[0].blocked,true);assert.equal(result[0].count,3);assert.equal(result[1],b);assert.equal(result[2],c);assert.equal('dqiDisplay' in a,false);
 });
+test('documented provider icon is separate from App brand and preserved for equal local labels',()=>{
+ const shared={...row,service_id:'service:apple',label:'Apple',role:'shared-infrastructure',brand_app_id:null,dimensions:{...row.dimensions,app_association:{state:'unverified',confidence:null}}};
+ const ext=compile({...doc,claims:[shared]});
+ const a={domain:'a.example.com',serviceDisplay:{known:true,service:'Apple',source:'builtin'},count:4};
+ const [output]=attachLogDisplay([a],[a.domain],[core(a.domain)],ext,reader,['youtube']);
+ assert.equal(output.dqiDisplay.providerLogoKey,'apple');assert.equal(output.dqiDisplay.logoKey,null);
+ assert.equal(output.serviceDisplay,a.serviceDisplay);assert.equal(output.count,4);assert.equal(a.dqiDisplay,undefined);
+ const other=compile({...doc,claims:[{...shared,service_id:'service:unmapped'}]});
+ assert.equal(projectLogDisplay(a.domain,core(a.domain),other,reader,[]).providerLogoKey,null);
+ const conflict=compile({...doc,claims:[shared,{...shared,service_id:'service:google'}]});
+ assert.equal(projectLogDisplay(a.domain,core(a.domain),conflict,reader,[]).providerLogoKey,undefined);
+});
 const real=process.env.DQI_JOINT_PREVIEW_ZIP;
 test('real candidate: temporary Ed25519 channel, old release compatibility, tamper rejection and manager log projection',{skip:!real},async()=>{
  const zip=readFileSync(real),files=readDqiArtifactZip(zip,{unified:true});
@@ -57,21 +69,22 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   assert.equal(verified.metadata.displayPreviewClaimCount,96);assert.equal(verified.metadata.coreRecordCount,4310);assert.equal(verified.metadata.appCatalog.appCount,102);
   const names=['mesu.apple.com','foo.push.apple.com','push.apple.com','www.bilibili.com','alicdn.com','alicdn.com.evil.test','api.steampowered.com','kousuan.yuanfudao.com','quantapi.eastmoney.com'];
   const previews=names.map(name=>projectLogDisplay(name,verified.coreReader.matchBatch([name],{includeEvidence:true})[0],verified.displayPreview,verified.reader,verified.metadata.brandIconKeys));
-  assert.equal(previews[0].status,'documented_service');assert.equal(previews[1].status,'documented_service');assert.equal(previews[3].logoKey,'bilibili');assert.equal(previews[4].logoKey,null);assert.equal(previews[5],null);assert.equal(previews[7].logoKey,null);
+  assert.equal(previews[0].status,'documented_service');assert.equal(previews[0].providerLogoKey,'apple');assert.equal(previews[0].logoKey,null);assert.equal(previews[1].status,'documented_service');assert.equal(previews[3].logoKey,'bilibili');assert.equal(previews[4].logoKey,null);assert.equal(previews[5],null);assert.equal(previews[7].logoKey,null);
   if(process.env.DQI_JOINT_EVIDENCE_JSON)await writeFile(process.env.DQI_JOINT_EVIDENCE_JSON,JSON.stringify(names.map((domain,i)=>({domain,display:previews[i]})),null,2));
   if(process.env.DQI_JOINT_PARITY_JSON){
     const expected=JSON.parse(readFileSync(process.env.DQI_JOINT_PARITY_JSON,'utf8'));
-    const errors=[];let checked=0;
+    const errors=[];let checked=0,providerOnly=0;const providers={};
     for(let i=0;i<expected.length;i+=500){
       const batch=expected.slice(i,i+500),results=verified.coreReader.matchBatch(batch.map(r=>r.domain),{includeEvidence:true});
       batch.forEach((r,j)=>{
         const v=projectLogDisplay(r.domain,results[j],verified.displayPreview,verified.reader,verified.metadata.brandIconKeys);
+        if(v?.providerLogoKey&&!v.logoKey){providerOnly++;providers[v.providerLogoKey]=(providers[v.providerLogoKey]||0)+1;}
         const actual=v?{status:v.status,label:v.label,logoKey:v.logoKey}:{status:'unmatched',label:'未知服务',logoKey:null};
         const want={status:r.status,label:r.label,logoKey:r.logoKey};
         if(JSON.stringify(actual)!==JSON.stringify(want))errors.push({domain:r.domain,actual,want});checked++;
       });
     }
-    assert.deepEqual(errors,[]);console.log('R2_PYTHON_NODE_PARITY_PASS',checked);
+    assert.deepEqual(errors,[]);console.log('R2_PYTHON_NODE_PARITY_PASS',checked);console.log('J2_PROVIDER_ONLY_VECTORS',JSON.stringify({providerOnly,providers}));
   }
   verified.reader.close();verified.coreReader.close();
   await writeFile(join(stage,DISPLAY_PREVIEW_FILE),Buffer.concat([files.get(DISPLAY_PREVIEW_FILE),Buffer.from(' ')]));

@@ -51,6 +51,10 @@ test('single-layer remote icon fallback and server behavior remain unchanged', (
   const remote = source('src/components/ui/RemoteIcon.svelte');
   assert.match(remote, /\{#if !imageReady\}/);
   assert.match(remote, /\{#key firstSrc\}/);
-  assert.match(source('src/components/Logs.svelte'), /<ServiceLabel descriptor=\{item\.serviceDisplay\} \{privacy\}\/>/);
+  assert.match(source('src/components/Logs.svelte'), /<DqiLogDisplay descriptor=\{item\.serviceDisplay\} display=\{item\.dqiDisplay\} \{privacy\}\/>/);
+  assert.match(source('src/components/LogCard.svelte'), /<DqiLogDisplay descriptor=\{item\.serviceDisplay\} display=\{item\.dqiDisplay\} \{privacy\}\/>/);
+  const display=source('src/components/ui/DqiLogDisplay.svelte');
+  assert.match(display,/showDqi=\$derived\(!privacy/);
+  assert.match(display,/\{:else\}\s*<ServiceLabel \{descriptor\} \{privacy\}\/>/);
   assert.match(source('src/components/Dashboard.svelte'), /<ServiceLabel descriptor=\{item\.serviceDisplay\} \{privacy\}\/>/);
 });

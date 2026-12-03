@@ -5,6 +5,15 @@ const HASH=/^[a-f0-9]{64}$/;
 const SLUG=/^[a-z][a-z0-9-]{0,47}$/;
 const ID=/^(service|platform):[a-z0-9-]+$/;
 const PURPOSE=/^[a-z][a-z0-9-]{0,63}$/;
+// Explicit, existing local provider SVGs. This is provider branding, not App attribution.
+// Never derive a provider from a hostname, label, or parent brand by string matching.
+const PROVIDER_ICONS=Object.freeze({
+  'service:apple':'apple','service:google':'google','service:cloudflare-dns':'cloudflare',
+  'service:microsoft':'microsoft','platform:microsoft-exchange':'microsoft',
+  'platform:microsoft-office':'microsoft','platform:microsoft-sharepoint':'microsoft',
+  'platform:microsoft-teams':'microsoft','service:onedrive':'microsoft',
+  'platform:android-management':'android','platform:github-api':'github'
+});
 const PURPOSE_LABELS=Object.freeze({'api':'服务接口','app-validation':'应用验证','authentication':'身份认证','cdn-static':'静态资源 / CDN','certificate-validation':'证书验证','cloud-service':'云服务','cloud-storage':'云存储','collaboration':'协作服务','connectivity-check':'联网检测','content-hosting':'内容托管','developer-platform':'开发者平台','device-activation':'设备激活','device-management':'设备管理','dns-resolution':'DNS 解析','email-protection':'邮件防护','email-service':'邮件服务','monitoring-analytics':'监测分析','office-service':'办公服务','product-website':'产品网站','push-notification':'推送通知','site-resource-dependency':'站点资源依赖','software-update':'软件更新','store-content':'应用商店内容','time-sync':'时间同步'});
 const fail=()=>{throw Object.assign(new Error('DQI_DISPLAY_PREVIEW_INVALID'),{code:'DQI_DISPLAY_PREVIEW_INVALID'});};
 const text=(s,max=160)=>typeof s==='string'&&s.length>0&&s.length<=max&&s.trim()===s&&!/[\u0000-\u001f\u007f]/u.test(s);
@@ -55,18 +64,19 @@ export function projectLogDisplay(name,core,extension,reader,brandKeys){
   const host=normalizeDqiDomain(name);if(!host||core?.domain!==host||!Array.isArray(core.evidence)||!extension)return null;
   const found=[];const labels=host.split('.');for(let i=0;i<labels.length-1;i++)for(const r of extension.claims.get(labels.slice(i).join('.'))||[])if(matches(host,r))found.push(r);
   const strongest=Math.max(-1,...found.map(strength)),coreStrength=Math.max(-1,...core.evidence.filter(r=>r.evidence_kind==='service'&&r.service).map(strength));
-  let status,label,purpose='unknown',brand=null,role='unknown';
+  let status,label,purpose='unknown',brand=null,role='unknown',providerLogoKey=null;
   if(strongest>=0&&strongest>=coreStrength){
     const top=found.filter(r=>strength(r)===strongest);const distinct=new Set(top.map(r=>JSON.stringify([r.serviceId,r.label,r.purpose,r.role,r.brandAppId])));
     if(distinct.size!==1)return {status:'ambiguous',label:'归属待确认',purposeLabel:'多服务证据',logoKey:null,notUsageEvidence:true};
     ({label,purpose,role,brandAppId:brand}=top[0]);status='documented_service';
+    providerLogoKey=Object.hasOwn(PROVIDER_ICONS,top[0].serviceId)?PROVIDER_ICONS[top[0].serviceId]:null;
   }else if(core.status==='resolved'){
     const p=extension.profile.get(core.primary_service);label=p?.label||core.primary_service;brand=p?.brandAppId||null;purpose=core.purpose;status='upstream_hint';
   }else if(core.status==='ambiguous')return {status:'ambiguous',label:'归属待确认',purposeLabel:'多服务证据',logoKey:null,notUsageEvidence:true};
   else return null;
   if(!text(label))return null;
   const icon=brand&&role!=='shared-infrastructure'?reader.getApp(brand)?.icon_key:null;
-  return {status,label,purposeLabel:Object.hasOwn(PURPOSE_LABELS,purpose)?PURPOSE_LABELS[purpose]:'服务关联',logoKey:icon&&brandKeys.includes(icon)?icon:null,notUsageEvidence:true};
+  return {status,label,purposeLabel:Object.hasOwn(PURPOSE_LABELS,purpose)?PURPOSE_LABELS[purpose]:'服务关联',logoKey:icon&&brandKeys.includes(icon)?icon:null,providerLogoKey,notUsageEvidence:true};
 }
 /** Postprocessing only: original row and classifier remain untouched. */
 export function attachLogDisplay(rows,names,results,extension,reader,brandKeys){
@@ -77,7 +87,7 @@ export function attachLogDisplay(rows,names,results,extension,reader,brandKeys){
     // Do not supplant explicit local labels, Guardian custom category, or local/reverse DNS.
     if(d?.categorySource==='custom'||d?.source==='custom'||['reverse_dns','local_discovery'].includes(d?.role))return row;
     const p=map.get(row.domain);if(!p|| (d?.known&&d.source!=='learned'&&p.status!=='documented_service'))return row;
-    if(d?.known&&d.source!=='learned'&&d.service===p.label)return row;
+    // Keep documented purpose and icon even when the local service label agrees.
     return {...row,dqiDisplay:p};
   });
 }
