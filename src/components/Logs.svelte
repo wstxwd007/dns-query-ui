@@ -20,6 +20,13 @@
     refreshToken?: number;
   } = $props();
   const filterStorageKey = "dns-query-log-filters";
+  const updateFilterKey = "dnsQueryUiUpdateFilters";
+  export function storeUpdateFilters() {
+    history.replaceState({
+      ...history.state,
+      [updateFilterKey]: {filters: $state.snapshot(filters), resultMode}
+    }, "");
+  }
   const hasInitialFilterValues = () => Object.values(initialFilters).some((value) => value !== "" && value !== undefined && value !== null);
   function rememberedFilters() {
     if (!rememberFilters || hasInitialFilterValues()) return {};
@@ -378,6 +385,13 @@
     };
     window.addEventListener("popstate", restoreLayer);
     resultMode = initialFilters.resultView === "events" ? "events" : "raw";
+    const restored = history.state?.[updateFilterKey];
+    if (restored) {
+      const {[updateFilterKey]: _, ...state} = history.state;
+      history.replaceState(state, "");
+      Object.assign(filters, restored.filters);
+      resultMode = restored.resultMode === "events" ? "events" : "raw";
+    }
     appliedRefreshToken = refreshToken;
     mounted = true;
     void query();

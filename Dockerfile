@@ -7,6 +7,8 @@ COPY index.html vite.config.ts svelte.config.js tsconfig.json Dockerfile ./
 COPY *.mjs ./
 COPY src ./src
 COPY static ./static
+COPY domain-intelligence ./domain-intelligence
+COPY vendor ./vendor
 ARG DQI_BUILD_REVISION
 ARG DQI_UI_REVISION
 RUN npm run build && npm run verify:release && node -e "const b=require('./public/build.json'); if(b.buildRevision!==process.env.DQI_BUILD_REVISION||b.uiRevision!==process.env.DQI_UI_REVISION)process.exit(1)"
@@ -54,6 +56,7 @@ RUN set -eu; \
 # client-note-types.mjs in R8-R4 and allowed a build that crashed at startup.
 COPY *.mjs ./
 COPY tools/dqi-github-diagnose.mjs tools/dqi-local-api-benchmark.mjs tools/dqi-local-export.mjs tools/dqi-local-compare.mjs tools/dqi-check-copy.mjs tools/dqi-probe-client.mjs tools/dqi-isolated-server.mjs tools/dqi-synthetic-fixture.mjs tools/dqi-probe-benchmark.mjs tools/dqi-control.mjs tools/dqi-integration-server.mjs tools/dqi-integration-benchmark.mjs ./tools/
+COPY tools/cold-data.mjs ./tools/
 COPY domain-intelligence ./domain-intelligence
 COPY vendor ./vendor
 COPY --from=ui-build /app/public ./public

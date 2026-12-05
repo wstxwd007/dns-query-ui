@@ -1,3 +1,4 @@
+import {validateReleaseAssets} from './release-assets.mjs';
 import {describeDomain} from './domain-intelligence.mjs';
 import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
@@ -1104,7 +1105,8 @@ function isUiAuthorized(request, username, password) {
   }
 }
 
-async function serveStatic(request, requestPath, response) {
+async function serveStatic(request, requestUrl, response) {
+  const requestPath = requestUrl.pathname;
   const normalized = requestPath === "/" ? "/index.html" : requestPath;
   const decoded = decodeURIComponent(normalized);
   const filePath = path.resolve(PUBLIC_DIR, `.${decoded}`);
@@ -1123,17 +1125,30 @@ async function serveStatic(request, requestPath, response) {
       asset = {
         content,
         extension,
+        sha256: createHash("sha256").update(content).digest("hex"),
         gzip: compressible && content.length >= 1024 ? gzipSync(content, { level: 6 }) : null,
         etag: `"${createHash("sha256").update(content).digest("base64url").slice(0, 22)}"`
       };
       STATIC_FILE_CACHE.set(filePath, asset);
     }
-    const immutable = /^\/assets\/(?:[^/]+-[A-Za-z0-9_-]+|app-v\d+(?:\.\d+){2})\.(?:css|js)$/.test(decoded);
+    const entrypoint = /^\/assets\/app-v\d+(?:\.\d+){2}\.(?:css|js)$/.test(decoded);
+    const {searchParams} = requestUrl;
+    const hasKey = searchParams.has('rev') || searchParams.has('sha');
+    const signedEntry = entrypoint && hasKey;
+    const publishedHash = BUILD_INFO.assets?.[decoded.slice(1)];
+    if (entrypoint && (!publishedHash || asset.sha256 !== publishedHash ||
+        (hasKey && (searchParams.size !== 2 || searchParams.get('rev') !== BUILD_INFO.uiRevision ||
+          searchParams.get('sha') !== publishedHash)))) {
+      sendJson(response, 404, {error: '界面资源版本已更换，请重新加载页面'});
+      return;
+    }
+    const immutable = signedEntry || (publishedHash === asset.sha256 &&
+      /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:css|js)$/.test(decoded) && !entrypoint);
     const cacheControl = immutable
       ? "public, max-age=31536000, immutable"
-      : asset.extension === ".html"
-        ? "no-cache, must-revalidate"
-        : "public, max-age=3600";
+      : decoded === "/build.json" || entrypoint
+        ? "no-store"
+        : "no-cache, must-revalidate";
     const baseHeaders = {
       "Content-Type": MIME_TYPES[asset.extension] || "application/octet-stream",
       "Cache-Control": cacheControl,
@@ -3532,7 +3547,7 @@ export function createAppServer(options = {}) {
     const requestUrl = new URL(request.url || "/", "http://localhost");
 
     if (requestUrl.pathname === "/healthz") {
-      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, candidate: BUILD_INFO.candidate });
+      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, uiAssetSha256: BUILD_INFO.uiAssetSha256, candidate: BUILD_INFO.candidate });
       return;
     }
 
@@ -5110,7 +5125,7 @@ export function createAppServer(options = {}) {
         sendJson(response, 405, { error: "请求方法不支持" });
         return;
       }
-      await serveStatic(request, requestUrl.pathname, response);
+      await serveStatic(request, requestUrl, response);
     } catch (error) {
       sendJson(response, error?.statusCode || 500, { error: error?.message || "服务处理失败" });
     }
@@ -5134,21 +5149,29 @@ export function createAppServer(options = {}) {
       setSetting(database, "service_heartbeat_at", new Date().toISOString());
       unifiedCandidate.close();
       await dqiManager.close();
-      await logs.close();
-      database.close();
+      try {
+        await logs.close({strict: options.strictShutdown === true});
+        if (options.strictShutdown) {
+          const checkpoint = database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+          if (checkpoint.busy) throw Error("SQLite WAL checkpoint busy");
+        }
+      } finally {
+        database.close();
+      }
     })();
     return storageClosePromise;
   };
   server.on("close", () => {
-    void server.closeStorage();
+    void server.closeStorage().catch(() => {});
   });
   return server;
 }
 
 const directRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (directRun) {
+  if (process.env.NODE_ENV === "production") validateReleaseAssets(ROOT);
   const port = clampInteger(process.env.PORT, 1, 65535, 80);
-  const app = createAppServer({ operationalLogging: true });
+  const app = createAppServer({ operationalLogging: true, strictShutdown: true });
   app.listen(port, "0.0.0.0", () => {
     console.log(`[DNS 查询台 ${APP_VERSION}] 服务已启动：http://0.0.0.0:${port}`);
   });
@@ -5158,7 +5181,12 @@ if (directRun) {
     stopping = true;
     console.log(`[DNS 查询台 ${APP_VERSION}] 收到 ${signal}，正在安全停止`);
     app.close(async () => {
-      await app.closeStorage();
+      try {
+        await app.closeStorage();
+      } catch {
+        console.error("[DNS 查询台] 存储关闭未通过，禁止认定为冷备份状态");
+        process.exit(1);
+      }
       console.log(`[DNS 查询台 ${APP_VERSION}] 已安全停止`);
       process.exit(0);
     });

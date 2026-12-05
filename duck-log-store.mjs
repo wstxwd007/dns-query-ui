@@ -1607,8 +1607,13 @@ export class DuckLogStore {
   async close() {
     if (!this.connection) return;
     this.clearBehaviorPlans();
-    try { await this.connection.run("CHECKPOINT"); } catch { /* 关闭时继续 */ }
-    this.connection.closeSync();
-    this.connection = null;
+    try {
+      await this.connection.run("CHECKPOINT");
+    } finally {
+      this.connection.closeSync();
+      this.connection = null;
+      this.instance.closeSync();
+      this.instance = null;
+    }
   }
 }

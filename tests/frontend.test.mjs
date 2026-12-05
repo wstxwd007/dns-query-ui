@@ -805,12 +805,12 @@ test("deployment is a direct Docker image workflow without Compose, Stack or ins
 });
 
 test("Vite derives production asset names from package.json version", async () => {
-  const [vite, packageSource] = await Promise.all([read("vite.config.ts"), read("package.json")]);
-  assert.equal(JSON.parse(packageSource).version, "4.11.28");
-  assert.match(vite, /readFileSync\(new URL\('\.\/package\.json',import\.meta\.url\)/);
-  assert.match(vite, /assetVersion=`v\$\{version\}`/);
-  assert.match(vite, /entryFileNames:`assets\/app-\$\{assetVersion\}\.js`/);
-  assert.doesNotMatch(vite, /app-v4\.11\.24/);
+  const [build, packageSource] = await Promise.all([read("public/build.json"), read("package.json")]);
+  const version = "v" + JSON.parse(packageSource).version;
+  const manifest = JSON.parse(build);
+  assert.equal(manifest.version, version);
+  const filenames = Object.keys(manifest.assets).filter(name => /^assets\/app-v/.test(name)).sort();
+  assert.deepEqual(filenames, ["assets/app-" + version + ".css", "assets/app-" + version + ".js"]);
 });
 
 

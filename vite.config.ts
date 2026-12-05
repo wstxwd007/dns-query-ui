@@ -1,16 +1,48 @@
 import {defineConfig} from 'vite';
 import {svelte} from '@sveltejs/vite-plugin-svelte';
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {sourceFingerprint} from './build-fingerprint.mjs';
-const root=fileURLToPath(new URL('.',import.meta.url));
-const {version}=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8'));
-const info=sourceFingerprint(root),assetVersion=`v${version}`,assetRevision=info.uiRevision;
+import {publicInventory, sourceFingerprint, uiAssetHash} from './build-fingerprint.mjs';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+const publicRoot = fileURLToPath(new URL('./public/', import.meta.url));
+const info = sourceFingerprint(root);
+const entrypoints = ['js', 'css'].map(type => 'assets/app-' + info.version + '.' + type);
+
 export default defineConfig({
- define:{__BUILD_REVISION__:JSON.stringify(info.buildRevision),__UI_REVISION__:JSON.stringify(info.uiRevision)},
- plugins:[svelte(),{name:'versioned-asset-revision',transformIndexHtml:{order:'post',handler(html){return html.replace(`/assets/app-${assetVersion}.js`,`/assets/app-${assetVersion}.js?rev=${assetRevision}`).replace(`/assets/app-${assetVersion}.css`,`/assets/app-${assetVersion}.css?rev=${assetRevision}`);}},closeBundle(){
-  const assets=Object.fromEntries(['index.html',`assets/app-${assetVersion}.js`,`assets/app-${assetVersion}.css`].map(name=>[name,createHash('sha256').update(readFileSync(new URL('./public/'+name,import.meta.url))).digest('hex')]));
-  writeFileSync(new URL('./public/build.json',import.meta.url),JSON.stringify({...info,assets},null,2)+'\n');
- }}],publicDir:'static',build:{outDir:'public',emptyOutDir:true,sourcemap:false,rollupOptions:{output:{entryFileNames:`assets/app-${assetVersion}.js`,chunkFileNames:'assets/chunk-[name]-[hash].js',assetFileNames:assetInfo=>assetInfo.names?.some(name=>name.endsWith('.css'))?`assets/app-${assetVersion}.css`:'assets/[name]-[hash][extname]'}}}
+  define: {__BUILD_REVISION__: JSON.stringify(info.buildRevision), __UI_REVISION__: JSON.stringify(info.uiRevision)},
+  plugins: [svelte(), {
+    name:'versioned-asset-revision',
+    apply: 'build',
+    closeBundle() {
+      const indexUrl = new URL('./public/index.html', import.meta.url);
+      let html = readFileSync(indexUrl, 'utf8').replaceAll('\r\n', '\n');
+      for (const name of entrypoints) {
+        const quotedPath = '"/' + name + '"';
+        if (!html.includes(quotedPath)) throw Error('Missing entrypoint: ' + name);
+        const digest = createHash('sha256').update(readFileSync(new URL('./public/' + name, import.meta.url))).digest();
+        html = html.replace(quotedPath, '"/' + name + '?rev=' + info.uiRevision + '&amp;sha=' +
+          digest.toString('hex') + '" integrity="sha256-' + digest.toString('base64') + '"');
+      }
+      const uiAssetSha256 = uiAssetHash(publicInventory(publicRoot));
+      html = html.replace('</head>', '  <meta name="dns-ui-assets" content="' + uiAssetSha256 + '" />\n  </head>');
+      writeFileSync(indexUrl, html);
+      writeFileSync(new URL('./public/build.json', import.meta.url), JSON.stringify({
+        ...info, uiAssetSha256, assets: publicInventory(publicRoot)
+      }, null, 2) + '\n');
+    }
+  }],
+  publicDir: 'static',
+  build: {
+    outDir: 'public', emptyOutDir: true, sourcemap: false,
+    rollupOptions: {
+      output: {
+        entryFileNames: entrypoints[0],
+        chunkFileNames: 'assets/chunk-[name]-[hash].js',
+        assetFileNames: asset => asset.names?.some(name => name.endsWith('.css'))
+          ? entrypoints[1] : 'assets/[name]-[hash][extname]'
+      }
+    }
+  }
 });

@@ -139,11 +139,14 @@ export class LogWorkerClient {
     return this.call("clearAll");
   }
 
-  async close() {
+  async close({strict = false} = {}) {
     try {
       await this.ready;
       await this.call("close");
-    } catch { /* 线程退出时继续终止 */ }
-    await this.worker.terminate();
+    } catch (error) {
+      if (strict) throw error;
+    } finally {
+      await this.worker.terminate();
+    }
   }
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {refreshIconRevision} from "./lib/icon-revision";
   import { onMount } from "svelte";
-  import { api } from "./lib/api";
+  import { api, apiWithTimeout } from "./lib/api";
   import Dashboard from "./components/Dashboard.svelte";
   import Behavior from "./components/Behavior.svelte";
   import Logs from "./components/Logs.svelte";
@@ -9,7 +9,7 @@
   import NavGlyph from "./components/NavGlyph.svelte";
   import Settings from "./components/Settings.svelte";
   import ThemeGlyph from "./components/ThemeGlyph.svelte";
-  import { APP_VERSION, BUILD_REVISION } from "./lib/version";
+  import { APP_VERSION, BUILD_REVISION, UI_REVISION } from "./lib/version";
   import { preloadMaintenance } from "./lib/maintenance-cache";
   import type { BehaviorViewState } from "./lib/behavior-state";
   import { normalizeSettingsTab, resolveSettingsDirtyReport, resolveSettingsTabChange, type SettingsTab } from "./lib/settings-navigation";
@@ -43,6 +43,13 @@
   let connection = $state("checking");
   let theme = $state<"system" | "light" | "dark">("system");
   let settingsDirty = $state(false);
+  type RuntimeIdentity = {buildRevision?: string; uiRevision?: string; uiAssetSha256?: string};
+  let updateAvailable = $state(false);
+  let checkingUpdate = $state(false);
+  const updateBlocked = $derived(view === "settings" || settingsDirty);
+  let updateMessage = $state("");
+  let logsComponent: {storeUpdateFilters: () => void} | undefined = $state();
+  const updateAttemptKey = "dns-query-ui-update-attempt";
   let settingsDirtyTab: SettingsTab | null = $state(null);
   let bottomNavHidden = $state(false);
   let inputFocused = $state(false);
@@ -361,7 +368,48 @@
     openSubmenu = view === "maintenance" || view === "settings" ? view : "";
     if (previousView === "settings" && view !== "settings") void checkHealth();
   }
+  async function checkVersion() {
+    if (UI_REVISION === "unbuilt") return null;
+    try {
+      const remote = await apiWithTimeout<RuntimeIdentity>("/healthz", {cache: "no-store"}, 3000);
+      if (!/^r\d+-[a-f0-9]{12}$/.test(remote.buildRevision || "") ||
+          !/^[a-f0-9]{12}$/.test(remote.uiRevision || "")) return null;
+      const htmlAssets = document.querySelector('meta[name="dns-ui-assets"]')?.getAttribute("content");
+      updateAvailable = remote.buildRevision !== BUILD_REVISION ||
+        remote.uiRevision !== UI_REVISION || (remote.uiAssetSha256 ?? null) !== htmlAssets;
+      return updateAvailable ? remote : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function reloadUpdatedUi() {
+    if (checkingUpdate || updateBlocked) return;
+    checkingUpdate = true;
+    try {
+      const next = await checkVersion();
+      if (updateBlocked) return;
+      if (!next) {
+        updateMessage = "暂时无法确认新版本，请稍后重试。";
+        return;
+      }
+      const attempt = [next.buildRevision, next.uiAssetSha256].join("/");
+      if (sessionStorage.getItem(updateAttemptKey) === attempt) {
+        updateMessage = "新版本仍在同步，请保留当前页面并稍后重试。";
+        return;
+      }
+      sessionStorage.setItem(updateAttemptKey, attempt);
+      logsComponent?.storeUpdateFilters();
+      location.reload();
+    } catch {
+      updateMessage = "无法保留当前查询状态，请稍后重试。";
+    } finally {
+      checkingUpdate = false;
+    }
+  }
+
   async function checkHealth() {
+    void checkVersion();
     void refreshIconRevision();
     try {
       const result = await api<any>("/api/status");
@@ -376,6 +424,9 @@
     view = initialNavigation.view;
     openSubmenu = view === "maintenance" || view === "settings" ? view : "";
     window.addEventListener("popstate", restoreHistory);
+    const checkOnFocus = () => { void checkVersion(); };
+    window.addEventListener("focus", checkOnFocus);
+    window.addEventListener("online", checkOnFocus);
     pointerMedia = window.matchMedia("(pointer: coarse), (hover: none)");
     const syncPointer = () => {
       document.documentElement.dataset.pointer = pointerMedia?.matches ? "coarse" : "fine";
@@ -451,6 +502,8 @@
     document.addEventListener("focusout", handleFocusOut);
     return () => {
       window.removeEventListener("popstate", restoreHistory);
+      window.removeEventListener("focus", checkOnFocus);
+      window.removeEventListener("online", checkOnFocus);
       pointerMedia?.removeEventListener("change", syncPointer);
       window.removeEventListener("scroll", handleScroll);
       document.removeEventListener("focusin", syncFocus);
@@ -556,6 +609,13 @@
     </header>
 
     <main class="app-shell">
+      {#if updateAvailable}
+        <div class="panel" role="status">
+          <p>{updateBlocked ? "界面已更新，请先保存当前设置并离开设置页。" : "新界面已就绪，可以保留查询筛选并重新加载。"}</p>
+          <button type="button" disabled={updateBlocked || checkingUpdate} onclick={reloadUpdatedUi}>加载新界面</button>
+          {#if updateMessage}<p>{updateMessage}</p>{/if}
+        </div>
+      {/if}
       {#if view === "dashboard"}<Dashboard
         {privacy}
         selectedRange={dashboardRange}
@@ -571,7 +631,7 @@
         onOpenLogs={(filters) => openLogs(filters, "behavior")}
         onOpenSettings={openSettings}
       />
-      {:else if view === "logs"}{#key logRequestKey}<Logs {privacy} initialFilters={logFilters} source={logSource} onBack={backFromLogs} rememberFilters={uiPreferences.rememberFilters} refreshToken={logsRefreshToken} />{/key}
+      {:else if view === "logs"}{#key logRequestKey}<Logs bind:this={logsComponent} {privacy} initialFilters={logFilters} source={logSource} onBack={backFromLogs} rememberFilters={uiPreferences.rememberFilters} refreshToken={logsRefreshToken} />{/key}
       {:else if view === "maintenance"}<Maintenance
         {privacy}
         onOpenLogs={(filters) => openLogs(filters, "maintenance")}
