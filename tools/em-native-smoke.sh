@@ -18,7 +18,8 @@ cleanup() {
 trap cleanup EXIT
 
 docker volume create "$volume" >/dev/null
-docker run --rm --pull=never --network none --mount "type=volume,source=$volume,target=/data" \
+docker run --rm --pull=never --network none --env INGEST_TOKEN=em-synthetic-test-only \
+  --mount "type=volume,source=$volume,target=/data" \
   --entrypoint node "$image" tools/em-native-probe.mjs prepare "$node_arch" "$ui_sha"
 
 start() {
