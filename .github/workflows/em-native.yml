@@ -210,7 +210,14 @@ jobs:
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/em-evidence"
-          if command -v trivy >/dev/null; then trivy --version > "$report/trivy-version.txt"; fi
+          cache="$GITHUB_WORKSPACE/.cache/trivy"
+          if command -v trivy >/dev/null; then
+            trivy --cache-dir "$cache" --version > "$report/trivy-version.txt"
+          fi
+          if [[ -s "$cache/db/metadata.json" ]]; then
+            jq -e '{Version,UpdatedAt,NextUpdate,DownloadedAt} |
+              select(.Version and .UpdatedAt and .NextUpdate)' "$cache/db/metadata.json" > "$report/trivy-db.json"
+          fi
           if [[ -s "$report/trivy-raw.json" ]]; then
             jq 'walk(if type == "object" then del(.Match,.Code) else . end)' \
               "$report/trivy-raw.json" > "$report/trivy.json"
@@ -223,6 +230,7 @@ jobs:
             "$report/identity.json" > "$report/evidence.json"
           if [[ "$SCAN_OUTCOME" == success && "$SMOKE_OUTCOME" == success ]]; then
             test -s "$report/trivy-version.txt"
+            test -s "$report/trivy-db.json"
             jq -e --arg image "127.0.0.1:5491/dns-em@$DIGEST" '.ArtifactName==$image' \
               "$report/trivy.json" >/dev/null
             cp "$report/evidence.json" "$RUNNER_TEMP/em-image/"
