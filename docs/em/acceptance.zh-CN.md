@@ -1,5 +1,7 @@
 # DNS Query UI EM-0/1/2 中文验收报告
 
+最新结论为 **Conditional ACCEPT**。冻结制品、浏览器、HTTP 与 QNAP 工具复核见下方 EM-2 Closeout 章节。
+
 本次在 `engineering/em-0-2` 独立工作树实施。草稿以 J2 QA 分支为基线，只展示 EM 差异。GitHub 推送只触发独立实验工作流。现有 DNS 候选工作流和 DQI 发布工作流均保留，OCI 演练产物通过 Actions artifact 交付。 [Draft PR #15](https://github.com/wstxwd007/dns-query-ui/pull/15)
 
 ## EM-0 基线与参考审计
@@ -78,3 +80,59 @@ Windows 的分开采样出现较大尾延迟波动。随后在 Debian Node 24 �
 - EM-3 建议确认通知设置的异步空状态，再采集 100/500 行真实渲染与 Worker 时间。逐步处理导航、触控和虚拟列表，保留分页、筛选和详情语义。
 - EM-4 建议在最终精确镜像执行 Chromium、Firefox、WebKit、冷热 HTTP 与 DOM A/B 及私有 NAS 恢复。应继续按签名数据库身份和业务 payload 验证 DQI。
 - EM-5 建议将批准的 OCI index digest 提升流程独立设计与审查，核对目标 registry 子 manifest。当前 attestation 是构建绑定证据，签名与正式提升需另行验收。
+
+## EM-2 Closeout 独立复核
+
+**结论维持 Conditional ACCEPT。** 冻结 OCI、原门禁及本地功能矩阵的证据已闭合。真实 QNAP 恢复和原 J2 镜像回滚为 PENDING。WebKit 100 行前端尾延迟有波动，保留实测差异。Closeout 使用原 artifact，后续提交只增加验收工具与记录。
+
+### 源码、制品及留存
+
+- 从 GitHub API 与本地 Git 分别核对 Run `47539103926` 的 `headSha` 为 `3e5d0c14582b9da3803ac3fdb7afeb42ab69c0dd`，tree 为 `997d458e5fbbd4509cfcf9acbca64beda32afaf4`。原报告 commit `fe5d12c3ce11e165f7e95e52c42b5412aa5ba5ea` 的父提交就是该构建 commit。差异只包括 `SOURCE-SHA256SUMS` 与三份 `docs/em/` 报告及凭证，业务、构建和工作流文件差异为零。Git 里的原镜像凭证与 Actions 文件逐字节相同。
+- 通过 GitHub API 下载了最终 Run 的七份原始 ZIP，均匹配 API 提供的 SHA256 与字节数。留存目录为 `C:/codex/dns/qa-artifacts/em-2-closeout`，含 `SHA256SUMS.original-artifacts`、首轮扫描原件、原始镜像身份 JSON 和独立核验结果。最终 index ZIP `15940737279.zip` 的 SHA256 为 `732d3a04afe39faa81158a17f0adbbe165ed31df1e3763767ab85a6484781bd6`。OCI index 与架构 ZIP 的 GitHub 留存为 1 天，index 在北京时间 2026-12-07 00:03:25 到期。小型镜像身份与平台证据留存 90 天，API 显示于北京时间 2027-03-05 23:56:42 到期。 [最终 Run](https://github.com/wstxwd007/dns-query-ui/actions/runs/47539103926) · [原始 index artifact](https://github.com/wstxwd007/dns-query-ui/actions/runs/47539103926/artifacts/15940737279)
+- 独立解析组合 index 和两份单平台 OCI，验证 descriptor size/digest、config、每架构 8 个压缩层和解压 diff ID、SPDX SBOM 与 SLSA v1 subject。每架构均解析到 28 个 SBOM 包，Provenance 的 builder 和锁定基础子 manifest 可与 Run 对应。两份单平台的核验结果和组合 index 一致。Web artifact 的 22 个资源通过实际 SHA256 检查。
+- 原 AMD64 manifest 的 Config ID 为 `sha256:6e9b4b2cb236a701124a17bf58d32e7f138ca8cfed4a5fc40b07eceea91acafa`。本地从原 index 转出的 Docker-load tar SHA256 为 `9593294c2fed6e66f58f2f3c992ef148cdc4c54176515e42ab6d60b823aa266f`，导入后的 Docker image ID 与原 Config 完全相同。ARM64 Config ID 为 `sha256:e2a3fc3e12b794ad3de44e634b48a29590e96c3d95414593a6b5cf91e4704b84`。镜像 ID、平台 Manifest 和 index digest 分别核对。
+- Provenance 内部声明绑定了精确制品，GitHub ZIP 摘要提供了从该 Run 下载后的字节校验。检查未覆盖独立平台签名验证、构建控制面的不可伪造性或平台硬化和隔离审计。本次不给出 SLSA 等级认定。 [SLSA Build 要求](https://slsa.dev/spec/v1.2/build-requirements) · [BuildKit Provenance 说明](https://docs.docker.com/build/metadata/attestations/slsa-provenance/)
+
+### Trivy 门禁
+
+首轮每架构 19 条 HIGH，均出自基础镜像自带 npm 的 `tar@7.5.22`。最终每架构 0 条所配置门禁的漏洞、密钥与配置发现。首次和最终的 Trivy 步骤逐字一致，保留同一固定 Action、`HIGH,CRITICAL`、`ignore-unfixed: false`、退出码 1 和三类扫描器。两个构建树均无 Trivy 忽略文件或配置覆盖。修复通过重新物化实验运行镜像文件系统移除了 npm/Yarn 工具及缓存，保留实际运行依赖。最终 Trivy 用 0.70.0 及 DB schema 2，JSON `ArtifactName` 与各原 manifest digest 一致。 [首轮 Run](https://github.com/wstxwd007/dns-query-ui/actions/runs/47538508541) · [最终 AMD64 报告](https://github.com/wstxwd007/dns-query-ui/actions/runs/47539103926/artifacts/15940816902) · [最终 ARM64 报告](https://github.com/wstxwd007/dns-query-ui/actions/runs/47539103926/artifacts/15940279373)
+
+### 三浏览器与既有通知设置缺陷
+
+Playwright 1.65.2 通过仅转发 TCP 的回环连接访问最终 AMD64 容器。Chromium、Firefox、WebKit 在 1440 明亮、768 暗色和 390 暗色的 9 组中均通过日志筛选、第二页、详情打开关闭及筛选保留检查，页面无非预期横向溢出。每引擎、每档 20 组成对测量。下表时间从 HTTP 响应结束到可观测的 DOM 行更新完成，包含测试轮询调度，可与资源计时的 HTTP 部分分开观察。
+
+| 浏览器 | 行数 | J2 DOM P50/P95 ms | EM DOM P50/P95 ms | EM DOM 节点 |
+|---|---:|---:|---:|---:|
+| chromium 159.0.8154.6 | 100 | 97.95 / 165.50 | 92.60 / 138.80 | 4699 |
+| chromium 159.0.8154.6 | 500 | 506.40 / 630.40 | 516.00 / 625.50 | 18105 |
+| firefox 159.0 | 100 | 119.50 / 179.00 | 118.00 / 170.00 | 4867 |
+| firefox 159.0 | 500 | 605.00 / 900.00 | 584.00 / 790.00 | 18441 |
+| webkit 27.2 | 100 | 118.50 / 154.00 | 122.50 / 180.00 | 4867 |
+| webkit 27.2 | 500 | 810.00 / 1078.00 | 856.50 / 1045.00 | 18441 |
+
+直接进入通知设置，延迟实际 `/api/notifications` 响应 350 ms，三引擎均在 J2 和 EM 上复现对空对象读取 `channels` 的异常。两版本的 `src/components/Settings.svelte` 完全相同。建议在设置表单依赖数据就绪前使用加载或失败重试状态，并补直达场景回归。本次仅记录。WebKit 100 行 DOM P95 从 154 ms 到 180 ms，应在专用安静环境复测，其他引擎和档位见表。
+
+### HTTP 成对性能与业务结果
+
+Debian WSL 上使用同一份合成 100,000 行输入，热库 96,191 行，归档 3,809 行。以冻结 AMD64 的原始 Config ID 运行 EM。J2 对照为 `2d588439767de3567b906b15d5dc2adf33e8e2e0` 的完整源码和提交内 UI 资产，运行于同一 Node/Alpine 环境，锁文件与 EM 一致。本机未取得生产 J2 Config ID，源码对照不会冒充该镜像。应用冷缓存用独立 dashboard 键与 Behavior refresh，热缓存要求真实 HIT。测试未清空宿主 OS 页缓存。三轮每档各 20 对、交替 AB/BA，两次预热，全部记录实际状态、字节数与业务投影摘要。
+
+| 请求 | J2 P50/P95 ms | EM P50/P95 ms | P95 变化 | 业务投影完全一致 |
+|---|---:|---:|---:|---:|
+| health | 2.71 / 4.42 | 2.83 / 4.26 | -3.62% | 60/60 |
+| query-hot-100 | 126.00 / 158.19 | 125.89 / 175.05 | +10.66% | 60/60 |
+| query-hot-500 | 151.73 / 260.94 | 150.35 / 217.16 | -16.78% | 60/60 |
+| query-archive-100 | 139.09 / 200.58 | 135.54 / 192.93 | -3.81% | 29/60 |
+| dashboard-cold | 343.73 / 511.51 | 357.21 / 515.89 | +0.86% | 60/60 |
+| dashboard-warm | 3.51 / 5.38 | 3.56 / 4.35 | -19.14% | 60/60 |
+| behavior-cold | 275.89 / 359.95 | 275.68 / 337.14 | -6.34% | 60/60 |
+| behavior-warm | 3.52 / 5.25 | 3.59 / 4.07 | -22.48% | 60/60 |
+
+归档投影的顺序差异另做 20 对复核。两版本的记录成员、时间序列、统计及分页元数据 20/20 一致，变化仅出现在相同时间戳内的返回顺序。现有排序对时间并列没有第二排序键，本次保留该行为。热库 100 行在三轮合并观察到 P95 +10.66%。浏览器与恢复任务结束后再做 40 对，热库 100 行的 P50/P95 为 J2 98.78/113.73 ms、EM 100.13/122.27 ms，P95 +7.50%。同批冷 Behavior 40 对的 P50/P95 为 J2 240.49/331.99 ms、EM 242.12/316.66 ms，P95 −4.62%。两场景业务投影皆为 40/40 一致。
+
+首轮串行 dashboard 各采集 207 个 Worker stage。J2 与 EM 的队列 P50/P95 都为 0/0 ms，执行 P50/P95 分别为 20/78 ms 和 19/79 ms。Node 峰值 RSS 为 358080/360848 KiB，采样后容器内存为 94.59/93.92 MiB，CPU 瞬时读数为 0.02%/0.00%。这些资源数值仅对应本地当前测量。真实 NAS 的 I/O、资源峰值与延迟仍待运行。
+
+### QNAP 与交付
+
+一次性包 `EM-2-QNAP-Closeout-47539103926.zip` 的 SHA256 为 `ece81c472abca72ea5d43e671ca8776aa43d22817468c9b1d5b6e8cfe1ac7abe`。与原始 OCI ZIP 分开传送，操作员在 QNAP 输入既有冷备目录及原 SHA256 清单。工具使用持久化私有目录，默认 4 GiB 展开限制和按实际大小计算的可用空间校验。验收从原 archive 及 manifest 导入，核对 Config ID，以断网隔离容器查询、合成写入、SIGTERM、重启，随后用原 J2 精确镜像验证。 [QNAP 使用说明](closeout/README.zh-CN.md)
+
+Debian 合成演练已从独立 tar 验证 SHA256，实际走完 EM 冷备恢复、查询、合成写入、两次安全退出和重启读取。错误 SHA 和过小预算均拒绝，原 tar 再核验通过。因本机无原 J2 镜像，按设计返回退出码 3 并显示 `EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT`。真实 QNAP、2.1 GB 冷备和原 J2 精确镜像回滚均为 **PENDING**，等待操作员在 NAS 执行。 [机器可读复核摘要](closeout-evidence.json)
