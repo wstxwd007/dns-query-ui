@@ -6,19 +6,18 @@ const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8'
 
 test('remote or local logo replaces, rather than overlays, the category fallback after loading', () => {
   const svelte = read('src/components/ui/RemoteIcon.svelte');
-  assert.match(svelte, /let loadedSrc=\$state<string\|null>\(null\)/);
-  assert.match(svelte, /const imageReady=\$derived\(Boolean\(firstSrc\) && loadedSrc===firstSrc\)/);
+
+  assert.match(svelte, /const imageReady = \$derived\(Boolean\(image\) && loadedSrc === image\)/);
   assert.match(svelte, /\{#if !imageReady\}[\s\S]*?remote-icon-category-fallback[\s\S]*?service-brand-fallback[\s\S]*?\{\/if\}/);
-  assert.match(svelte, /onload=\{onImageLoad\}/);
-  assert.match(svelte, /loadedSrc=firstSrc/);
+  assert.match(svelte, /onload=\{\(\) => loadedSrc = image \|\| null\}/);
 });
 
 test('remote image error retains the existing local fallback chain and ends on category fallback', () => {
   const svelte = read('src/components/ui/RemoteIcon.svelte');
-  assert.match(svelte, /loadedSrc=null;[\s\S]*?const img=event\.currentTarget/);
-  assert.match(svelte, /img\.dataset\.fallback='1';img\.src=secondSrc/);
-  assert.match(svelte, /else img\.hidden=true/);
-  assert.match(svelte, /\{#key firstSrc\}/);
+  assert.match(svelte, /if \(key === firstSrc && secondSrc && secondSrc !== key\) failedSrc = key/);
+  assert.match(svelte, /failedSrc === firstSrc \? secondSrc : firstSrc/);
+  assert.match(svelte, /else resolved = null/);
+  assert.match(svelte, /\{#key key\}/);
 });
 
 test('image is geometrically centered in 38px desktop and 34px mobile shells, regardless of the theme img rule', () => {

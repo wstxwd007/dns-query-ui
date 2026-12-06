@@ -47,10 +47,10 @@ test('DQI attribution and evidence inspector mask identified and candidate servi
   assert.equal((behavior.match(/<DqiAttribution [^>]*\{privacy\} \/>/g) || []).length, 2);
 });
 
-test('single-layer remote icon fallback and server behavior remain unchanged', () => {
+test('single-layer remote icon and privacy fallbacks stay in place', () => {
   const remote = source('src/components/ui/RemoteIcon.svelte');
   assert.match(remote, /\{#if !imageReady\}/);
-  assert.match(remote, /\{#key firstSrc\}/);
+  assert.match(remote, /\{#key key\}/);
   assert.match(source('src/components/Logs.svelte'), /<DqiLogDisplay descriptor=\{item\.serviceDisplay\} display=\{item\.dqiDisplay\} \{privacy\}\/>/);
   assert.match(source('src/components/LogCard.svelte'), /<DqiLogDisplay descriptor=\{item\.serviceDisplay\} display=\{item\.dqiDisplay\} \{privacy\}\/>/);
   const display=source('src/components/ui/DqiLogDisplay.svelte');

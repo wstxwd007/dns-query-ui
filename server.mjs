@@ -3667,8 +3667,14 @@ export function createAppServer(options = {}) {
       if (request.method === "GET" && requestUrl.pathname.startsWith("/api/dqi/unified/icon/")) {
         const slug=requestUrl.pathname.slice("/api/dqi/unified/icon/".length);
         if(!/^[a-z][a-z0-9-]{0,47}\.png$/.test(slug)){sendJson(response,404,{error:'图标不存在'});return;}
+        const requestedRevision = requestUrl.searchParams.get('v');
+        const current = unifiedCandidate.status().current;
+        if (requestedRevision !== null && requestedRevision !== current?.unifiedId) {
+          sendJson(response, 404, {error:'图标不存在'});
+          return;
+        }
         const image=await unifiedCandidate.getIcon(slug.slice(0,-4),{displayOnly:true});
-        if(!image){sendJson(response,404,{error:'图标不存在'});return;}
+        if(!image || current?.unifiedId !== unifiedCandidate.status().current?.unifiedId){sendJson(response,404,{error:'图标不存在'});return;}
         response.writeHead(200,{'Content-Type':'image/png','Content-Length':image.length,
           'Cache-Control':'private, no-cache, must-revalidate','ETag':`\"${unifiedCandidate.status().current?.iconHashes?.[slug.slice(0,-4)]||''}\"`,'X-Content-Type-Options':'nosniff',
           'Content-Security-Policy':"default-src 'none'"});

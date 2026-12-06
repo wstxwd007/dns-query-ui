@@ -269,7 +269,9 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
   assert.match(behavior, /actualNewDomainRate/);
   assert.match(behavior, /outsideScheduleActual/);
   assert.match(behavior, /不据此判断设备正在被使用/);
-  assert.match(app, /matchMedia\("\(pointer: coarse\), \(hover: none\)"\)/);
+  const viewport = await read("src/lib/viewport.ts");
+  assert.match(viewport, /matchMedia\('\(pointer: coarse\), \(hover: none\)'\)/);
+  assert.match(app, /observeViewport\(/);
   assert.match(app, /dataset\.pointer/);
   assert.match(uiPreferences, /interactionMode: InteractionMode/);
   assert.match(uiPreferences, /normalizeUiPreferences/);
@@ -651,7 +653,8 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
   assert.match(styles, /\.sidebar-links button\.active[^}]+rgba\(56, 153, 237, \.16\)/);
   assert.doesNotMatch(styles, /\.sidebar-links button\.active[^}]+linear-gradient/);
   assert.match(styles, /\.sidebar-collapse[\s\S]+position: absolute[\s\S]+right: -14px[\s\S]+width: 28px/);
-  assert.match(styles, /\.nav-collapsed \.desktop-sidebar \{ width: 80px/);
+  assert.match(styles, /\.nav-collapsed \.desktop-sidebar \{ width: var\(--rail-compact-width\)/);
+  assert.match(await read("src/design-system.css"), /--rail-compact-width:80px/);
   assert.match(styles, /\.nav-collapsed \.sidebar-collapse \{[^}]+right: 7px;[^}]+width: 24px/);
   assert.match(styles, /\.nav-collapsed \.sidebar-links button \{ gap: 0; \}/);
   assert.match(styles, /\.nav-collapsed \.submenu-chevron \{ display: none; margin-left: 0; \}/);

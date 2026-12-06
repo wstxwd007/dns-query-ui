@@ -1,6 +1,7 @@
 <script lang="ts">
   import {refreshIconRevision} from "./lib/icon-revision";
   import { onMount } from "svelte";
+  import {initialViewport, observeViewport} from "./lib/viewport";
   import { api, apiWithTimeout } from "./lib/api";
   import Dashboard from "./components/Dashboard.svelte";
   import Behavior from "./components/Behavior.svelte";
@@ -39,7 +40,9 @@
   let openSubmenu = $state<"" | "maintenance" | "settings">("");
   let bottomSubmenu = $state<"" | "maintenance" | "settings">("");
   let drawerOpen = $state(false);
-  let sidebarCollapsed = $state(false);
+  let viewport = $state(initialViewport);
+  let sidebarPreference = $state<boolean | null>(null);
+  const sidebarCollapsed = $derived(sidebarPreference ?? viewport.compactRail);
   let connection = $state("checking");
   let theme = $state<"system" | "light" | "dark">("system");
   let settingsDirty = $state(false);
@@ -55,7 +58,7 @@
   let inputFocused = $state(false);
   let healthTimer: ReturnType<typeof setInterval> | null = null;
   let maintenancePreloadTimer: ReturnType<typeof setTimeout> | null = null;
-  let pointerMedia: MediaQueryList | null = null;
+
   let historyReady = false;
 
   let uiPreferences = $state<UiPreferences>({ ...defaultUiPreferences });
@@ -102,10 +105,7 @@
     if (persist) localStorage.setItem("dns-query-ui-preferences", JSON.stringify(uiPreferences));
     document.documentElement.dataset.density = uiPreferences.density;
     document.documentElement.dataset.interaction = uiPreferences.interactionMode;
-    if (window.innerWidth >= 701 && window.innerWidth <= 1180 && (
-      uiPreferences.interactionMode === "touch"
-      || (uiPreferences.interactionMode === "auto" && pointerMedia?.matches)
-    )) sidebarCollapsed = true;
+
     if (historyReady) syncHealthTimer();
   }
 
@@ -120,8 +120,8 @@
     applyTheme(theme === "system" ? "light" : theme === "light" ? "dark" : "system");
   }
   function toggleSidebar() {
-    sidebarCollapsed = !sidebarCollapsed;
-    localStorage.setItem("dns-query-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+    sidebarPreference = !sidebarCollapsed;
+    localStorage.setItem("dns-query-sidebar-collapsed", sidebarPreference ? "1" : "0");
   }
   function openDrawer() {
     if (drawerOpen) return;
@@ -427,16 +427,12 @@
     const checkOnFocus = () => { void checkVersion(); };
     window.addEventListener("focus", checkOnFocus);
     window.addEventListener("online", checkOnFocus);
-    pointerMedia = window.matchMedia("(pointer: coarse), (hover: none)");
-    const syncPointer = () => {
-      document.documentElement.dataset.pointer = pointerMedia?.matches ? "coarse" : "fine";
-      if (window.innerWidth >= 701 && window.innerWidth <= 1180 && (
-        uiPreferences.interactionMode === "touch"
-        || (uiPreferences.interactionMode === "auto" && pointerMedia?.matches)
-      )) sidebarCollapsed = true;
-    };
-    pointerMedia.addEventListener("change", syncPointer);
-    syncPointer();
+    const stopViewport = observeViewport(next => {
+      viewport = next;
+      document.documentElement.dataset.pointer = next.pointer;
+      document.documentElement.dataset.orientation = next.landscape ? "landscape" : "portrait";
+      if (!next.narrow) bottomNavHidden = false;
+    });
     const savedTheme = localStorage.getItem("dns-query-theme");
     applyTheme(savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system");
     try {
@@ -446,7 +442,7 @@
       applyUiPreferences(defaultUiPreferences, false);
     }
     const savedSidebar = localStorage.getItem("dns-query-sidebar-collapsed");
-    sidebarCollapsed = savedSidebar === null ? window.innerWidth < 1280 : savedSidebar === "1";
+    sidebarPreference = savedSidebar === null ? null : savedSidebar === "1";
     const savedDashboardRange = localStorage.getItem("dns-query-dashboard-range");
     const savedBehaviorWindow = localStorage.getItem("dns-query-behavior-window");
     if (["6h", "24h", "3d", "7d"].includes(savedBehaviorWindow || "")) behaviorViewState.selectedWindow = String(savedBehaviorWindow);
@@ -473,7 +469,7 @@
     let lastScrollY = window.scrollY;
     let scrollDistance = 0;
     const handleScroll = () => {
-      if (uiPreferences.bottomNav !== "auto" || window.innerWidth > 700) return;
+      if (uiPreferences.bottomNav !== "auto" || !viewport.narrow) return;
       const nextY = Math.max(0, window.scrollY);
       const delta = nextY - lastScrollY;
       if (nextY <= 12) {
@@ -504,7 +500,7 @@
       window.removeEventListener("popstate", restoreHistory);
       window.removeEventListener("focus", checkOnFocus);
       window.removeEventListener("online", checkOnFocus);
-      pointerMedia?.removeEventListener("change", syncPointer);
+      stopViewport();
       window.removeEventListener("scroll", handleScroll);
       document.removeEventListener("focusin", syncFocus);
       document.removeEventListener("focusout", handleFocusOut);
@@ -618,6 +614,7 @@
       {/if}
       {#if view === "dashboard"}<Dashboard
         {privacy}
+        narrow={viewport.narrow}
         selectedRange={dashboardRange}
         refreshToken={dashboardRefreshToken}
         onOpenLogs={(filters) => openLogs(filters, "dashboard")}
@@ -631,7 +628,7 @@
         onOpenLogs={(filters) => openLogs(filters, "behavior")}
         onOpenSettings={openSettings}
       />
-      {:else if view === "logs"}{#key logRequestKey}<Logs bind:this={logsComponent} {privacy} initialFilters={logFilters} source={logSource} onBack={backFromLogs} rememberFilters={uiPreferences.rememberFilters} refreshToken={logsRefreshToken} />{/key}
+      {:else if view === "logs"}{#key logRequestKey}<Logs bind:this={logsComponent} stacked={viewport.stackedLogs} {privacy} initialFilters={logFilters} source={logSource} onBack={backFromLogs} rememberFilters={uiPreferences.rememberFilters} refreshToken={logsRefreshToken} />{/key}
       {:else if view === "maintenance"}<Maintenance
         {privacy}
         onOpenLogs={(filters) => openLogs(filters, "maintenance")}

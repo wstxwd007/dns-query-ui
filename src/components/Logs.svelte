@@ -2,7 +2,8 @@
   import DqiLogDisplay from "./ui/DqiLogDisplay.svelte";
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import {createLogWindow} from "../lib/log-window.svelte";
   import { api, diagnosticLabels, diagnosticOrder, latency, localTime, number } from "../lib/api";
   import { clientLabel, displayAnswer, displayDomain, maskIp } from "../lib/privacy";
   import { beijingInputToIso, toBeijingInput } from "../lib/time";
@@ -11,13 +12,14 @@
   } from "../lib/navigation";
   import LogCard from "./LogCard.svelte";
 
-  let { initialFilters = {}, source = "", onBack = () => {}, privacy = false, rememberFilters = true, refreshToken = 0 }: {
+  let { initialFilters = {}, source = "", onBack = () => {}, privacy = false, rememberFilters = true, refreshToken = 0, stacked = false }: {
     initialFilters?: Record<string, any>;
     source?: "" | "dashboard" | "behavior" | "maintenance";
     onBack?: () => void;
     privacy?: boolean;
     rememberFilters?: boolean;
     refreshToken?: number;
+    stacked?: boolean;
   } = $props();
   const filterStorageKey = "dns-query-log-filters";
   const updateFilterKey = "dnsQueryUiUpdateFilters";
@@ -48,7 +50,26 @@
     ...rememberedFilters()
   });
   let filters = $state(createDefaults());
-  let result: any = $state(null);
+  let result: any = $state.raw(null);
+  const emptyRows: any[] = [];
+  const rows = $derived((result?.rows ?? emptyRows) as any[]);
+  const rowWindow = createLogWindow(() => rows, () => stacked);
+  const visibleRows = $derived(rows.slice(rowWindow.range.start, rowWindow.range.end));
+  let expandedAnswers = $state.raw(new Set<string>());
+  let detailsTrigger: HTMLElement | null = null;
+  const answerKey = (item: any) => String(item.id) + ":" + String(item.time);
+  function toggleAnswer(item: any) {
+    const key = answerKey(item);
+    const next = new Set(expandedAnswers);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    expandedAnswers = next;
+  }
+  function navigateRow(event: KeyboardEvent, index: number) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    void rowWindow.focus(index + (event.key === "ArrowDown" ? 1 : -1));
+  }
   let incidentResult: any = $state(null);
   let resultMode: "events" | "raw" = $state("raw");
   let loading = $state(false);
@@ -112,7 +133,13 @@
         : [await api<any>("/api/query", { method: "POST", body: JSON.stringify(payload) }, controller.signal), null];
       if (id === requestId) {
         if (resultMode === "events") incidentResult = nextIncidents;
-        else result = next;
+        else {
+          result = next;
+          if (expandedAnswers.size) expandedAnswers = new Set(
+            (next?.rows ?? []).map(answerKey).filter((key: string) => expandedAnswers.has(key))
+          );
+          void tick().then(rowWindow.schedule);
+        }
         pageInput = String((resultMode === "events" ? nextIncidents?.pagination?.page : next?.pagination?.page) || filters.page || 1);
         rowIpInfo = {};
         if (resultMode === "raw" && !privacy) void loadVisibleIpInfo(next?.rows || [], id);
@@ -205,7 +232,10 @@
     apply();
   }
   function openDetail(item: any) {
-    if (!detail) pushLayerHistory("logs", "log-detail");
+    if (!detail) {
+      pushLayerHistory("logs", "log-detail");
+      detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     detail = {
       item, raw: null, error: "", showRaw: false, message: "", context: null, contextLoading: false,
       ipInfo: null, ipInfoLoading: false, ipInfoError: ""
@@ -216,6 +246,9 @@
   function clearDetail() {
     detail = null;
     detailLoading = false;
+    const trigger = detailsTrigger;
+    detailsTrigger = null;
+    if (trigger?.isConnected) void tick().then(() => trigger.focus({preventScroll: true}));
   }
   function closeDetail() {
     if (!requestLayerBack("log-detail")) clearDetail();
@@ -512,12 +545,19 @@
 
     <article class="panel results">
       <div class="panel-title"><div><h2>查询结果</h2><p>匹配 {number(result.stats.total)} 条，第 {filters.page} 页</p></div>{#if loading}<span class="inline-loading">更新中</span>{/if}</div>
+      <div class="log-window-tools">
+        <button class="text-button" onclick={rowWindow.toggleAll} aria-pressed={rowWindow.showAll}>{rowWindow.showAll ? "按视口显示" : "显示本页全部"}</button>
+      </div>
+      {#if !stacked}
       <div class="desktop-table">
-        <table>
+        <table class="log-window-table" aria-rowcount={rows.length + 1}>
+          <colgroup><col class="log-time"/><col class="log-client"/><col class="log-name"/><col class="log-diagnostic"/><col class="log-response"/><col class="log-answer"/><col class="log-action"/></colgroup>
           <thead><tr><th>时间</th><th>客户端</th><th>域名</th><th>分类</th><th>响应</th><th>应答</th><th></th></tr></thead>
-          <tbody>
-            {#each result.rows as item}
-              <tr>
+          <tbody use:rowWindow.mountList>
+            {#if rowWindow.range.before > 0}<tr aria-hidden="true" class="log-window-spacer"><td colspan="7" style:height={rowWindow.range.before + "px"}></td></tr>{/if}
+            {#each visibleRows as item, localIndex (rowWindow.keyFor(item.id, rowWindow.range.start + localIndex))}
+              {@const rowIndex = rowWindow.range.start + localIndex}
+              <tr data-log-index={rowIndex} aria-rowindex={rowIndex + 2} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
                 <td>{localTime(item.time)}</td>
                 <td>{clientLabel(item, privacy)}</td>
                 <td><DqiLogDisplay descriptor={item.serviceDisplay} display={item.dqiDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
@@ -529,15 +569,29 @@
                   {/if}
                 </td>
                 <td class="answer-cell"><span class="answer-preview">{displayAnswer(item.answer, privacy)}</span>{#if rowLocation(item)}<small class="answer-location">{rowLocation(item)}</small>{/if}</td>
-                <td><button class="text-button" onclick={() => openDetail(item)}>详情</button></td>
+                <td><button class="text-button" onclick={() => openDetail(item)} onkeydown={(event) => navigateRow(event, rowIndex)}>详情</button></td>
               </tr>
             {:else}<tr><td colspan="7" class="empty">没有匹配日志</td></tr>{/each}
+            {#if rowWindow.range.after > 0}<tr aria-hidden="true" class="log-window-spacer"><td colspan="7" style:height={rowWindow.range.after + "px"}></td></tr>{/if}
           </tbody>
         </table>
       </div>
+      {:else}
       <div class="mobile-cards">
-        {#each result.rows as item}<LogCard {item} {privacy} location={rowLocation(item)} onDetail={openDetail} />{:else}<div class="empty">没有匹配日志</div>{/each}
+        <div class="log-window-list" use:rowWindow.mountList>
+          <div aria-hidden="true" style:height={rowWindow.range.before + "px"}></div>
+          {#each visibleRows as item, localIndex (rowWindow.keyFor(item.id, rowWindow.range.start + localIndex))}
+            {@const rowIndex = rowWindow.range.start + localIndex}
+            <div class="log-window-card" data-log-index={rowIndex} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
+              <LogCard {item} {privacy} location={rowLocation(item)} onDetail={openDetail}
+                answerExpanded={expandedAnswers.has(answerKey(item))} onToggleAnswer={() => toggleAnswer(item)}
+                onRowKeyDown={(event) => navigateRow(event, rowIndex)} />
+            </div>
+          {:else}<div class="empty">没有匹配日志</div>{/each}
+          <div aria-hidden="true" style:height={rowWindow.range.after + "px"}></div>
+        </div>
       </div>
+      {/if}
       <div class="pagination">
         <button class="page-skip" disabled={filters.page <= 1 || loading} onclick={() => page(-5)} aria-label="向前跳转五页">前5页</button>
         <button disabled={filters.page <= 1 || loading} onclick={() => page(-1)}>上一页</button>

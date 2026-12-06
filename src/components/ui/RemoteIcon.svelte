@@ -1,5 +1,7 @@
 <script lang="ts">
   import {iconRevision} from "../../lib/icon-revision";
+  import {acquireLogo} from "../../lib/logo-resource";
+  import {whenNear} from "../../lib/near-viewport";
   let { iconKey, localSlug = null, fallback = '?', preferLocal = false, fallbackKind = null }: {
     iconKey?: string|null; localSlug?:string|null; fallback?:string;
     preferLocal?:boolean; fallbackKind?:string|null;
@@ -12,18 +14,41 @@
   const kind=$derived(['maps','shopping','video','social','music','gaming','cloud','general'].includes(fallbackKind||'') ? fallbackKind : null);
   // A category glyph is a loading/error fallback, never a layer behind a
   // successfully decoded (often transparent) SVG/PNG logo.
-  let loadedSrc=$state<string|null>(null);
-  const imageReady=$derived(Boolean(firstSrc) && loadedSrc===firstSrc);
-  function onImageLoad() { loadedSrc=firstSrc; }
-  function onImageError(event:Event) {
-    loadedSrc=null;
-    const img=event.currentTarget as HTMLImageElement;
-    if(secondSrc && img.dataset.fallback!=='1') {
-      img.dataset.fallback='1';img.src=secondSrc;
-    } else img.hidden=true;
+  let near = $state(false);
+  let failedSrc = $state<string | null>(null);
+  let resolved = $state<{key: string; url: string} | null>(null);
+  let loadedSrc = $state<string | null>(null);
+  const source = $derived(failedSrc === firstSrc ? secondSrc : firstSrc);
+  const image = $derived(resolved?.key === source ? resolved?.url : null);
+  const imageReady = $derived(Boolean(image) && loadedSrc === image);
+
+  function onImageError(key: string) {
+    loadedSrc = null;
+    if (key === firstSrc && secondSrc && secondSrc !== key) failedSrc = key;
+    else resolved = null;
   }
+
+  $effect(() => {
+    const key = source;
+    if (!near || !key) return;
+    const shared = acquireLogo(key);
+    if (!shared) {
+      resolved = {key, url: key};
+      return;
+    }
+    let current = true;
+    void shared.image.then(url => {
+      if (!current) return;
+      if (url) resolved = {key, url};
+      else onImageError(key);
+    });
+    return () => {
+      current = false;
+      shared.release();
+    };
+  });
 </script>
-<span class="remote-icon-container" aria-hidden="true">
+<span class="remote-icon-container" aria-hidden="true" use:whenNear={() => near = true}>
   {#if !imageReady}
     {#if kind}
     <svg class="remote-icon-category-fallback" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -49,7 +74,8 @@
       <span class="service-brand-fallback">{fallback}</span>
     {/if}
   {/if}
-  {#if firstSrc}
-    {#key firstSrc}<img class="remote-icon-image" src={firstSrc} alt="" width="28" height="28" loading="lazy" decoding="async" onload={onImageLoad} onerror={onImageError}/>{/key}
+  {#if image && source}
+    {@const key = source}
+    {#key key}<img class="remote-icon-image" src={image} alt="" width="28" height="28" loading="lazy" decoding="async" onload={() => loadedSrc = image || null} onerror={() => onImageError(key)}/>{/key}
   {/if}
 </span>

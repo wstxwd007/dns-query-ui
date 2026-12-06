@@ -185,7 +185,7 @@ html,body{background:var(--co-bg);color:var(--co-ink)}
   .ui-page-heading{padding-bottom:11px;margin-bottom:13px}
   .ui-page-heading h1{font-size:22px}
   .ui-page-heading p{font-size:11px}
-  .dashboard-page .bar-chart{height:168px}
+  .dashboard-page .chart-panel{--trend-height:168px}
   .dashboard-page .bar-column{grid-template-rows:minmax(0,1fr) 25px}
   .dashboard-pulse{padding:13px}
   .dashboard-pulse-flow{height:82px}
