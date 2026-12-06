@@ -131,6 +131,7 @@ efe82e9cad8e4976b3d7c37dd7be3483b8632139f5f8d052deb81b4459dc643b  docs/dqi-r32/s
 ccdc98fe8724bbd5201a7c92c5e45badfa76e4c578df989e8c2136716305e0ef  docs/em/acceptance-em4-r1-qnap.zh-CN.md
 3cb6fdd04c21cecc93d607a11a9b63b54cbfb7666cb346f8253ea5b5d9550c12  docs/em/acceptance-em4-r1.zh-CN.md
 66d355214a8fc88e0fab944ff785cffbf42b1a4919b649a9743cd9a7d4110b45  docs/em/acceptance-em4-r2.zh-CN.md
+e937360d61e02ebe0a15390386104fc077723cb565644b90222ff680243e6f6c  docs/em/acceptance-em4-r3.zh-CN.md
 26de90f7525bcf788601d8206372bbdf5451ca493e1e64505a9e1ec730b49a9a  docs/em/acceptance-em4.zh-CN.md
 c84e53b094551c7c265f4d013c984d8d0c58509cfa2cb9ba486b380c2600a5fd  docs/em/acceptance.zh-CN.md
 13c11525f9940e7ac6f2c868ea41c459ec845037a475314f9331aad1f0c36535  docs/em/baseline.json
@@ -149,6 +150,7 @@ cb03b82da30bf157d8ac3e6966a7d7565c3cdd4816135515614738347deb169b  docs/em/em4-ev
 48d40cf8016b7c43ef234979804a15c7c1bf0c19fc4f266c7a808b6d60e98f33  docs/em/em4-r1-qnap-evidence.json
 8a952813ca425880ae9b85862fffb882c6d478a6d1e3ac3fb62ef4bf5fd8ed1c  docs/em/em4-r1-qnap-ssh.zh-CN.md
 62da64e4ae68c4aecdb4ca01312e12988301d1615eca5e6f2ad1429379dcecb9  docs/em/em4-r2-evidence.json
+90aba6338ca811572a22523fa964646190605450273221e09ddc8625242fb9f7  docs/em/em4-r3-evidence.json
 26306f62a44eb35bfdbcae877eb9eb0fdc5c576cbc2bdea58fc3a910b8632a05  docs/em/image-identity.json
 ba84728ed8b6a7aea34dc30506fbec6d77a077aaabdacc33834e66f1eb2fc69b  docs/em/performance-ab.json
 06593b3e09f6fd136dbe7b13e8ca0c510c9f9e508c9f0919aca6356c7aa3662f  docs/em/reference-map.md
