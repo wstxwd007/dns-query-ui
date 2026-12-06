@@ -1,0 +1,385 @@
+{
+  "remote": {
+    "pr": {
+      "headRefName": "engineering/em-0-2",
+      "headRefOid": "3abd6839f19f72854303f46e528f3f0d971daf1c",
+      "isDraft": true,
+      "mergedAt": null,
+      "state": "OPEN",
+      "url": "https://github.com/wstxwd007/dns-query-ui/pull/15"
+    },
+    "run": 47629097661,
+    "jobs": {
+      "web": {
+        "id": 146017243245,
+        "result": "PASS",
+        "checks": [
+          "Verify code and build shared public assets once"
+        ]
+      },
+      "arm64": {
+        "id": 146017647747,
+        "result": "PASS",
+        "checks": [
+          "Build native OCI image once",
+          "Trivy gate on the loaded manifest",
+          "Smoke test and restore the exact digest"
+        ]
+      },
+      "amd64": {
+        "id": 146017647878,
+        "result": "PASS",
+        "checks": [
+          "Build native OCI image once",
+          "Trivy gate on the loaded manifest",
+          "Smoke test and restore the exact digest"
+        ]
+      },
+      "index": {
+        "id": 146018200643,
+        "result": "PASS",
+        "checks": [
+          "Bind native artifacts to this source and run",
+          "Verify and assemble the two-platform OCI index"
+        ]
+      }
+    },
+    "source": {
+      "sha": "3abd6839f19f72854303f46e528f3f0d971daf1c",
+      "tree": "420cab56bcbe51abd0b3c1f749b6aeae1fec9120"
+    },
+    "artifacts": {
+      "native-amd64-1": {
+        "name": "native-amd64-1",
+        "id": 15979570333,
+        "digest": "sha256:fd74141e603b013da8324204c6f2c2360ec33f0ba0be9f984e2b4700d5105d7c",
+        "expires_at": "2026-12-07T08:43:49Z",
+        "expired": false
+      },
+      "native-arm64-1": {
+        "name": "native-arm64-1",
+        "id": 15978898111,
+        "digest": "sha256:67fc55ef1d6d6315bdc6e3b30375402dd2cf040a81652c64caba0692014638cc",
+        "expires_at": "2026-12-07T08:43:55Z",
+        "expired": false
+      },
+      "evidence-amd64-1": {
+        "name": "evidence-amd64-1",
+        "id": 15978843292,
+        "digest": "sha256:62669d87d3dd085261ee8366265d782ed63de57fd5536aa6ea9216c9d06dc0a4",
+        "expires_at": "2027-03-06T08:40:28Z",
+        "expired": false
+      },
+      "em-web-1": {
+        "name": "em-web-1",
+        "id": 15978827614,
+        "digest": "sha256:f55d8d922843c95c4e4b86981f80ee9dfe0fc361db8924329925afea58000fab",
+        "expires_at": "2026-12-07T08:41:54Z",
+        "expired": false
+      },
+      "evidence-arm64-1": {
+        "name": "evidence-arm64-1",
+        "id": 15978808230,
+        "digest": "sha256:9525b03862fe7dc6214946fc33706131af244d5eed6c46ddd74b25cf041aeb8b",
+        "expires_at": "2027-03-06T08:40:28Z",
+        "expired": false
+      },
+      "em-image-identity-1": {
+        "name": "em-image-identity-1",
+        "id": 15978753645,
+        "digest": "sha256:bf3663c38daac7982b68cd03b47e98ecb9c88aeb64c5562cd3556726e5d0aa27",
+        "expires_at": "2027-03-06T08:40:28Z",
+        "expired": false
+      },
+      "em-oci-index-1": {
+        "name": "em-oci-index-1",
+        "id": 15978608716,
+        "digest": "sha256:3421e8a0aadd99bc4b4e46aefe302116a98749e29db39ca23d913eb298c4e12f",
+        "expires_at": "2026-12-07T08:44:17Z",
+        "expired": false
+      }
+    }
+  },
+  "oci": {
+    "index": "sha256:0e81425b96c9ad880407cb07f54b169051ef5c0f0c87b51d9e04ca8c4de18e5f",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:69e5ef292ec9164837998972b09c2e5f742af08b105bf1ca3cd67ac3b82a2b08",
+        "configId": "sha256:265e74729025e1d2fcc86622f257a8552abec4b6ba62137ab7baef027780625e",
+        "layers": [
+          "sha256:c29c762f7aa50c8d1c14cd02b4a3854546f9113a1186f5f7b3f6ee32ce9ed342",
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+          "sha256:fb8084bdc772debfc1ab564c7c100a5f56bd586a9d122848fea39c275d6c12ef",
+          "sha256:70c7ff1818fedc8025da68110fc92be7d54662c09649b152f7d0afba98c268e5",
+          "sha256:6aaaf8339d681b670aa7c49487fe041f16158993e9f134979bd66ec8304daad0",
+          "sha256:dfc9b431c8a67e1d183aad177c826091eab6ba11097eb3a84a5d7158e9454ccb",
+          "sha256:fd530dab04f391b08e10fb567d6bfca440f8fab1f92dba8079b413986af815fe",
+          "sha256:d33e68662bca38cd1f32f4b17949ba524b083455ca4c7dc7b195b9544183b4d7"
+        ],
+        "diffIds": [
+          "sha256:e6811221db4a6eb58fc936dd2934939a09ea18529f721412f1705c75887b6f60",
+          "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+          "sha256:ee8873c9400141fb1ddbd8044ebb06c73fed64bc3e8832b713782abe7843fd4c",
+          "sha256:e4bd4709a884b80ace3e99dfde2d4a42310e335b7411b6a1e1468b17721df158",
+          "sha256:768dff5c19e457726805d9617c03d649724280a024cedfbcff0c24ab4e3ee758",
+          "sha256:d32242a24cd52d7d4e3592d69944e4c978251be5b943e63521a0b889d964b400",
+          "sha256:3f14436269efc35757ecf66d1eeee2f17bcdb8c1bcf1ddf91a131434058809a5",
+          "sha256:e5c2efe01e36ffd332d471f0c6e84fe977ddbc692d6e3db5e5153bc1b8dc353c"
+        ],
+        "attestation": "sha256:829851de1360733c47fde3415bc904d1d4b9adae6dd1e07d4510aac89cf3cd25",
+        "sbomPackages": 28,
+        "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47629097661/attempts/1",
+        "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+        "resolvedDependencies": [
+          {
+            "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Famd64",
+            "digest": {
+              "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+            }
+          },
+          {
+            "uri": "pkg:docker/node@24-alpine?digest=sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22&platform=linux%2Famd64",
+            "digest": {
+              "sha256": "799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+            }
+          }
+        ],
+        "baseManifest": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+      },
+      "arm64": {
+        "manifest": "sha256:7c99aa3293e2dd42e1bba917966f627ad01b11180ff774f5ea29f65a8d38ebe2",
+        "configId": "sha256:0723100c5bd7fc2f7364ea374cf4a156b6d41672a7cc87d9d2cb762f458065ae",
+        "layers": [
+          "sha256:2088fddfcbf98dc9d02346c22bf49d1f95b2ddbff24a792ce33103ae9eafc6a1",
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+          "sha256:0d232c62aaf75f68fd3e49bb1aee044e2cba4c489e2c0abc670877cc3ff6de10",
+          "sha256:e38c252bded010c93202295bec9cbf3990255ceb71c6bd1e104caa0a4b44eab4",
+          "sha256:9700a8b6121420cd45014a7ebcc659d17d9919edb2716ad4f40a78677ad906f7",
+          "sha256:50a91eb532f8ffbd2646ad8d3ad5846eb9000e382c1fb896092cfda8d5665110",
+          "sha256:cc726b0c360922ded13407266de05065e3141c266f2001b44cab07ea5d56c7ce",
+          "sha256:ce48297d35c191a720f9246637c268d22445d418321d871e6f47eeba80b9d1dc"
+        ],
+        "diffIds": [
+          "sha256:972aa81ce3d12235b27aae5e4be396139b0a2a0bc2ef7957e743d2a5adb1ade2",
+          "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+          "sha256:f68d9a2b54e5f75bb19915091c052210b77c6fa22bebf9b62cdd743a02635696",
+          "sha256:708d0981ea705921d258d470ffd4ae87639d086e6a9c6831dcbe05c41596ed3c",
+          "sha256:f235f8d5f2b309f239749d6fc12123937aa34815d290f62759e53204d48505fd",
+          "sha256:533f5d73bab13685fbb6570279fc40f8df74936b6d9fb1909c425772bb9e9af0",
+          "sha256:4f63f3a16a9f2d9c8cae66a8477120d6881be79614aeaba5b98ab33fb5ea409a",
+          "sha256:6cc1c34ced6c1d7b76584466dd708a63f5897707e132a83062ed28a35d3a62f6"
+        ],
+        "attestation": "sha256:93f850ab8e91eb3ebf04edd06aae8308c6e8aa1a1a6f3c60ca7c44fc57717fff",
+        "sbomPackages": 28,
+        "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47629097661/attempts/1",
+        "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+        "resolvedDependencies": [
+          {
+            "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Farm64",
+            "digest": {
+              "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+            }
+          },
+          {
+            "uri": "pkg:docker/node@24-alpine?digest=sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238&platform=linux%2Farm64",
+            "digest": {
+              "sha256": "75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+            }
+          }
+        ],
+        "baseManifest": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+      }
+    },
+    "dockerArchiveSha256": null
+  },
+  "ciScan": {
+    "amd64": {
+      "scan": "PASS",
+      "smoke": "PASS",
+      "manifest": "sha256:69e5ef292ec9164837998972b09c2e5f742af08b105bf1ca3cd67ac3b82a2b08",
+      "findings": {
+        "Vulnerabilities": 0,
+        "Secrets": 0,
+        "Misconfigurations": 0
+      },
+      "scannerDatabase": {
+        "Version": 2,
+        "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+        "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+        "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+      },
+      "smokeLogSha256": "5bf34eb70ea72287c1619382baaba608f058ccc7d3988a153a143f0066e7190c"
+    },
+    "arm64": {
+      "scan": "PASS",
+      "smoke": "PASS",
+      "manifest": "sha256:7c99aa3293e2dd42e1bba917966f627ad01b11180ff774f5ea29f65a8d38ebe2",
+      "findings": {
+        "Vulnerabilities": 0,
+        "Secrets": 0,
+        "Misconfigurations": 0
+      },
+      "scannerDatabase": {
+        "Version": 2,
+        "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+        "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+        "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+      },
+      "smokeLogSha256": "ff0c5544c04072d34e422b7d2ac9ff5c09a64148c2ac078d9d43333717ce893a"
+    }
+  },
+  "qnapKit": {
+    "sha256": "d9197d00da261b40f91e5a4176623cf9a03327a51370d56170c5f45b9b64d1b1",
+    "members": {
+      "em-closeout-oci.py": "7bbfb341f1906a375045c3d43033ba0a93caab71b5773baf69851b4482dcbbd4",
+      "em-qnap-backup.py": "fbb95deeba03a29172e8729e5473698bf1013d259cd0ad798ddbae49c5e6652a",
+      "em-qnap-cleanup.py": "b7a07d3aff8e3d788eed962fffe838ec34a14949d6e1cd91f09c4ae797de8109",
+      "em-qnap-closeout.sh": "f861bd182c1a0b17b43a6669e1b9c5ffad0a2c7b88b78c60d57e303439bacd77",
+      "em-qnap-j4.py": "974da4bdd84690ea6900485fba7cb32d6a1b64fe25321a8e774fffda8b353a33",
+      "em-qnap-perf.mjs": "a88c57ef9c5e26bd783633acf46ddc2e6b77d7f58de170471cfe7afbb29feb4e",
+      "em-qnap-probe.mjs": "3660c6767e1893a8c0156981f3166d18e8513ebd8a1bc2457ed29837b1f3b213",
+      "README.zh-CN.md": "a62b83410722860dcf85d70073a9985017b214f8475b5d6f1451bd04f47f39bd"
+    },
+    "artifact": "15978608716.zip"
+  },
+  "reportCheckpoint": "5b4ae874f32dc2da43ec2dfbf08d0724bff47c51",
+  "reportChanges": [
+    "SOURCE-SHA256SUMS",
+    "docs/em/acceptance-em4-r1.zh-CN.md",
+    "docs/em/em4-r1-evidence.json"
+  ],
+  "previousSamplesVerified": {
+    "frozen.json": "f10adcd4714db2ceb75b85250c89d2138b873feddfdf700fac4412f98e226397",
+    "source.json": "39fe2d0119567f4660a49dae4720c2dbba29ecb4f5d6a929bc082e29b5bf59ca",
+    "final.json": "6cb0698a0b34324429214e969765d716771c7b81642ad815c90f721b4d8a4b13",
+    "browser.json": "5e642fe6e6fb05858609fc8f4e6770baa65ca0cf4e9856115587977d6d7d198c",
+    "browser-recheck.json": "74b9d4a8640721daa529fd1f49b4e3a42051237f44a8f655f2700bc14f19b2f7",
+    "switch.log": "2a28284ba8c07eafba9f8f0d4a1200b89ecdf4eb9ae0c0f1c9c00865b0dcd3f6"
+  },
+  "dqij4": {
+    "artifact": {
+      "digest": "sha256:ab2c4c0eb49dbc3700dddac00c7ed2f190dc8ddf6cddedab931befd9bfa193a5",
+      "expired": false,
+      "expires_at": "2026-12-13T02:10:26Z",
+      "id": 15964778082,
+      "name": "dqi-unified-full-qa",
+      "size_in_bytes": 1642590,
+      "workflow_run": {
+        "head_branch": "feature/joint-j4-trusted-publisher",
+        "head_repository_id": 1438531318,
+        "head_sha": "15c6b2dbb437f648b1ef2753362f3dd1912aab91",
+        "id": 47596748781,
+        "repository_id": 1438531318
+      }
+    },
+    "counts": {
+      "apps": 102,
+      "coreRules": 4310,
+      "candidateEvidence": 469,
+      "manualPromotions": 0,
+      "icons": 108,
+      "displayClaims": 96
+    },
+    "signature": {
+      "unifiedId": "dqi-unified-e630ff389a260dde199b0b39568c42f5eac185d42c561fa3f764a03159ba6785",
+      "publisher": {
+        "authenticated": true,
+        "keyId": "dqi-qa-ephemeral",
+        "sequence": 1,
+        "expiresAt": "2026-12-09T02:10:23.050Z",
+        "expired": false,
+        "scopes": [
+          "display",
+          "icons"
+        ],
+        "securityEligible": false,
+        "guardianEligible": false
+      },
+      "timeCheckedAt": "2026-12-06T12:57:35.313Z"
+    },
+    "scopes": [
+      "display",
+      "icons"
+    ]
+  },
+  "verdict": "REJECT",
+  "gateA": "BLOCKED",
+  "noNasContact": true,
+  "realProductionEvidence": "NOT_COLLECTED",
+  "verifiedAtScope": "independent source and byte verification",
+  "audit": {
+    "logAdmission": {
+      "status": "PASS_STATIC",
+      "maxInFlightPerGeneration": 1,
+      "maxRows": 500,
+      "maxDomainKeyChars": 1024,
+      "maxCachedEntries": 4096
+    },
+    "sharedWorkerAdmission": {
+      "status": "FAIL",
+      "blocking": true,
+      "reason": "Behavior enrichment bypasses the log-only single-flight. No global pending cap or worker-side cancellation of timed-out tasks.",
+      "source": [
+        "dqi-unified-source.mjs:219",
+        "dqi-unified-source.mjs:249",
+        "dqi-unified-source.mjs:450",
+        "dqi-unified-preview-worker.mjs",
+        "server.mjs:4482"
+      ]
+    },
+    "generationIsolation": "PASS_STATIC_NEW_QUERIES",
+    "expiryNewQueries": "PASS_STATIC",
+    "previouslyRenderedOverlayRevocation": "NOT_TESTED_ON_NAS",
+    "firstPagePassiveEnhancement": "ABSENT_STATIC_OPT_IN_5S_REFRESH_ONLY"
+  },
+  "matrix": {
+    "Q01": "PASS",
+    "Q02": "REJECT",
+    "Q03": "PENDING",
+    "Q04": "PENDING",
+    "Q05": "PENDING",
+    "Q06": "PENDING",
+    "Q07": "PENDING",
+    "Q08": "PENDING",
+    "Q09": "PENDING",
+    "Q10": "PENDING",
+    "Q11": "PENDING",
+    "Q12": "PENDING"
+  },
+  "nas": {
+    "gates": {
+      "B": "PENDING",
+      "C": "PENDING",
+      "D": "PENDING",
+      "E": "PENDING",
+      "F": "PENDING",
+      "G": "PENDING",
+      "H": "PENDING"
+    },
+    "http": null,
+    "resources": null,
+    "rollback": null,
+    "productionComparison": null
+  },
+  "suggestedPerformanceThresholds": {
+    "coldExtraP95": "max(offP95*0.15,20ms)",
+    "warmExtraP95Percent": 15,
+    "concurrentExtraP95Percent": 20
+  },
+  "kitAudit": {
+    "main": "em-qnap-closeout.sh OCI_ARTIFACT.zip BACKUP_SHA256SUMS [BACKUP_ROOT] [WORK_PARENT]",
+    "j4Environment": "EM_QNAP_J4_QA_ZIP",
+    "productionNameEnvironment": "EM_QNAP_PRODUCTION_CONTAINER",
+    "savedArtifact": "15978608716.zip",
+    "existingKitUnchanged": true,
+    "performancePerMode": {
+      "rows": 500,
+      "first": 1,
+      "warm": 25,
+      "concurrentGroups": 12,
+      "fanout": 4
+    },
+    "network": "none",
+    "rollbackPackScope": "same-trial read-only verification of R1 write"
+  }
+}
