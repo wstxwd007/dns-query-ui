@@ -1209,7 +1209,15 @@
   "qnap": {
     "kitSha256": "ece81c472abca72ea5d43e671ca8776aa43d22817468c9b1d5b6e8cfe1ac7abe",
     "localSynthetic": "EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT",
-    "realBackupRestore": "PENDING",
-    "exactJ2Rollback": "PENDING"
+    "realBackupRestore": "PASS",
+    "exactJ2Rollback": "PASS",
+    "operatorReceipt": {
+      "directory": "/share/ZFS18_DATA/Container/docker/em-2-closeout.XXfIWBXi",
+      "backupLogicalGiB": 6.11,
+      "requiredDiskGiB": 19.32,
+      "productionIdentityUnchanged": true,
+      "exitCode": 0,
+      "status": "EM_PASS J2_ROLLBACK_PASS"
+    }
   }
 }

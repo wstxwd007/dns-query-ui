@@ -1,6 +1,6 @@
 # DNS Query UI EM-0/1/2 中文验收报告
 
-最新结论为 **Conditional ACCEPT**。冻结制品、浏览器、HTTP 与 QNAP 工具复核见下方 EM-2 Closeout 章节。
+最新结论为 **Conditional ACCEPT**。真实 QNAP 数据恢复及精确 J2 回滚已通过，WebKit 100 行 DOM P95 风险仍保留。冻结制品、浏览器、HTTP 与 QNAP 工具复核见下方 EM-2 Closeout 章节。
 
 本次在 `engineering/em-0-2` 独立工作树实施。草稿以 J2 QA 分支为基线，只展示 EM 差异。GitHub 推送只触发独立实验工作流。现有 DNS 候选工作流和 DQI 发布工作流均保留，OCI 演练产物通过 Actions artifact 交付。 [Draft PR #15](https://github.com/wstxwd007/dns-query-ui/pull/15)
 
@@ -12,7 +12,7 @@
 
 ## EM-1 版本一致性与恢复
 
-**功能验收通过，真实卷与已部署旧镜像回滚待验。**
+**功能验收通过。真实卷及已部署旧镜像回滚随后经 QNAP 实机通过。**
 
 - HTTP 实测新入口资源字节与清单一致，错误 `rev`、错误内容 SHA、重复参数和旧 ETag 均无法取到新字节。健康和资产元数据禁止缓存。Linux 对已生成的全量资源校验通过。项目保留版本化入口文件名，缓存身份增加实际字节 SHA 与 SRI。
 - Edge 158.0.4370.61，1440×900。在合成实例模拟服务端版本变化。设置页禁用应用内更新，未保存输入仍在；离线确认失败时零刷新；恢复连接后一次文档刷新取得原筛选；重复目标版本不再触发刷新。J2 已打开旧页面未包含更新提示逻辑，首次迁移须重新加载。
@@ -76,14 +76,14 @@ Windows 的分开采样出现较大尾延迟波动。随后在 Debian Node 24 �
 
 ## 未验项目与后续建议
 
-- QNAP 的真实私有冷备卷、实际已部署的 J2 镜像回滚，以及 NAS 权限与磁盘额度仍待单独授权后隔离验证。保留现有生产镜像和原卷，当前报告的恢复结论来自合成副本。
+- QNAP 使用真实冷备私有副本完成实机演练，生产保持原 J2，详见实机回执。
 - EM-3 建议确认通知设置的异步空状态，再采集 100/500 行真实渲染与 Worker 时间。逐步处理导航、触控和虚拟列表，保留分页、筛选和详情语义。
 - EM-4 建议在最终精确镜像执行 Chromium、Firefox、WebKit、冷热 HTTP 与 DOM A/B 及私有 NAS 恢复。应继续按签名数据库身份和业务 payload 验证 DQI。
 - EM-5 建议将批准的 OCI index digest 提升流程独立设计与审查，核对目标 registry 子 manifest。当前 attestation 是构建绑定证据，签名与正式提升需另行验收。
 
 ## EM-2 Closeout 独立复核
 
-**结论维持 Conditional ACCEPT。** 冻结 OCI、原门禁及本地功能矩阵的证据已闭合。真实 QNAP 恢复和原 J2 镜像回滚为 PENDING。WebKit 100 行前端尾延迟有波动，保留实测差异。Closeout 使用原 artifact，后续提交只增加验收工具与记录。
+**结论维持 Conditional ACCEPT。** 冻结 OCI、原门禁及本地功能矩阵的证据已闭合。真实 QNAP 数据恢复和原 J2 镜像回滚为 PASS，见下方实机回执。WebKit 100 行前端尾延迟有波动，保留实测差异。Closeout 使用原 artifact，后续提交只增加验收工具与记录。
 
 ### 源码、制品及留存
 
@@ -133,6 +133,19 @@ Debian WSL 上使用同一份合成 100,000 行输入，热库 96,191 行，归�
 
 ### QNAP 与交付
 
-一次性包 `EM-2-QNAP-Closeout-47539103926.zip` 的 SHA256 为 `ece81c472abca72ea5d43e671ca8776aa43d22817468c9b1d5b6e8cfe1ac7abe`。与原始 OCI ZIP 分开传送，操作员在 QNAP 输入既有冷备目录及原 SHA256 清单。工具使用持久化私有目录，默认 4 GiB 展开限制和按实际大小计算的可用空间校验。验收从原 archive 及 manifest 导入，核对 Config ID，以断网隔离容器查询、合成写入、SIGTERM、重启，随后用原 J2 精确镜像验证。 [QNAP 使用说明](closeout/README.zh-CN.md)
+一次性包 `EM-2-QNAP-Closeout-47539103926.zip` 的 SHA256 为 `ece81c472abca72ea5d43e671ca8776aa43d22817468c9b1d5b6e8cfe1ac7abe`。与原始 OCI ZIP 分开传送，操作员在 QNAP 输入既有冷备目录及原 SHA256 清单。工具使用持久化私有目录，最初工具包默认 4 GiB 展开限制和按实际大小计算的可用空间校验。验收从原 archive 及 manifest 导入，核对 Config ID，以断网隔离容器查询、合成写入、SIGTERM、重启，随后用原 J2 精确镜像验证。 [QNAP 使用说明](closeout/README.zh-CN.md)
 
-Debian 合成演练已从独立 tar 验证 SHA256，实际走完 EM 冷备恢复、查询、合成写入、两次安全退出和重启读取。错误 SHA 和过小预算均拒绝，原 tar 再核验通过。因本机无原 J2 镜像，按设计返回退出码 3 并显示 `EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT`。真实 QNAP、2.1 GB 冷备和原 J2 精确镜像回滚均为 **PENDING**，等待操作员在 NAS 执行。 [机器可读复核摘要](closeout-evidence.json)
+Debian 合成演练已从独立 tar 验证 SHA256，实际走完 EM 冷备恢复、查询、合成写入、两次安全退出和重启读取。错误 SHA 和过小预算均拒绝，原 tar 再核验通过。因本机无原 J2 镜像，按设计返回退出码 3 并显示 `EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT`。上述 PENDING 仅是 Debian 演练当时的本机状态，真实 QNAP 结果已另行通过。 [机器可读复核摘要](closeout-evidence.json)
+
+### QNAP 最终实机回执
+
+**真实数据库恢复 PASS。精确 J2 镜像回滚 PASS。** 以下来自操作者提供的 NAS 终验回执，未读取 NAS 私有数据。
+
+- 证据目录为 /share/ZFS18_DATA/Container/docker/em-2-closeout.XXfIWBXi
+- BACKUP_LOGICAL_GIB=6.11，REQUIRED_DISK_GIB=19.32
+- EM_PASS J2_ROLLBACK_PASS
+- PRODUCTION_IDENTITY_UNCHANGED，CLOSEOUT_EXIT_CODE=0
+
+生产容器仍使用原 J2 精确镜像。WebKit 100 行 DOM P95 +16.9% 的历史尾延迟信号继续记录，整体维持 Conditional ACCEPT。本次 QNAP 工具升级未替换已冻结的 EM-2 镜像。
+
+QNAP v2 工具在 Debian 上通过宿主 Python、残缺 Python 模拟后的独立辅助容器，以及 Dry-run 演练。两条路径均从同一冻结 OCI 导入并通过合成数据恢复。新包 EM-2-QNAP-Closeout-47539103926-v2.zip 的 SHA256 为 `003dba749a725d6903972a7a8ca6b0ea8dd170eb7948d55f51a6c7bf87e861bf`。

@@ -7,6 +7,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import sys
 import tarfile
 
 def require(condition, message):
@@ -64,6 +65,9 @@ def validate_names(names):
             "Cold backup contains SQLite or DuckDB sidecars")
 
 def available_on_disk(destination, size, max_bytes):
+    required = 3 * size + 1024**3
+    print(f"BACKUP_LOGICAL_GIB={size / 1024**3:.2f}", file=sys.stderr)
+    print(f"REQUIRED_DISK_GIB={required / 1024**3:.2f}", file=sys.stderr)
     require(0 < size <= max_bytes, "Unpacked data exceeds byte budget")
     mount_entries = []
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
@@ -75,7 +79,7 @@ def available_on_disk(destination, size, max_bytes):
     require(mount_entries and max(mount_entries)[1] not in {"tmpfs","ramfs","devtmpfs","rootfs"},
             "Use a persistent filesystem for restored data")
     disk = os.statvfs(destination.parent)
-    require(disk.f_bavail * disk.f_frsize >= 3 * size + 1024**3, "Insufficient room for staging, verified backup and test volume")
+    require(disk.f_bavail * disk.f_frsize >= required, "Insufficient room for staging, verified backup and test volume")
 
 def copy_stream(stream, destination):
     destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -92,6 +96,7 @@ def stage(root, checksum, dest, max_bytes):
         with tarfile.open(archives[0],"r:*") as image:
             members = {}
             directories = set()
+            logical_bytes = 0
             for member in image:
                 require(len(members) + len(directories) < 100000, "Backup archive has too many entries")
                 name = safe_member(member.name)
@@ -100,6 +105,8 @@ def stage(root, checksum, dest, max_bytes):
                     directories.add(name)
                 else:
                     require(member.isfile() and not member.issparse(), "Links, devices and sparse tar entries are unsupported")
+                    logical_bytes += member.size
+                    require(logical_bytes <= max_bytes, "Archive entries exceed unpack budget")
                     members[name] = member
             prefix = data_prefix(members)
             files = {name:member for name,member in members.items() if prefix in name.parents}
@@ -137,7 +144,8 @@ def stage(root, checksum, dest, max_bytes):
             "Original backup changed during read")
     (dest/"archive").mkdir(mode=0o700,exist_ok=True)
     return dict(state="SHA256_VERIFIED_AND_STAGED",backupFormat="tar" if archives else "files",
-                bytes=size,files=len(files),inventorySha256=checksum_digest)
+                bytes=size,requiredDiskBytes=3*size+1024**3,maxUnpackBytes=max_bytes,
+                files=len(files),inventorySha256=checksum_digest)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -146,6 +154,7 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("max_bytes",type=int)
     args=parser.parse_args()
+    require(0 < args.max_bytes <= 128*1024**3, "Unpack budget must be between 1 byte and 128 GiB")
     os.umask(0o077)
     root=args.backup.resolve(strict=True)
     checksum=args.checksums.resolve(strict=True)
