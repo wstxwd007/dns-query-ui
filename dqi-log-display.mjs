@@ -81,12 +81,16 @@ export function projectLogDisplay(name,core,extension,reader,brandKeys){
 /** Postprocessing only: original row and classifier remain untouched. */
 export function attachLogDisplay(rows,names,results,extension,reader,brandKeys){
   if(results.length!==names.length)throw Error('DQI_DISPLAY_BATCH_INCOMPLETE');
-  const map=new Map(names.map((name,i)=>[name,projectLogDisplay(name,results[i],extension,reader,brandKeys)]));
+  const matches=new Map(names.map((name,i)=>[name,projectLogDisplay(name,results[i],extension,reader,brandKeys)]));
+  return attachLogDisplayMatches(rows,matches);
+}
+
+export function attachLogDisplayMatches(rows,matches){
   return rows.map(row=>{
     const d=row.serviceDisplay;
     // Do not supplant explicit local labels, Guardian custom category, or local/reverse DNS.
     if(d?.categorySource==='custom'||d?.source==='custom'||['reverse_dns','local_discovery'].includes(d?.role))return row;
-    const p=map.get(row.domain);if(!p|| (d?.known&&d.source!=='learned'&&p.status!=='documented_service'))return row;
+    const p=matches.get(row.domain);if(!p|| (d?.known&&d.source!=='learned'&&p.status!=='documented_service'))return row;
     // Keep documented purpose and icon even when the local service label agrees.
     return {...row,dqiDisplay:p};
   });
