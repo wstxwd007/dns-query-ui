@@ -106,7 +106,18 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   }
   assert.strictEqual(manager.decorateLogRows(rows),rows);
   assert.strictEqual(manager.decorateLogRows(rows),rows);
+  const progressive=manager.issueDisplayPage(rows);
+  let closedPages=0, firstUpdate;
+  const updateReceived=new Promise(resolve=>{firstUpdate=resolve;});
+  const unwatch=manager.watchDisplayPage(progressive,[0],event=>{
+   if(event.updates)firstUpdate(event.updates);
+  },()=>closedPages++);
+  assert.equal(typeof unwatch,'function');
+  assert.equal(manager.watchDisplayPage(progressive,[0],()=>{},()=>{}),null);
   const output=await cachedProjection();
+  const [[indexOfRow,rawProjection]]=await updateReceived;
+  assert.equal(indexOfRow,0);
+  assert.equal(rawProjection.label,output.dqiDisplay.label);
   assert.equal(output.dqiDisplay.label,'Apple 系统更新目录');
   assert.equal(output.count,1);
   assert.equal(rows[0].dqiDisplay,undefined);
@@ -145,6 +156,8 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   completeInspection({releaseTag,contentVersion,unifiedId:nextManifest.unified_id,channel:nextChannel,
     channelBytes:Buffer.from(JSON.stringify(nextChannel)),indexBytes:nextIndexBytes,publisher:verifyChannel(nextChannel,trust)});
   await switching;
+  assert.equal(closedPages,1);
+  assert.equal(manager.watchDisplayPage(progressive,[0],()=>{},()=>{}),null);
   assert.equal(manager.status().current.unifiedId,nextManifest.unified_id);
   assert.strictEqual(manager.decorateLogRows(rows),rows,'first query after swap starts with a new cache');
   const fresh=await cachedProjection();
@@ -153,6 +166,7 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   const clock=t.mock.method(Date,'now',()=>Date.parse(nextChannel.expires_at)+1);
   try{
    assert.strictEqual(manager.decorateLogRows(rows),rows,'cached result is denied once authorization expires');
+   assert.equal(manager.issueDisplayPage(rows),undefined);
   }finally{clock.mock.restore();}
  }finally{manager?.close();await new Promise(r=>setTimeout(r,100));await rm(root,{recursive:true,force:true});if(oldEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldEnv;if(oldFlag===undefined)delete process.env.DQI_TEST_UNIFIED_PREVIEW;else process.env.DQI_TEST_UNIFIED_PREVIEW=oldFlag;}
 });

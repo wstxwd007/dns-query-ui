@@ -4488,10 +4488,19 @@ export function createAppServer(options = {}) {
           window: requestedWindow,
           intelligence: domainLearning.status()
         }));
+        const evidenceController = new AbortController();
+        const stopEvidence = () => evidenceController.abort();
+        response.once("close", stopEvidence);
+        if (response.destroyed) stopEvidence();
+        const fallbackEvidence = () => evidenceController.signal.aborted ? behaviorResult.value :
+          dqiManager.enrich(behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status()));
         const behaviorWithEvidence = await (unifiedCandidate.status().loaded
-          ? unifiedCandidate.enrich(behaviorResult.value).catch(() => dqiManager.enrich(
-              behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status())))
-          : dqiManager.enrich(behaviorResult.value,dqiOverrideVersion(settings,domainLearning.status())));
+          ? unifiedCandidate.enrich(behaviorResult.value, {signal:evidenceController.signal}).catch(error =>
+              ["DQI_UNIFIED_QUEUE_FULL", "DQI_UNIFIED_BATCH_INVALID", "DQI_UNIFIED_READER_TIMEOUT",
+                "DQI_UNIFIED_READER_CHANGED", "DQI_UNIFIED_READER_CANCELLED"].includes(error?.code)
+                ? behaviorResult.value : fallbackEvidence())
+          : fallbackEvidence()).finally(() => response.removeListener("close", stopEvidence));
+        if (response.destroyed) return;
         // Optional device glyph preferences live in existing SQLite settings. Read after
         // behavior cache lookup so editing a note does not wait for the 300s cache TTL.
         const withGuardianLabels={...behaviorWithEvidence,clients:behaviorWithEvidence.clients.map(client=>({...client,
@@ -4889,6 +4898,37 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      if (requestUrl.pathname === "/api/query/display" && request.method === "POST") {
+        const requestSite = request.headers["sec-fetch-site"];
+        if (requestSite && requestSite !== "same-origin") {
+          sendJson(response, 403, {error:"仅允许同源操作"});
+          return;
+        }
+        const input = JSON.parse((await readBody(request, 4096)) || "{}");
+        if (typeof input?.ticket !== "string" || !/^[a-f0-9-]{36}$/.test(input.ticket) ||
+            !Array.isArray(input.visible) || input.visible.length > 64) {
+          sendJson(response, 400, {error:"展示补全请求无效"});
+          return;
+        }
+        if (response.destroyed) return;
+        const stop = unifiedCandidate.watchDisplayPage(input.ticket, input.visible, update => {
+          if (response.destroyed) return stop();
+          // At most two bounded row batches plus the lease frame can be buffered.
+          response.write(JSON.stringify(update) + "\n");
+        }, () => { if (!response.destroyed) response.end(); });
+        if (!stop) {
+          sendJson(response, 404, {error:"展示请求已失效"});
+          return;
+        }
+        response.once("close", stop);
+        response.writeHead(200, {
+          "Content-Type":"application/x-ndjson; charset=utf-8",
+          "Cache-Control":"no-store",
+          "X-Accel-Buffering":"no"
+        });
+        response.flushHeaders();
+        return;
+      }
       if (requestUrl.pathname === "/api/query" && request.method === "POST") {
         const input = await readJsonBody(request);
         const start = input.from ? normalizeTime(input.from, "") : "";
@@ -5071,8 +5111,11 @@ export function createAppServer(options = {}) {
         const responseTypeItems = mapFacetRows(responseTypeFacetRows);
 
         const displayRules=behaviorSettings(database).guardian.customRules;
+        const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}));
+        const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
-          rows: unifiedCandidate.decorateLogRows(rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}))),
+          rows: unifiedCandidate.decorateLogRows(displayRows),
+          ...(dqiPage?{dqiPage}:{}),
           stats: {
             total,
             clients: Number(stats.clients || 0),

@@ -3,6 +3,7 @@
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
   import { onMount, tick } from "svelte";
+  import {readLogDisplay} from "../lib/log-display-stream";
   import {createLogWindow} from "../lib/log-window.svelte";
   import { api, diagnosticLabels, diagnosticOrder, latency, localTime, number } from "../lib/api";
   import { clientLabel, displayAnswer, displayDomain, maskIp } from "../lib/privacy";
@@ -55,6 +56,54 @@
   const rows = $derived((result?.rows ?? emptyRows) as any[]);
   const rowWindow = createLogWindow(() => rows, () => stacked);
   const visibleRows = $derived(rows.slice(rowWindow.range.start, rowWindow.range.end));
+  let displayById = $state.raw(new Map<string, unknown>());
+  let displayController: AbortController | undefined;
+  let displayTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function stopDisplay() {
+    displayController?.abort();
+    displayController = undefined;
+    clearTimeout(displayTimer);
+    displayTimer = undefined;
+    displayById = new Map();
+  }
+
+  async function completeDisplay(page: any, id: number) {
+    if (typeof page.dqiPage !== "string") return;
+    await tick();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    if (id !== requestId || !mounted || privacy) return;
+    const current = displayController = new AbortController();
+    const start = rowWindow.range.start;
+    const length = Math.min(64, rowWindow.range.end - start);
+    const indices = Array.from({length}, (_, offset) => start + offset);
+    try {
+      await readLogDisplay(page.dqiPage, indices, current.signal, update => {
+        if (current !== displayController || id !== requestId || privacy) return;
+        if (Number.isFinite(update.expiresInMs)) {
+          clearTimeout(displayTimer);
+          displayTimer = setTimeout(stopDisplay, Math.max(0, update.expiresInMs!));
+        }
+        if (Array.isArray(update.updates)) {
+          const merged = new Map(displayById);
+          for (const [index, display] of update.updates) {
+            const item = page.rows[index];
+            if (item && display) merged.set(item.id, display);
+          }
+          displayById = merged;
+        }
+      });
+    } catch {
+      // Completion is optional. A disconnected lease invalidates its overlay.
+    } finally {
+      if (current === displayController) stopDisplay();
+    }
+  }
+
+  $effect(() => {
+    if (privacy) stopDisplay();
+  });
+
   let expandedAnswers = $state.raw(new Set<string>());
   let detailsTrigger: HTMLElement | null = null;
   const answerKey = (item: any) => String(item.id) + ":" + String(item.time);
@@ -116,11 +165,12 @@
 
   async function query() {
     const id = ++requestId;
+    stopDisplay();
     controller?.abort();
     controller = new AbortController();
     loading = true;
     error = "";
-    const payload: any = { ...filters };
+    const payload: any = { ...filters, dqiProgressive: !privacy };
     if (rememberFilters && !source) {
       const { from: _from, to: _to, page: _page, ...saved } = filters;
       localStorage.setItem(filterStorageKey, JSON.stringify(saved));
@@ -135,6 +185,7 @@
         if (resultMode === "events") incidentResult = nextIncidents;
         else {
           result = next;
+          if (!privacy) void completeDisplay(next, id);
           if (expandedAnswers.size) expandedAnswers = new Set(
             (next?.rows ?? []).map(answerKey).filter((key: string) => expandedAnswers.has(key))
           );
@@ -431,6 +482,8 @@
     void loadExclusionRules();
     return () => {
       window.removeEventListener("popstate", restoreLayer);
+      ++requestId;
+      stopDisplay();
       controller?.abort();
       if (liveTimer) clearInterval(liveTimer);
     };
@@ -560,7 +613,7 @@
               <tr data-log-index={rowIndex} aria-rowindex={rowIndex + 2} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
                 <td>{localTime(item.time)}</td>
                 <td>{clientLabel(item, privacy)}</td>
-                <td><DqiLogDisplay descriptor={item.serviceDisplay} display={item.dqiDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
+                <td><DqiLogDisplay descriptor={item.serviceDisplay} display={displayById.get(item.id)} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
                 <td><span class={`tag diag ${item.diagnostic}`}>{diagnosticLabels[item.diagnostic] || item.diagnostic}</span></td>
                 <td>
                   {item.responseType}<small class:danger={Number(item.responseRtt) >= 2000}>{item.rcode} · {latency(item.responseRtt)}</small>
@@ -583,7 +636,7 @@
           {#each visibleRows as item, localIndex (rowWindow.keyFor(item.id, rowWindow.range.start + localIndex))}
             {@const rowIndex = rowWindow.range.start + localIndex}
             <div class="log-window-card" data-log-index={rowIndex} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
-              <LogCard {item} {privacy} location={rowLocation(item)} onDetail={openDetail}
+              <LogCard {item} display={displayById.get(item.id)} {privacy} location={rowLocation(item)} onDetail={openDetail}
                 answerExpanded={expandedAnswers.has(answerKey(item))} onToggleAnswer={() => toggleAnswer(item)}
                 onRowKeyDown={(event) => navigateRow(event, rowIndex)} />
             </div>
@@ -648,7 +701,7 @@
   <div class="modal-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && closeDetail()}>
     <div class="modal detail-modal" role="dialog" aria-modal="true" aria-label="DNS 日志详情">
       <header><div><span class="eyebrow blue">结构化详情</span><h2>{displayDomain(detail.item.domain, privacy)}</h2></div><button class="close" onclick={closeDetail}>×</button></header>
-      <DqiLogDisplay descriptor={detail.item.serviceDisplay} display={detail.item.dqiDisplay} {privacy}/>
+      <DqiLogDisplay descriptor={detail.item.serviceDisplay} display={displayById.get(detail.item.id)} {privacy}/>
       <dl class="detail-grid">
         <div><dt>查询时间</dt><dd>{localTime(detail.item.time)}</dd></div>
         <div><dt>客户端</dt><dd>{clientLabel(detail.item, privacy)}</dd></div>

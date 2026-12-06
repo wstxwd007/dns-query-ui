@@ -2,9 +2,9 @@
   import DqiLogDisplay from "./ui/DqiLogDisplay.svelte";
   import { diagnosticLabels, latency, localTime } from "../lib/api";
   import { clientLabel, displayAnswer, displayDomain } from "../lib/privacy";
-  let { item, onDetail, privacy = false, location = "", answerExpanded = false,
+  let { item, display, onDetail, privacy = false, location = "", answerExpanded = false,
     onToggleAnswer = () => {}, onRowKeyDown }: {
-    item: any; onDetail: (item: any) => void; privacy?: boolean; location?: string;
+    item: any; display?: unknown; onDetail: (item: any) => void; privacy?: boolean; location?: string;
     answerExpanded?: boolean; onToggleAnswer?: () => void; onRowKeyDown?: (event: KeyboardEvent) => void;
   } = $props();
   const answerText = $derived(displayAnswer(item.answer, privacy));
@@ -12,7 +12,7 @@
 
 <article class={`log-card ${item.diagnostic || "normal"}`}>
   <button class="detail-corner" onclick={() => onDetail(item)} onkeydown={onRowKeyDown}>详情</button>
-  <DqiLogDisplay descriptor={item.serviceDisplay} display={item.dqiDisplay} {privacy}/><div class="log-domain">{displayDomain(item.domain, privacy)}</div>
+  <DqiLogDisplay descriptor={item.serviceDisplay} {display} {privacy}/><div class="log-domain">{displayDomain(item.domain, privacy)}</div>
   <div class="log-meta">{localTime(item.time)} · {clientLabel(item, privacy)}</div>
   {#if item.diagnostic === "cached_failure_response"}
     <div class="failure-link">{item.originalFailureTime ? `关联原始故障：${localTime(item.originalFailureTime)}` : "原始事件不在当前数据范围"}</div>
