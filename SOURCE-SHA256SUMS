@@ -128,6 +128,7 @@ e9c61ff8a139bc4d945a0528451d8d788b2100de7c4fdbff59d1d3046df709e6  docs/dqi-r32/s
 efe82e9cad8e4976b3d7c37dd7be3483b8632139f5f8d052deb81b4459dc643b  docs/dqi-r32/synthetic-summary.json
 8d758848dc218c6c24bb1644177e7350a2c2e419608398165efbf2f7a956e0a4  docs/dqi-r32/test-results.json
 5d4976800417e6ae99103f40913d6e6218326594e6b253f0bc8b117df9884755  docs/em/acceptance-em3.zh-CN.md
+26de90f7525bcf788601d8206372bbdf5451ca493e1e64505a9e1ec730b49a9a  docs/em/acceptance-em4.zh-CN.md
 c84e53b094551c7c265f4d013c984d8d0c58509cfa2cb9ba486b380c2600a5fd  docs/em/acceptance.zh-CN.md
 13c11525f9940e7ac6f2c868ea41c459ec845037a475314f9331aad1f0c36535  docs/em/baseline.json
 80624786c217f9dd22b6f2b9b01d851c487c8678a0ffe22b553c64e0674c3ebb  docs/em/closeout-evidence.json
@@ -140,6 +141,7 @@ a73203ea65a605c768a4a5092060c3bc89b38808718d5113bd3b3c0952904b5d  docs/em/closeo
 664737f1aaf2138720425bd801c5960bee03d7d319c9986093f7fe587d4b4032  docs/em/cold-data.zh-CN.md
 b72d24ad8c8d94d57c7111c38593c2784a1265b36f9209bdd1812b2e09c269b3  docs/em/decisions.zh-CN.md
 36b65d26e7d2123bc1e89c871005f7f40bfb4a0fa5e338626fda71534bbdc669  docs/em/em3-evidence.json
+cb03b82da30bf157d8ac3e6966a7d7565c3cdd4816135515614738347deb169b  docs/em/em4-evidence.json
 26306f62a44eb35bfdbcae877eb9eb0fdc5c576cbc2bdea58fc3a910b8632a05  docs/em/image-identity.json
 ba84728ed8b6a7aea34dc30506fbec6d77a077aaabdacc33834e66f1eb2fc69b  docs/em/performance-ab.json
 06593b3e09f6fd136dbe7b13e8ca0c510c9f9e508c9f0919aca6356c7aa3662f  docs/em/reference-map.md
