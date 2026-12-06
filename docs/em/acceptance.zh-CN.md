@@ -149,3 +149,6 @@ Debian 合成演练已从独立 tar 验证 SHA256，实际走完 EM 冷备恢复
 生产容器仍使用原 J2 精确镜像。WebKit 100 行 DOM P95 +16.9% 的历史尾延迟信号继续记录，整体维持 Conditional ACCEPT。本次 QNAP 工具升级未替换已冻结的 EM-2 镜像。
 
 QNAP v2 工具在 Debian 上通过宿主 Python、残缺 Python 模拟后的独立辅助容器，以及 Dry-run 演练。两条路径均从同一冻结 OCI 导入并通过合成数据恢复。新包 EM-2-QNAP-Closeout-47539103926-v2.zip 的 SHA256 为 `003dba749a725d6903972a7a8ca6b0ea8dd170eb7948d55f51a6c7bf87e861bf`。
+
+
+EM-3 源码、三浏览器回归与成对性能结果见 [EM-3 中文验收报告](acceptance-em3.zh-CN.md)。
