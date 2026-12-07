@@ -5115,7 +5115,7 @@ export function createAppServer(options = {}) {
         const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
           rows: unifiedCandidate.decorateLogRows(displayRows),
-          ...(dqiPage?{dqiPage}:{}),
+          ...(dqiPage?{dqiPage:dqiPage.ticket,dqiInitialLeaseMs:dqiPage.expiresInMs}:{}),
           stats: {
             total,
             clients: Number(stats.clients || 0),

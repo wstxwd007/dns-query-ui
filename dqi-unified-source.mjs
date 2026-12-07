@@ -403,14 +403,16 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
   function issueDisplayPage(rows){
     const cache=displayCache;
     if(!canDisplay(cache)||!rows.length||rows.length>500||displayPages.size>=32)return undefined;
+    const expiresInMs=Math.min(8000,Date.parse(active.publisher.expiresAt)-Date.now());
+    if(expiresInMs<=0)return undefined;
     const ticket=randomUUID();
     // Keep only the information used to apply the original row-level display rules.
     const page={cache,rows:rows.map(({domain,serviceDisplay})=>({domain,serviceDisplay})),end:null};
-    page.timer=setTimeout(()=>endDisplayPage(ticket,page),8000);
+    page.timer=setTimeout(()=>endDisplayPage(ticket,page),expiresInMs);
     page.timer.unref?.();
     displayPages.set(ticket,page);
     displayCounts.issued++;
-    return ticket;
+    return {ticket,expiresInMs};
   }
   function watchDisplayPage(ticket,indices,send,end){
     displayCounts.requests++;

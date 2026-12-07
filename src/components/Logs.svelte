@@ -3,6 +3,7 @@
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
   import { onMount, tick } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import {readLogDisplay} from "../lib/log-display-stream";
   import {createLogWindow} from "../lib/log-window.svelte";
   import { api, diagnosticLabels, diagnosticOrder, latency, localTime, number } from "../lib/api";
@@ -56,16 +57,33 @@
   const rows = $derived((result?.rows ?? emptyRows) as any[]);
   const rowWindow = createLogWindow(() => rows, () => stacked);
   const visibleRows = $derived(rows.slice(rowWindow.range.start, rowWindow.range.end));
-  let displayById = $state.raw(new Map<string, unknown>());
+  type LogDisplay = {
+    status: string; label: string; purposeLabel: string; logoKey?: string | null;
+    providerLogoKey?: string | null; notUsageEvidence: boolean;
+  };
+  const displayById = new SvelteMap<string, LogDisplay>();
   let displayController: AbortController | undefined;
   let displayTimer: ReturnType<typeof setTimeout> | undefined;
+  let displayFrame = 0;
 
-  function stopDisplay() {
+  function closeDisplayStream() {
     displayController?.abort();
     displayController = undefined;
     clearTimeout(displayTimer);
     displayTimer = undefined;
-    displayById = new Map();
+    if (displayFrame) cancelAnimationFrame(displayFrame);
+    displayFrame = 0;
+  }
+
+  function stopDisplay() {
+    closeDisplayStream();
+    displayById.clear();
+  }
+
+  function sameDisplay(previous: LogDisplay | undefined, next: LogDisplay) {
+    return previous && previous.status === next.status && previous.label === next.label &&
+      previous.purposeLabel === next.purposeLabel && previous.logoKey === next.logoKey &&
+      previous.providerLogoKey === next.providerLogoKey && previous.notUsageEvidence === next.notUsageEvidence;
   }
 
   async function completeDisplay(page: any, id: number) {
@@ -77,20 +95,34 @@
     const start = rowWindow.range.start;
     const length = Math.min(64, rowWindow.range.end - start);
     const indices = Array.from({length}, (_, offset) => start + offset);
+    const pending = new Map<string, LogDisplay>();
+    let expiresAt = 0;
     try {
       await readLogDisplay(page.dqiPage, indices, current.signal, update => {
         if (current !== displayController || id !== requestId || privacy) return;
         if (Number.isFinite(update.expiresInMs)) {
           clearTimeout(displayTimer);
-          displayTimer = setTimeout(stopDisplay, Math.max(0, update.expiresInMs!));
+          const remaining = Math.max(0, update.expiresInMs!);
+          expiresAt = performance.now() + remaining;
+          displayTimer = setTimeout(stopDisplay, remaining);
         }
         if (Array.isArray(update.updates)) {
-          const merged = new Map(displayById);
           for (const [index, display] of update.updates) {
             const item = page.rows[index];
-            if (item && display) merged.set(item.id, display);
+            if (!item || !display) continue;
+            const next = display as LogDisplay;
+            if (sameDisplay(displayById.get(item.id), next)) continue;
+            pending.set(item.id, next);
           }
-          displayById = merged;
+          if (!pending.size || displayFrame) return;
+          // Combine adjacent feed frames while retaining per-row subscriptions.
+          displayFrame = requestAnimationFrame(() => {
+            displayFrame = 0;
+            if (current !== displayController || id !== requestId || privacy) return;
+            if (performance.now() >= expiresAt) return stopDisplay();
+            for (const [rowId, display] of pending) displayById.set(rowId, display);
+            pending.clear();
+          });
         }
       });
     } catch {
@@ -165,7 +197,9 @@
 
   async function query() {
     const id = ++requestId;
-    stopDisplay();
+    const started = performance.now();
+    // Ignore late projections for the previous query. Its stream can still
+    // revoke labels on the old rows until the replacement response arrives.
     controller?.abort();
     controller = new AbortController();
     loading = true;
@@ -182,10 +216,27 @@
         ? [null, await api<any>("/api/incidents", { method: "POST", body: JSON.stringify(payload) }, controller.signal)]
         : [await api<any>("/api/query", { method: "POST", body: JSON.stringify(payload) }, controller.signal), null];
       if (id === requestId) {
-        if (resultMode === "events") incidentResult = nextIncidents;
-        else {
+        if (resultMode === "events") {
+          stopDisplay();
+          incidentResult = nextIncidents;
+        } else {
+          closeDisplayStream();
+          const hasTicket = !privacy && typeof next.dqiPage === "string";
+          const remaining = started + Number(next.dqiInitialLeaseMs) - performance.now();
+          if (hasTicket && Number.isFinite(remaining) && remaining > 0) {
+            const verified = new Map<string, LogDisplay>();
+            for (const row of next.rows) if (row.dqiDisplay) verified.set(row.id, row.dqiDisplay);
+            for (const rowId of displayById.keys()) if (!verified.has(rowId)) displayById.delete(rowId);
+            for (const [rowId, display] of verified) {
+              if (!sameDisplay(displayById.get(rowId), display)) displayById.set(rowId, display);
+            }
+            // Only the current response's short lease bridges the stream handshake.
+            if (displayById.size) displayTimer = setTimeout(stopDisplay, remaining);
+          } else {
+            displayById.clear();
+          }
           result = next;
-          if (!privacy) void completeDisplay(next, id);
+          if (hasTicket) void completeDisplay(next, id);
           if (expandedAnswers.size) expandedAnswers = new Set(
             (next?.rows ?? []).map(answerKey).filter((key: string) => expandedAnswers.has(key))
           );

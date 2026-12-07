@@ -106,7 +106,9 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   }
   assert.strictEqual(manager.decorateLogRows(rows),rows);
   assert.strictEqual(manager.decorateLogRows(rows),rows);
-  const progressive=manager.issueDisplayPage(rows);
+  const receipt=manager.issueDisplayPage(rows);
+  assert.ok(receipt.expiresInMs>0&&receipt.expiresInMs<=8000);
+  const progressive=receipt.ticket;
   let closedPages=0, firstUpdate;
   const updateReceived=new Promise(resolve=>{firstUpdate=resolve;});
   const unwatch=manager.watchDisplayPage(progressive,[0],event=>{
