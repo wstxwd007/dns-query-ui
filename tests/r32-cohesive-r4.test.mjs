@@ -44,7 +44,7 @@ test('theme-color updates participating Android browser chrome without forcing u
 });
 test('unified theme reduces chart void space only on mobile and retains real-series behavior',()=>{
  const css=read('src/cohesive-theme.css');
- assert.match(css,/\.dashboard-page \.bar-chart\{height:168px\}/);
+ assert.match(css,/\.dashboard-page \.chart-panel\{--trend-height:168px\}/);
  const dashboard=read('src/components/Dashboard.svelte');
  assert.match(dashboard,/data\.series\.some/);
  assert.match(dashboard,/visibleSeriesTotal\(item\)/);

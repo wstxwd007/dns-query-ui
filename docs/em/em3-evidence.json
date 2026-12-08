@@ -1,0 +1,1331 @@
+{
+  "source": {
+    "commit": "f4f4149ebd767409c8bf50013a57f5136e37b758",
+    "tree": "7e6f78f0310dc786722e83f909fad3ba3a6f9e38",
+    "buildRevision": "r41128-507ffdb004b9",
+    "uiAssetSha256": "ad0387a337eed096040177273abc3db47969e3979389a1cce47d5c42bedce85f",
+    "sourceSha256": "507ffdb004b9f505419d8144371e94ce52568736b61a158a9156b97ec9dfcff8",
+    "schema": 4111
+  },
+  "frozenRun": 47539103926,
+  "playwright": "1.65.2",
+  "node": "24.19.0",
+  "rawBrowserSha256": "ae483a5908a83859495e870dc521b00cf5108e548801f187b3438672022c507e",
+  "supplementSha256": "235154181fecfdf9c3bad9603b60c6854483da48b73a9e5d81af544f18a4c416",
+  "firstBrowserReceiptSha256": "ad1cf3ffb101a9cf4697a39f5c85a7afd3c89370553e0898ec1d975a087386bc",
+  "nodeReceiptSha256": "303121be4e8ca9c0fefc006e5f92714d6f5fd098643c45d13170166900bf477b",
+  "totalEffectivePairs": 960,
+  "functional": [
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "label": "desktop",
+        "width": 1440,
+        "height": 900,
+        "hasTouch": false
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 5,
+        "frame": {
+          "client": 1440,
+          "scroll": 1440,
+          "orientation": "landscape",
+          "tables": 1,
+          "cards": 0
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "label": "tablet",
+        "width": 768,
+        "height": 1024,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 3,
+        "frame": {
+          "client": 768,
+          "scroll": 768,
+          "orientation": "portrait",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "label": "phone",
+        "width": 390,
+        "height": 844,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 390,
+          "scroll": 390,
+          "orientation": "portrait",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.6",
+      "viewport": {
+        "label": "landscape",
+        "width": 844,
+        "height": 390,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 844,
+          "scroll": 844,
+          "orientation": "landscape",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "viewport": {
+        "label": "desktop",
+        "width": 1440,
+        "height": 900,
+        "hasTouch": false
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 5,
+        "frame": {
+          "client": 1440,
+          "scroll": 1440,
+          "orientation": "landscape",
+          "tables": 1,
+          "cards": 0
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "viewport": {
+        "label": "tablet",
+        "width": 768,
+        "height": 1024,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 3,
+        "frame": {
+          "client": 768,
+          "scroll": 768,
+          "orientation": "portrait",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "viewport": {
+        "label": "phone",
+        "width": 390,
+        "height": 844,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 390,
+          "scroll": 390,
+          "orientation": "portrait",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "firefox",
+      "version": "159.0",
+      "viewport": {
+        "label": "landscape",
+        "width": 844,
+        "height": 390,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 844,
+          "scroll": 844,
+          "orientation": "landscape",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "label": "desktop",
+        "width": 1440,
+        "height": 900,
+        "hasTouch": false
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 4,
+        "frame": {
+          "client": 1440,
+          "scroll": 1440,
+          "orientation": "landscape",
+          "tables": 1,
+          "cards": 0
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "label": "tablet",
+        "width": 768,
+        "height": 1024,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 768,
+          "scroll": 768,
+          "orientation": "portrait",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "label": "phone",
+        "width": 390,
+        "height": 844,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 390,
+          "scroll": 390,
+          "orientation": "portrait",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    },
+    {
+      "browser": "webkit",
+      "version": "27.2",
+      "viewport": {
+        "label": "landscape",
+        "width": 844,
+        "height": 390,
+        "hasTouch": true
+      },
+      "smoke": {
+        "state": "PASS",
+        "mountedInitial": 2,
+        "frame": {
+          "client": 844,
+          "scroll": 844,
+          "orientation": "landscape",
+          "tables": 0,
+          "cards": 2
+        },
+        "pageSize": 500,
+        "detail": true,
+        "windowToggle": true,
+        "pagination": true,
+        "sort": true
+      },
+      "matrix": "PASS"
+    }
+  ],
+  "notifications": {
+    "chromium": {
+      "frozen": {
+        "calls": 1,
+        "errors": [
+          "Cannot read properties of null (reading 'channels')"
+        ],
+        "form": false
+      },
+      "source": {
+        "state": "PASS",
+        "calls": 2,
+        "errors": [],
+        "loading": true,
+        "failure": true,
+        "retry": true,
+        "form": true
+      }
+    },
+    "firefox": {
+      "frozen": {
+        "calls": 1,
+        "errors": [
+          "can't access property \"channels\", e(...) is null"
+        ],
+        "form": false
+      },
+      "source": {
+        "state": "PASS",
+        "calls": 2,
+        "errors": [],
+        "loading": true,
+        "failure": true,
+        "retry": true,
+        "form": true
+      }
+    },
+    "webkit": {
+      "frozen": {
+        "calls": 1,
+        "errors": [
+          "null is not an object (evaluating 'e(u).channels')"
+        ],
+        "form": false
+      },
+      "source": {
+        "state": "PASS",
+        "calls": 2,
+        "errors": [],
+        "loading": true,
+        "failure": true,
+        "retry": true,
+        "form": true
+      }
+    }
+  },
+  "supplement": {
+    "chromium": {
+      "icon": {
+        "state": "PASS",
+        "requests": 1
+      },
+      "privacy": {
+        "state": "PASS",
+        "requests": 0
+      },
+      "trend": {
+        "state": "PASS",
+        "deferred": true,
+        "columns": 24,
+        "scrollPosition": 708
+      },
+      "rotate": {
+        "state": "PASS",
+        "desktop": 54,
+        "phone": 55
+      }
+    },
+    "firefox": {
+      "icon": {
+        "state": "PASS",
+        "requests": 1
+      },
+      "privacy": {
+        "state": "PASS",
+        "requests": 0
+      },
+      "trend": {
+        "state": "PASS",
+        "deferred": true,
+        "columns": 24,
+        "scrollPosition": 708
+      },
+      "rotate": {
+        "state": "PASS",
+        "desktop": 54,
+        "phone": 54
+      }
+    },
+    "webkit": {
+      "icon": {
+        "state": "PASS",
+        "requests": 1
+      },
+      "privacy": {
+        "state": "PASS",
+        "requests": 0
+      },
+      "trend": {
+        "state": "PASS",
+        "deferred": true,
+        "columns": 24,
+        "scrollPosition": 708
+      },
+      "rotate": {
+        "state": "PASS",
+        "desktop": 54,
+        "phone": 55
+      }
+    }
+  },
+  "dom": [
+    {
+      "browser": "chromium",
+      "viewport": "desktop",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -66.4,
+      "status": "PASS",
+      "frozen": {
+        "p50": 30.3,
+        "p95": 63.1,
+        "medianNodes": 2505
+      },
+      "source": {
+        "p50": 9.1,
+        "p95": 21.2,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "desktop",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -77.01,
+      "status": "PASS",
+      "frozen": {
+        "p50": 40.2,
+        "p95": 56.1,
+        "medianNodes": 4735
+      },
+      "source": {
+        "p50": 7.85,
+        "p95": 12.9,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "desktop",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -88.97,
+      "status": "PASS",
+      "frozen": {
+        "p50": 79.4,
+        "p95": 93.4,
+        "medianNodes": 7627
+      },
+      "source": {
+        "p50": 8.55,
+        "p95": 10.3,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "desktop",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -92.91,
+      "status": "PASS",
+      "frozen": {
+        "p50": 186.05,
+        "p95": 262.5,
+        "medianNodes": 18309
+      },
+      "source": {
+        "p50": 11.9,
+        "p95": 18.6,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -76.32,
+      "status": "PASS",
+      "frozen": {
+        "p50": 24.55,
+        "p95": 30.4,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 5.4,
+        "p95": 7.2,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -79.37,
+      "status": "PASS",
+      "frozen": {
+        "p50": 42.95,
+        "p95": 47.5,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 6.35,
+        "p95": 9.8,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -92.27,
+      "status": "PASS",
+      "frozen": {
+        "p50": 80.85,
+        "p95": 112.6,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 7.25,
+        "p95": 8.7,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "tablet",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -92.61,
+      "status": "PASS",
+      "frozen": {
+        "p50": 183.9,
+        "p95": 270.5,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 12.7,
+        "p95": 20,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "phone",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -73.99,
+      "status": "PASS",
+      "frozen": {
+        "p50": 25.6,
+        "p95": 37.3,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 5.85,
+        "p95": 9.7,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "phone",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -85.75,
+      "status": "PASS",
+      "frozen": {
+        "p50": 55.4,
+        "p95": 73,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 7.0,
+        "p95": 10.4,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "phone",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -89.52,
+      "status": "PASS",
+      "frozen": {
+        "p50": 86.65,
+        "p95": 111.6,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 8.05,
+        "p95": 11.7,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "phone",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -94.83,
+      "status": "PASS",
+      "frozen": {
+        "p50": 217.85,
+        "p95": 355.8,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 12.35,
+        "p95": 18.4,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "landscape",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -80.12,
+      "status": "PASS",
+      "frozen": {
+        "p50": 24.5,
+        "p95": 34.7,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 5.15,
+        "p95": 6.9,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "landscape",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -85.83,
+      "status": "PASS",
+      "frozen": {
+        "p50": 41.05,
+        "p95": 48,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 5.85,
+        "p95": 6.8,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "landscape",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -86.12,
+      "status": "PASS",
+      "frozen": {
+        "p50": 75.65,
+        "p95": 81.4,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 6.1,
+        "p95": 11.3,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "chromium",
+      "viewport": "landscape",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -91.64,
+      "status": "PASS",
+      "frozen": {
+        "p50": 240.65,
+        "p95": 303.8,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 13.0,
+        "p95": 25.4,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "desktop",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -61.19,
+      "status": "PASS",
+      "frozen": {
+        "p50": 51.0,
+        "p95": 67,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 19.0,
+        "p95": 26,
+        "medianNodes": 574
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "desktop",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -68.67,
+      "status": "PASS",
+      "frozen": {
+        "p50": 59.5,
+        "p95": 83,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 18.5,
+        "p95": 26,
+        "medianNodes": 574
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "desktop",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -80.6,
+      "status": "PASS",
+      "frozen": {
+        "p50": 96.0,
+        "p95": 134,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 21.0,
+        "p95": 26,
+        "medianNodes": 574
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "desktop",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -88.27,
+      "status": "PASS",
+      "frozen": {
+        "p50": 303.5,
+        "p95": 392,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 32.0,
+        "p95": 46,
+        "medianNodes": 574
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "tablet",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -44.62,
+      "status": "PASS",
+      "frozen": {
+        "p50": 50.5,
+        "p95": 65,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 18.0,
+        "p95": 36,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "tablet",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -72.45,
+      "status": "PASS",
+      "frozen": {
+        "p50": 66.0,
+        "p95": 98,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 16.5,
+        "p95": 27,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "tablet",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -84.8,
+      "status": "PASS",
+      "frozen": {
+        "p50": 105.5,
+        "p95": 171,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 22.0,
+        "p95": 26,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "tablet",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -89.18,
+      "status": "PASS",
+      "frozen": {
+        "p50": 263.5,
+        "p95": 379,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 33.0,
+        "p95": 41,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "phone",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -43.75,
+      "status": "PASS",
+      "frozen": {
+        "p50": 49.5,
+        "p95": 64,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 17.0,
+        "p95": 36,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "phone",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -81.08,
+      "status": "PASS",
+      "frozen": {
+        "p50": 59.0,
+        "p95": 111,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 17.0,
+        "p95": 21,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "phone",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -84.0,
+      "status": "PASS",
+      "frozen": {
+        "p50": 96.0,
+        "p95": 175,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 19.5,
+        "p95": 28,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "phone",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -85.96,
+      "status": "PASS",
+      "frozen": {
+        "p50": 283.0,
+        "p95": 349,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 29.5,
+        "p95": 49,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "landscape",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -64.18,
+      "status": "PASS",
+      "frozen": {
+        "p50": 43.5,
+        "p95": 67,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 14.0,
+        "p95": 24,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "landscape",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -70.89,
+      "status": "PASS",
+      "frozen": {
+        "p50": 57.5,
+        "p95": 79,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 15.5,
+        "p95": 23,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "landscape",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -81.6,
+      "status": "PASS",
+      "frozen": {
+        "p50": 97.0,
+        "p95": 125,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 16.0,
+        "p95": 23,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "firefox",
+      "viewport": "landscape",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -86.51,
+      "status": "PASS",
+      "frozen": {
+        "p50": 270.0,
+        "p95": 341,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 32.0,
+        "p95": 46,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "desktop",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -34.21,
+      "status": "PASS",
+      "frozen": {
+        "p50": 30.0,
+        "p95": 38,
+        "medianNodes": 2505
+      },
+      "source": {
+        "p50": 9.5,
+        "p95": 25,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "desktop",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -71.6,
+      "status": "PASS",
+      "frozen": {
+        "p50": 58.5,
+        "p95": 81,
+        "medianNodes": 4699
+      },
+      "source": {
+        "p50": 10.0,
+        "p95": 23,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "desktop",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -68.49,
+      "status": "PASS",
+      "frozen": {
+        "p50": 64.0,
+        "p95": 73,
+        "medianNodes": 7591
+      },
+      "source": {
+        "p50": 10.0,
+        "p95": 23,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "desktop",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -89.06,
+      "status": "PASS",
+      "frozen": {
+        "p50": 155.0,
+        "p95": 192,
+        "medianNodes": 18105
+      },
+      "source": {
+        "p50": 11.0,
+        "p95": 21,
+        "medianNodes": 551
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "tablet",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -78.38,
+      "status": "PASS",
+      "frozen": {
+        "p50": 20.5,
+        "p95": 37,
+        "medianNodes": 2505
+      },
+      "source": {
+        "p50": 7.0,
+        "p95": 8,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "tablet",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -69.62,
+      "status": "PASS",
+      "frozen": {
+        "p50": 47.0,
+        "p95": 79,
+        "medianNodes": 4699
+      },
+      "source": {
+        "p50": 8.0,
+        "p95": 24,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "tablet",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -78.7,
+      "status": "PASS",
+      "frozen": {
+        "p50": 76.5,
+        "p95": 108,
+        "medianNodes": 7591
+      },
+      "source": {
+        "p50": 10.5,
+        "p95": 23,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "tablet",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -92.26,
+      "status": "PASS",
+      "frozen": {
+        "p50": 156.5,
+        "p95": 168,
+        "medianNodes": 18105
+      },
+      "source": {
+        "p50": 10.0,
+        "p95": 13,
+        "medianNodes": 418
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "phone",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -44.12,
+      "status": "PASS",
+      "frozen": {
+        "p50": 24.5,
+        "p95": 34,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 7.0,
+        "p95": 19,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "phone",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -82.26,
+      "status": "PASS",
+      "frozen": {
+        "p50": 43.5,
+        "p95": 62,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 7.0,
+        "p95": 11,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "phone",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -81.03,
+      "status": "PASS",
+      "frozen": {
+        "p50": 84.5,
+        "p95": 116,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 9.5,
+        "p95": 22,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "phone",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -93.41,
+      "status": "PASS",
+      "frozen": {
+        "p50": 148.5,
+        "p95": 182,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 8.0,
+        "p95": 12,
+        "medianNodes": 395
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "landscape",
+      "rows": 50,
+      "pairs": 20,
+      "p95ChangePercent": -81.58,
+      "status": "PASS",
+      "frozen": {
+        "p50": 23.5,
+        "p95": 38,
+        "medianNodes": 2637
+      },
+      "source": {
+        "p50": 6.0,
+        "p95": 7,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "landscape",
+      "rows": 100,
+      "pairs": 20,
+      "p95ChangePercent": -62.3,
+      "status": "PASS",
+      "frozen": {
+        "p50": 36.0,
+        "p95": 61,
+        "medianNodes": 4867
+      },
+      "source": {
+        "p50": 6.0,
+        "p95": 23,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "landscape",
+      "rows": 200,
+      "pairs": 20,
+      "p95ChangePercent": -87.5,
+      "status": "PASS",
+      "frozen": {
+        "p50": 61.5,
+        "p95": 72,
+        "medianNodes": 7759
+      },
+      "source": {
+        "p50": 7.0,
+        "p95": 9,
+        "medianNodes": 349
+      }
+    },
+    {
+      "browser": "webkit",
+      "viewport": "landscape",
+      "rows": 500,
+      "pairs": 20,
+      "p95ChangePercent": -93.53,
+      "status": "PASS",
+      "frozen": {
+        "p50": 158.0,
+        "p95": 170,
+        "medianNodes": 18441
+      },
+      "source": {
+        "p50": 8.5,
+        "p95": 11,
+        "medianNodes": 349
+      }
+    }
+  ]
+}

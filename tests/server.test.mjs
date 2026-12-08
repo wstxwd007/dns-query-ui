@@ -656,7 +656,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   const indexEtag = indexResponse.headers.get("etag");
   assert.ok(indexEtag);
   const indexHtml = await indexResponse.text();
-  const assetPath = indexHtml.match(/src="(\/assets\/[^"]+\.js(?:\?rev=[a-f0-9]{12})?)"/)?.[1];
+  const assetPath = indexHtml.match(/src="(\/assets\/[^"]+\.js\?rev=[a-f0-9]{12}&amp;sha=[a-f0-9]{64})"/)?.[1]?.replace("&amp;", "&");
   assert.ok(assetPath);
   const assetResponse = await request(assetPath, { headers: { "accept-encoding": "gzip" } });
   assert.equal(assetResponse.status, 200);

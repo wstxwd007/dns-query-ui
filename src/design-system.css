@@ -2,7 +2,7 @@
 :root {
  --font-xs:11px;--font-sm:12px;--font-base:14px;--font-lg:18px;--font-title:clamp(20px,2.8vw,28px);
  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;
- --card-radius:16px;--control-radius:9px;--page-max:1440px;
+ --card-radius:16px;--control-radius:9px;--page-max:1440px;--rail-width:220px;--rail-compact-width:80px;--layout-motion:200ms;
  --ink-link:#075c9b;--chart-blue:#0878bd;--chart-teal:#087f83;--chart-purple:#7950b4;--chart-amber:#936313;--chart-rose:#ad3d59;
  --panel-shadow:0 8px 26px rgb(27 48 75 / 5%);--focus-ring:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent);
 }
@@ -376,3 +376,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .dashboard-pulse-legend button:hover{border-color:#467395;background:rgba(73,153,228,.12)}
 .dashboard-pulse-legend button:focus-visible{outline:2px solid #9adeff;outline-offset:2px}
 @media(pointer:coarse){.dashboard-pulse-legend button{min-height:44px}}
+
+/* Preserve column positions as the window mounts a different subset of rows. */
+.log-window-table { table-layout: fixed; }
+.log-window-table .log-time { width: 16%; }
+.log-window-table .log-client { width: 13%; }
+.log-window-table .log-name { width: 24%; }
+.log-window-table .log-diagnostic { width: 13%; }
+.log-window-table .log-response { width: 13%; }
+.log-window-table .log-action { width: 64px; }
+.results .log-window-table .log-window-spacer td { padding: 0; border: 0; }
+.log-window-table tbody, .log-window-list { overflow-anchor: none; }
+.log-window-card { padding-block-end: var(--space-2); }
+.log-window-tools { display: flex; justify-content: flex-end; margin-block-end: var(--space-2); }
+.chart-viewport-placeholder { min-block-size: var(--trend-height); }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-sidebar { --layout-motion: 0ms; }
+}

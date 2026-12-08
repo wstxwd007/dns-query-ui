@@ -2,7 +2,10 @@
   import DqiLogDisplay from "./ui/DqiLogDisplay.svelte";
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
+  import {readLogDisplay} from "../lib/log-display-stream";
+  import {createLogWindow} from "../lib/log-window.svelte";
   import { api, diagnosticLabels, diagnosticOrder, latency, localTime, number } from "../lib/api";
   import { clientLabel, displayAnswer, displayDomain, maskIp } from "../lib/privacy";
   import { beijingInputToIso, toBeijingInput } from "../lib/time";
@@ -11,15 +14,23 @@
   } from "../lib/navigation";
   import LogCard from "./LogCard.svelte";
 
-  let { initialFilters = {}, source = "", onBack = () => {}, privacy = false, rememberFilters = true, refreshToken = 0 }: {
+  let { initialFilters = {}, source = "", onBack = () => {}, privacy = false, rememberFilters = true, refreshToken = 0, stacked = false }: {
     initialFilters?: Record<string, any>;
     source?: "" | "dashboard" | "behavior" | "maintenance";
     onBack?: () => void;
     privacy?: boolean;
     rememberFilters?: boolean;
     refreshToken?: number;
+    stacked?: boolean;
   } = $props();
   const filterStorageKey = "dns-query-log-filters";
+  const updateFilterKey = "dnsQueryUiUpdateFilters";
+  export function storeUpdateFilters() {
+    history.replaceState({
+      ...history.state,
+      [updateFilterKey]: {filters: $state.snapshot(filters), resultMode}
+    }, "");
+  }
   const hasInitialFilterValues = () => Object.values(initialFilters).some((value) => value !== "" && value !== undefined && value !== null);
   function rememberedFilters() {
     if (!rememberFilters || hasInitialFilterValues()) return {};
@@ -41,7 +52,105 @@
     ...rememberedFilters()
   });
   let filters = $state(createDefaults());
-  let result: any = $state(null);
+  let result: any = $state.raw(null);
+  const emptyRows: any[] = [];
+  const rows = $derived((result?.rows ?? emptyRows) as any[]);
+  const rowWindow = createLogWindow(() => rows, () => stacked);
+  const visibleRows = $derived(rows.slice(rowWindow.range.start, rowWindow.range.end));
+  type LogDisplay = {
+    status: string; label: string; purposeLabel: string; logoKey?: string | null;
+    providerLogoKey?: string | null; notUsageEvidence: boolean;
+  };
+  const displayById = new SvelteMap<string, LogDisplay>();
+  let displayController: AbortController | undefined;
+  let displayTimer: ReturnType<typeof setTimeout> | undefined;
+  let displayFrame = 0;
+
+  function closeDisplayStream() {
+    displayController?.abort();
+    displayController = undefined;
+    clearTimeout(displayTimer);
+    displayTimer = undefined;
+    if (displayFrame) cancelAnimationFrame(displayFrame);
+    displayFrame = 0;
+  }
+
+  function stopDisplay() {
+    closeDisplayStream();
+    displayById.clear();
+  }
+
+  function sameDisplay(previous: LogDisplay | undefined, next: LogDisplay) {
+    return previous && previous.status === next.status && previous.label === next.label &&
+      previous.purposeLabel === next.purposeLabel && previous.logoKey === next.logoKey &&
+      previous.providerLogoKey === next.providerLogoKey && previous.notUsageEvidence === next.notUsageEvidence;
+  }
+
+  async function completeDisplay(page: any, id: number) {
+    if (typeof page.dqiPage !== "string") return;
+    await tick();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    if (id !== requestId || !mounted || privacy) return;
+    const current = displayController = new AbortController();
+    const start = rowWindow.range.start;
+    const length = Math.min(64, rowWindow.range.end - start);
+    const indices = Array.from({length}, (_, offset) => start + offset);
+    const pending = new Map<string, LogDisplay>();
+    let expiresAt = 0;
+    try {
+      await readLogDisplay(page.dqiPage, indices, current.signal, update => {
+        if (current !== displayController || id !== requestId || privacy) return;
+        if (Number.isFinite(update.expiresInMs)) {
+          clearTimeout(displayTimer);
+          const remaining = Math.max(0, update.expiresInMs!);
+          expiresAt = performance.now() + remaining;
+          displayTimer = setTimeout(stopDisplay, remaining);
+        }
+        if (Array.isArray(update.updates)) {
+          for (const [index, display] of update.updates) {
+            const item = page.rows[index];
+            if (!item || !display) continue;
+            const next = display as LogDisplay;
+            if (sameDisplay(displayById.get(item.id), next)) continue;
+            pending.set(item.id, next);
+          }
+          if (!pending.size || displayFrame) return;
+          // Combine adjacent feed frames while retaining per-row subscriptions.
+          displayFrame = requestAnimationFrame(() => {
+            displayFrame = 0;
+            if (current !== displayController || id !== requestId || privacy) return;
+            if (performance.now() >= expiresAt) return stopDisplay();
+            for (const [rowId, display] of pending) displayById.set(rowId, display);
+            pending.clear();
+          });
+        }
+      });
+    } catch {
+      // Completion is optional. A disconnected lease invalidates its overlay.
+    } finally {
+      if (current === displayController) stopDisplay();
+    }
+  }
+
+  $effect(() => {
+    if (privacy) stopDisplay();
+  });
+
+  let expandedAnswers = $state.raw(new Set<string>());
+  let detailsTrigger: HTMLElement | null = null;
+  const answerKey = (item: any) => String(item.id) + ":" + String(item.time);
+  function toggleAnswer(item: any) {
+    const key = answerKey(item);
+    const next = new Set(expandedAnswers);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    expandedAnswers = next;
+  }
+  function navigateRow(event: KeyboardEvent, index: number) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    void rowWindow.focus(index + (event.key === "ArrowDown" ? 1 : -1));
+  }
   let incidentResult: any = $state(null);
   let resultMode: "events" | "raw" = $state("raw");
   let loading = $state(false);
@@ -88,11 +197,14 @@
 
   async function query() {
     const id = ++requestId;
+    const started = performance.now();
+    // Ignore late projections for the previous query. Its stream can still
+    // revoke labels on the old rows until the replacement response arrives.
     controller?.abort();
     controller = new AbortController();
     loading = true;
     error = "";
-    const payload: any = { ...filters };
+    const payload: any = { ...filters, dqiProgressive: !privacy };
     if (rememberFilters && !source) {
       const { from: _from, to: _to, page: _page, ...saved } = filters;
       localStorage.setItem(filterStorageKey, JSON.stringify(saved));
@@ -104,8 +216,32 @@
         ? [null, await api<any>("/api/incidents", { method: "POST", body: JSON.stringify(payload) }, controller.signal)]
         : [await api<any>("/api/query", { method: "POST", body: JSON.stringify(payload) }, controller.signal), null];
       if (id === requestId) {
-        if (resultMode === "events") incidentResult = nextIncidents;
-        else result = next;
+        if (resultMode === "events") {
+          stopDisplay();
+          incidentResult = nextIncidents;
+        } else {
+          closeDisplayStream();
+          const hasTicket = !privacy && typeof next.dqiPage === "string";
+          const remaining = started + Number(next.dqiInitialLeaseMs) - performance.now();
+          if (hasTicket && Number.isFinite(remaining) && remaining > 0) {
+            const verified = new Map<string, LogDisplay>();
+            for (const row of next.rows) if (row.dqiDisplay) verified.set(row.id, row.dqiDisplay);
+            for (const rowId of displayById.keys()) if (!verified.has(rowId)) displayById.delete(rowId);
+            for (const [rowId, display] of verified) {
+              if (!sameDisplay(displayById.get(rowId), display)) displayById.set(rowId, display);
+            }
+            // Only the current response's short lease bridges the stream handshake.
+            if (displayById.size) displayTimer = setTimeout(stopDisplay, remaining);
+          } else {
+            displayById.clear();
+          }
+          result = next;
+          if (hasTicket) void completeDisplay(next, id);
+          if (expandedAnswers.size) expandedAnswers = new Set(
+            (next?.rows ?? []).map(answerKey).filter((key: string) => expandedAnswers.has(key))
+          );
+          void tick().then(rowWindow.schedule);
+        }
         pageInput = String((resultMode === "events" ? nextIncidents?.pagination?.page : next?.pagination?.page) || filters.page || 1);
         rowIpInfo = {};
         if (resultMode === "raw" && !privacy) void loadVisibleIpInfo(next?.rows || [], id);
@@ -198,7 +334,10 @@
     apply();
   }
   function openDetail(item: any) {
-    if (!detail) pushLayerHistory("logs", "log-detail");
+    if (!detail) {
+      pushLayerHistory("logs", "log-detail");
+      detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     detail = {
       item, raw: null, error: "", showRaw: false, message: "", context: null, contextLoading: false,
       ipInfo: null, ipInfoLoading: false, ipInfoError: ""
@@ -209,6 +348,9 @@
   function clearDetail() {
     detail = null;
     detailLoading = false;
+    const trigger = detailsTrigger;
+    detailsTrigger = null;
+    if (trigger?.isConnected) void tick().then(() => trigger.focus({preventScroll: true}));
   }
   function closeDetail() {
     if (!requestLayerBack("log-detail")) clearDetail();
@@ -378,12 +520,21 @@
     };
     window.addEventListener("popstate", restoreLayer);
     resultMode = initialFilters.resultView === "events" ? "events" : "raw";
+    const restored = history.state?.[updateFilterKey];
+    if (restored) {
+      const {[updateFilterKey]: _, ...state} = history.state;
+      history.replaceState(state, "");
+      Object.assign(filters, restored.filters);
+      resultMode = restored.resultMode === "events" ? "events" : "raw";
+    }
     appliedRefreshToken = refreshToken;
     mounted = true;
     void query();
     void loadExclusionRules();
     return () => {
       window.removeEventListener("popstate", restoreLayer);
+      ++requestId;
+      stopDisplay();
       controller?.abort();
       if (liveTimer) clearInterval(liveTimer);
     };
@@ -498,15 +649,22 @@
 
     <article class="panel results">
       <div class="panel-title"><div><h2>查询结果</h2><p>匹配 {number(result.stats.total)} 条，第 {filters.page} 页</p></div>{#if loading}<span class="inline-loading">更新中</span>{/if}</div>
+      <div class="log-window-tools">
+        <button class="text-button" onclick={rowWindow.toggleAll} aria-pressed={rowWindow.showAll}>{rowWindow.showAll ? "按视口显示" : "显示本页全部"}</button>
+      </div>
+      {#if !stacked}
       <div class="desktop-table">
-        <table>
+        <table class="log-window-table" aria-rowcount={rows.length + 1}>
+          <colgroup><col class="log-time"/><col class="log-client"/><col class="log-name"/><col class="log-diagnostic"/><col class="log-response"/><col class="log-answer"/><col class="log-action"/></colgroup>
           <thead><tr><th>时间</th><th>客户端</th><th>域名</th><th>分类</th><th>响应</th><th>应答</th><th></th></tr></thead>
-          <tbody>
-            {#each result.rows as item}
-              <tr>
+          <tbody use:rowWindow.mountList>
+            {#if rowWindow.range.before > 0}<tr aria-hidden="true" class="log-window-spacer"><td colspan="7" style:height={rowWindow.range.before + "px"}></td></tr>{/if}
+            {#each visibleRows as item, localIndex (rowWindow.keyFor(item.id, rowWindow.range.start + localIndex))}
+              {@const rowIndex = rowWindow.range.start + localIndex}
+              <tr data-log-index={rowIndex} aria-rowindex={rowIndex + 2} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
                 <td>{localTime(item.time)}</td>
                 <td>{clientLabel(item, privacy)}</td>
-                <td><DqiLogDisplay descriptor={item.serviceDisplay} display={item.dqiDisplay} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
+                <td><DqiLogDisplay descriptor={item.serviceDisplay} display={displayById.get(item.id)} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
                 <td><span class={`tag diag ${item.diagnostic}`}>{diagnosticLabels[item.diagnostic] || item.diagnostic}</span></td>
                 <td>
                   {item.responseType}<small class:danger={Number(item.responseRtt) >= 2000}>{item.rcode} · {latency(item.responseRtt)}</small>
@@ -515,15 +673,29 @@
                   {/if}
                 </td>
                 <td class="answer-cell"><span class="answer-preview">{displayAnswer(item.answer, privacy)}</span>{#if rowLocation(item)}<small class="answer-location">{rowLocation(item)}</small>{/if}</td>
-                <td><button class="text-button" onclick={() => openDetail(item)}>详情</button></td>
+                <td><button class="text-button" onclick={() => openDetail(item)} onkeydown={(event) => navigateRow(event, rowIndex)}>详情</button></td>
               </tr>
             {:else}<tr><td colspan="7" class="empty">没有匹配日志</td></tr>{/each}
+            {#if rowWindow.range.after > 0}<tr aria-hidden="true" class="log-window-spacer"><td colspan="7" style:height={rowWindow.range.after + "px"}></td></tr>{/if}
           </tbody>
         </table>
       </div>
+      {:else}
       <div class="mobile-cards">
-        {#each result.rows as item}<LogCard {item} {privacy} location={rowLocation(item)} onDetail={openDetail} />{:else}<div class="empty">没有匹配日志</div>{/each}
+        <div class="log-window-list" use:rowWindow.mountList>
+          <div aria-hidden="true" style:height={rowWindow.range.before + "px"}></div>
+          {#each visibleRows as item, localIndex (rowWindow.keyFor(item.id, rowWindow.range.start + localIndex))}
+            {@const rowIndex = rowWindow.range.start + localIndex}
+            <div class="log-window-card" data-log-index={rowIndex} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
+              <LogCard {item} display={displayById.get(item.id)} {privacy} location={rowLocation(item)} onDetail={openDetail}
+                answerExpanded={expandedAnswers.has(answerKey(item))} onToggleAnswer={() => toggleAnswer(item)}
+                onRowKeyDown={(event) => navigateRow(event, rowIndex)} />
+            </div>
+          {:else}<div class="empty">没有匹配日志</div>{/each}
+          <div aria-hidden="true" style:height={rowWindow.range.after + "px"}></div>
+        </div>
       </div>
+      {/if}
       <div class="pagination">
         <button class="page-skip" disabled={filters.page <= 1 || loading} onclick={() => page(-5)} aria-label="向前跳转五页">前5页</button>
         <button disabled={filters.page <= 1 || loading} onclick={() => page(-1)}>上一页</button>
@@ -580,7 +752,7 @@
   <div class="modal-backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && closeDetail()}>
     <div class="modal detail-modal" role="dialog" aria-modal="true" aria-label="DNS 日志详情">
       <header><div><span class="eyebrow blue">结构化详情</span><h2>{displayDomain(detail.item.domain, privacy)}</h2></div><button class="close" onclick={closeDetail}>×</button></header>
-      <DqiLogDisplay descriptor={detail.item.serviceDisplay} display={detail.item.dqiDisplay} {privacy}/>
+      <DqiLogDisplay descriptor={detail.item.serviceDisplay} display={displayById.get(detail.item.id)} {privacy}/>
       <dl class="detail-grid">
         <div><dt>查询时间</dt><dd>{localTime(detail.item.time)}</dd></div>
         <div><dt>客户端</dt><dd>{clientLabel(detail.item, privacy)}</dd></div>

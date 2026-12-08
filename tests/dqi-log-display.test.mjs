@@ -48,7 +48,7 @@ test('documented provider icon is separate from App brand and preserved for equa
  assert.equal(projectLogDisplay(a.domain,core(a.domain),conflict,reader,[]).providerLogoKey,undefined);
 });
 const real=process.env.DQI_JOINT_PREVIEW_ZIP;
-test('real candidate: temporary Ed25519 channel, old release compatibility, tamper rejection and manager log projection',{skip:!real},async()=>{
+test('real candidate: temporary Ed25519 channel, old release compatibility, tamper rejection and manager log projection',{skip:!real},async t=>{
  const zip=readFileSync(real),files=readDqiArtifactZip(zip,{unified:true});
  const m=JSON.parse(files.get('unified-manifest.json'));
  const indexBytes=readFileSync(join(dirname(real),'dqi-unified-full-index.json'));
@@ -90,10 +90,85 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   await writeFile(join(stage,DISPLAY_PREVIEW_FILE),Buffer.concat([files.get(DISPLAY_PREVIEW_FILE),Buffer.from(' ')]));
   await assert.rejects(verifyUnifiedDirectory(stage,{trustFile}),/DQI_UNIFIED_HASH_INVALID/);
   const remote={releaseTag:index.tag,contentVersion:index.effective_data_sha256,unifiedId:m.unified_id,channel,channelBytes,indexBytes,publisher:verifyChannel(channel,trust)};
-  manager=createUnifiedCandidateManager({root:join(root,'cache'),trustFile,allowTestRoot:true,enabled:true,logDisplayEnabled:true,autoSchedule:false,remoteInspect:async()=>remote,remoteDownload:async()=>new Map(files)});
-  await manager.sync();assert.equal(manager.status().logDisplayPreviewActive,true);const rows=[{domain:'mesu.apple.com',serviceDisplay:{known:false},count:1}];
-  // First cold Worker may exceed the display budget; a warm retry must work.
-  let output=rows;for(let i=0;i<20&&!output[0].dqiDisplay;i++){output=await manager.decorateLogRows(rows);if(!output[0].dqiDisplay)await new Promise(r=>setTimeout(r,100));}
-  assert.equal(output[0].dqiDisplay.label,'Apple 系统更新目录');assert.equal(output[0].count,1);assert.equal(rows[0].dqiDisplay,undefined);
+  let inspectRemote=async()=>remote;
+  let downloadFiles=files;
+  manager=createUnifiedCandidateManager({root:join(root,'cache'),trustFile,allowTestRoot:true,enabled:true,logDisplayEnabled:true,autoSchedule:false,remoteInspect:()=>inspectRemote(),remoteDownload:async()=>new Map(downloadFiles)});
+  await manager.sync();
+  assert.equal(manager.status().logDisplayPreviewActive,true);
+  const rows=[{domain:'mesu.apple.com',serviceDisplay:{known:false},count:1}];
+  async function cachedProjection(){
+   for(let i=0;i<60;i++){
+    const [projected]=manager.decorateLogRows(rows);
+    if(projected.dqiDisplay)return projected;
+    await new Promise(resolve=>setTimeout(resolve,50));
+   }
+   assert.fail('Display cache never populated');
+  }
+  assert.strictEqual(manager.decorateLogRows(rows),rows);
+  assert.strictEqual(manager.decorateLogRows(rows),rows);
+  const receipt=manager.issueDisplayPage(rows);
+  assert.ok(receipt.expiresInMs>0&&receipt.expiresInMs<=8000);
+  const progressive=receipt.ticket;
+  let closedPages=0, firstUpdate;
+  const updateReceived=new Promise(resolve=>{firstUpdate=resolve;});
+  const unwatch=manager.watchDisplayPage(progressive,[0],event=>{
+   if(event.updates)firstUpdate(event.updates);
+  },()=>closedPages++);
+  assert.equal(typeof unwatch,'function');
+  assert.equal(manager.watchDisplayPage(progressive,[0],()=>{},()=>{}),null);
+  const output=await cachedProjection();
+  const [[indexOfRow,rawProjection]]=await updateReceived;
+  assert.equal(indexOfRow,0);
+  assert.equal(rawProjection.label,output.dqiDisplay.label);
+  assert.equal(output.dqiDisplay.label,'Apple 系统更新目录');
+  assert.equal(output.count,1);
+  assert.equal(rows[0].dqiDisplay,undefined);
+  assert.strictEqual(manager.decorateLogRows(rows)[0].dqiDisplay,output.dqiDisplay);
+  const custom={...rows[0],serviceDisplay:{known:true,source:'custom'}};
+  assert.strictEqual(manager.decorateLogRows([custom])[0],custom);
+
+  // Exercise a separately signed synthetic presentation variant and verified cache swap.
+  const ordered=value=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'
+    ?Object.fromEntries(Object.keys(value).sort().map(k=>[k,ordered(value[k])])):value;
+  const canonical=value=>JSON.stringify(ordered(value));
+  const modified=JSON.parse(files.get(DISPLAY_PREVIEW_FILE));
+  modified.claims.find(claim=>claim.domain===rows[0].domain).label='隔离测试更新目录';
+  modified.claims_sha256=hash(Buffer.from(canonical(modified.claims)));
+  const displayBytes=Buffer.from(canonical(modified));
+  const nextManifest=structuredClone(m);
+  nextManifest.files[DISPLAY_PREVIEW_FILE]={...nextManifest.files[DISPLAY_PREVIEW_FILE],bytes:displayBytes.length,sha256:hash(displayBytes)};
+  const identity=Object.fromEntries(['core_classification_id','app_content_sha256','files','profile'].map(k=>[k,nextManifest[k]]));
+  nextManifest.unified_id='dqi-unified-'+hash(Buffer.from(canonical(identity)));
+  const contentVersion=hash(displayBytes);
+  const releaseTag='dqi-full-'+contentVersion.slice(0,32);
+  const nextIndex={...index,tag:releaseTag,effective_data_sha256:contentVersion,
+    unified_id:nextManifest.unified_id,asset_sha256:contentVersion};
+  const nextIndexBytes=Buffer.from(JSON.stringify(nextIndex));
+  const nextDoc={...doc,sequence:2,release_tag:releaseTag,unified_id:nextManifest.unified_id,
+    asset_sha256:nextIndex.asset_sha256,index_sha256:hash(nextIndexBytes)};
+  const nextChannel={...nextDoc,signature:sign(null,channelMessage(nextDoc),privateKey).toString('base64')};
+  downloadFiles=new Map(files);
+  downloadFiles.set(DISPLAY_PREVIEW_FILE,displayBytes);
+  downloadFiles.set('unified-manifest.json',Buffer.from(canonical(nextManifest)));
+  let completeInspection;
+  inspectRemote=()=>new Promise(resolve=>{completeInspection=resolve;});
+  const switching=manager.sync();
+  assert.strictEqual(manager.decorateLogRows(rows),rows,'in-flight switch must bypass old cached projection');
+  await new Promise(resolve=>setImmediate(resolve));
+  completeInspection({releaseTag,contentVersion,unifiedId:nextManifest.unified_id,channel:nextChannel,
+    channelBytes:Buffer.from(JSON.stringify(nextChannel)),indexBytes:nextIndexBytes,publisher:verifyChannel(nextChannel,trust)});
+  await switching;
+  assert.equal(closedPages,1);
+  assert.equal(manager.watchDisplayPage(progressive,[0],()=>{},()=>{}),null);
+  assert.equal(manager.status().current.unifiedId,nextManifest.unified_id);
+  assert.strictEqual(manager.decorateLogRows(rows),rows,'first query after swap starts with a new cache');
+  const fresh=await cachedProjection();
+  assert.equal(fresh.dqiDisplay.label,'隔离测试更新目录');
+  assert.notStrictEqual(fresh.dqiDisplay,output.dqiDisplay);
+  const clock=t.mock.method(Date,'now',()=>Date.parse(nextChannel.expires_at)+1);
+  try{
+   assert.strictEqual(manager.decorateLogRows(rows),rows,'cached result is denied once authorization expires');
+   assert.equal(manager.issueDisplayPage(rows),undefined);
+  }finally{clock.mock.restore();}
  }finally{manager?.close();await new Promise(r=>setTimeout(r,100));await rm(root,{recursive:true,force:true});if(oldEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldEnv;if(oldFlag===undefined)delete process.env.DQI_TEST_UNIFIED_PREVIEW;else process.env.DQI_TEST_UNIFIED_PREVIEW=oldFlag;}
 });

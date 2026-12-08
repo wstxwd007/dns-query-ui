@@ -1,0 +1,1223 @@
+{
+  "status": "CONDITIONAL_ACCEPT",
+  "run": 47539103926,
+  "buildCommit": "3e5d0c14582b9da3803ac3fdb7afeb42ab69c0dd",
+  "buildTree": "997d458e5fbbd4509cfcf9acbca64beda32afaf4",
+  "originalReportCommit": "fe5d12c3ce11e165f7e95e52c42b5412aa5ba5ea",
+  "originalArtifacts": [
+    {
+      "id": 15940907481,
+      "name": "native-arm64-1",
+      "expired": false,
+      "expires_at": "2026-12-06T16:02:30Z",
+      "size_in_bytes": 103885951,
+      "digest": "sha256:d588deee8d759aaa34cf5f34b4903e906209e48e9a2243dae2a0bf83dd034312"
+    },
+    {
+      "id": 15940816902,
+      "name": "evidence-amd64-1",
+      "expired": false,
+      "expires_at": "2027-03-05T15:56:42Z",
+      "size_in_bytes": 8804,
+      "digest": "sha256:4276bea1637da18c17957d9a16ebd43827cdbc661903927a40e37bb855a10621"
+    },
+    {
+      "id": 15940767048,
+      "name": "native-amd64-1",
+      "expired": false,
+      "expires_at": "2026-12-06T16:02:54Z",
+      "size_in_bytes": 108344956,
+      "digest": "sha256:f8aa6d2e7d7c11c22dfe0c4c0c94805f42157e1a957fa256299df56749c42b64"
+    },
+    {
+      "id": 15940737279,
+      "name": "em-oci-index-1",
+      "expired": false,
+      "expires_at": "2026-12-06T16:03:25Z",
+      "size_in_bytes": 212234386,
+      "digest": "sha256:732d3a04afe39faa81158a17f0adbbe165ed31df1e3763767ab85a6484781bd6"
+    },
+    {
+      "id": 15940562897,
+      "name": "em-image-identity-1",
+      "expired": false,
+      "expires_at": "2027-03-05T15:56:42Z",
+      "size_in_bytes": 1072,
+      "digest": "sha256:521ea3c50f70545c7212994b6615d245d20597d7915b51f22ca4a5725949d08a"
+    },
+    {
+      "id": 15940279373,
+      "name": "evidence-arm64-1",
+      "expired": false,
+      "expires_at": "2027-03-05T15:56:42Z",
+      "size_in_bytes": 8793,
+      "digest": "sha256:90ea76ee1463b3663e1cf18202a87ad2cfecf8e381ae8c91ad9c974a31a376ee"
+    },
+    {
+      "id": 15939949614,
+      "name": "em-web-1",
+      "expired": false,
+      "expires_at": "2026-12-06T16:00:50Z",
+      "size_in_bytes": 179446,
+      "digest": "sha256:419d6f24b563298f7c5f9354d472a75d0f122c90d5100870419b880bd20593fb"
+    }
+  ],
+  "ociGraph": {
+    "index": "sha256:e8f94b12c7df70d5bfe47acaa4935ef3547716b2bbadcb735024a11abdd816a7",
+    "platforms": {
+      "amd64": {
+        "manifest": "sha256:16b4093f4090432899b6b0da9ee019d9ab7912f9b2879eea940b44b7669f61b9",
+        "configId": "sha256:6e9b4b2cb236a701124a17bf58d32e7f138ca8cfed4a5fc40b07eceea91acafa",
+        "layers": [
+          "sha256:cb70ee97a1065e0310767d0005d24050cf282833edca46f1e5db7aa0765f5baf",
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+          "sha256:47d9dd2cc6918271673cb3db313a15f5d6c8e499dcbc156e1efc320c97fdb2dd",
+          "sha256:385eb80bc570afaa30a3a600de03e42d02d8e3a12d2db860c940c276b54e5f38",
+          "sha256:13587acf6d89ae6ebf2c391ab062d0183a13d009199976c5269aff7114f4854a",
+          "sha256:f1f009ff5e5ea9dea98f9c4a59434853b3dfe5452bb80efebf3d0e2df087938e",
+          "sha256:1f157019bb22cd06e1364bcf01b41ed743f77b04b891c7a5a96e6c7fe0b0011f",
+          "sha256:6030d9962d0ce875e856da698c60fc1ec080fce7a1af9a0d94e431764667439d"
+        ],
+        "diffIds": [
+          "sha256:56db40d406ab6af08dba511b07e5b8a86793868d50b81d0fbdce864a50824a79",
+          "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+          "sha256:14fab87cabf683df8902ba80c56de76483de454077aad5359dbe68a27b2a16c2",
+          "sha256:adbbf1cdbe7ef540806cee259a0738e845c0b21c80beb3d80cf56acba1b512cf",
+          "sha256:ba8ce7cd8a17567a25f5c45593c0125e5302bed486b348776c6d36ceda01de3b",
+          "sha256:1ac8446dcaef1335b4fc5adc58abf4215710eb8c433bf20b79fb2bad41cb93a5",
+          "sha256:48604514af26f79e9cb18ba29864a11eedb09ad7a1fab1b9e843a0d984da873c",
+          "sha256:39af3db862e4474963f960a292654d342c5b23863949bbb6481099ad5d248690"
+        ],
+        "attestation": "sha256:fbe5d05f518da79c6cb72388f6706fd206939ea3b5b7ae09e51d113730f21769",
+        "sbomPackages": 28,
+        "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47539103926/attempts/1",
+        "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+        "resolvedDependencies": [
+          {
+            "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Famd64",
+            "digest": {
+              "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+            }
+          },
+          {
+            "uri": "pkg:docker/node@24-alpine?digest=sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22&platform=linux%2Famd64",
+            "digest": {
+              "sha256": "799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+            }
+          }
+        ],
+        "baseManifest": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+      },
+      "arm64": {
+        "manifest": "sha256:c02dd51f3492e5c5df627ebc334ffde3c0e7bcbac5b6669d3151fdda04ae36c3",
+        "configId": "sha256:e2a3fc3e12b794ad3de44e634b48a29590e96c3d95414593a6b5cf91e4704b84",
+        "layers": [
+          "sha256:c0b351d1b0ddf897e0c28ba44eeb9d01ec768729b0c438e37823840c176e0f5d",
+          "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+          "sha256:0d1f917b6666e052cb879dfa3a2128bb65d188c9247ee355788fbfb04801b4b4",
+          "sha256:ae0b145261fc02824f000d93f4c78053cb4ca6b839ed48651a85e2cf6693f187",
+          "sha256:23b624611bf9774efebf8f20167550c91fc03571c2455b4611a4deb243ec4171",
+          "sha256:d757303a126a333467e3499a8069f49b172ed37d259b5bc9b8f8850a91311c40",
+          "sha256:cb9f90e1c04a7070d2cf06b70b2b4b8c2474bc72d31548f28196c5389c6f5d08",
+          "sha256:f6542c6296ee8c5ead728c83a9b56554616728d9da70a9cdf8ca05d1a2bd13c3"
+        ],
+        "diffIds": [
+          "sha256:f252bd4fede9fdf1abdac659f1a4f1073bd469d92b8656c9b7ddd09577bc0a76",
+          "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+          "sha256:ad0bd9f4c4312d2cc0b165075a4d9c0c4edba6f81bb13b5c59e3c9b33e602e1a",
+          "sha256:419b87f005c5a32a65d72953a5e79779dbd3fa6ec1fe109b9d24fc3747ffb58a",
+          "sha256:b467360859e9e2726ecbc48441ad5c4e7b9688dbfb299a05930819e1a319c683",
+          "sha256:874cd69ebb550ebe65cba58dd7eda9aeef48ddac7b9b48737d256976f0e3623c",
+          "sha256:51c91ce13269abe41ae767ac9f8e40bc2c4eaba6bb9495d70964fe1e0b53270a",
+          "sha256:74697ab9ba4ab0ff50e3abc83f81825773eada1cf7bb8d079dd621fcb4ba4320"
+        ],
+        "attestation": "sha256:981ed944c7eebb34b616c9f2810b5b0da21213c27a0f8b5dc458f274027cdc05",
+        "sbomPackages": 28,
+        "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47539103926/attempts/1",
+        "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+        "resolvedDependencies": [
+          {
+            "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Farm64",
+            "digest": {
+              "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+            }
+          },
+          {
+            "uri": "pkg:docker/node@24-alpine?digest=sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238&platform=linux%2Farm64",
+            "digest": {
+              "sha256": "75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+            }
+          }
+        ],
+        "baseManifest": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+      }
+    },
+    "dockerArchiveSha256": "9593294c2fed6e66f58f2f3c992ef148cdc4c54176515e42ab6d60b823aa266f"
+  },
+  "trivy": {
+    "amd64": {
+      "initial": {
+        "digest": "sha256:f16adb3e099a8382cbdc6b6446287119d22f6114061bb105a690514874d11bc1",
+        "outcome": "failure",
+        "hits": [
+          {
+            "VulnerabilityID": "CVE-2026-140230",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140231",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140234",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140235",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140236",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140238",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140239",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140240",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.2",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140241",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140242",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "7.5.24",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140244",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140245",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140246",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140247",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140248",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140249",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140250",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140251",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140252",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          }
+        ],
+        "other": {
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": null
+      },
+      "final": {
+        "digest": "sha256:16b4093f4090432899b6b0da9ee019d9ab7912f9b2879eea940b44b7669f61b9",
+        "outcome": "success",
+        "hits": [],
+        "other": {
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+          "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+          "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+        }
+      }
+    },
+    "arm64": {
+      "initial": {
+        "digest": "sha256:2b791504d5c587a9319902a805dd11ade051d5e45833c2086967e8d8d358c2b2",
+        "outcome": "failure",
+        "hits": [
+          {
+            "VulnerabilityID": "CVE-2026-140230",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140231",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140234",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140235",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140236",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140238",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140239",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140240",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.2",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140241",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140242",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "7.5.24",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140244",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140245",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140246",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140247",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140248",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140249",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140250",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140251",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          },
+          {
+            "VulnerabilityID": "CVE-2026-140252",
+            "PkgPath": "usr/local/lib/node_modules/npm/node_modules/tar/package.json",
+            "PkgName": "tar",
+            "FixedVersion": "8.0.0",
+            "Severity": "HIGH"
+          }
+        ],
+        "other": {
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": null
+      },
+      "final": {
+        "digest": "sha256:c02dd51f3492e5c5df627ebc334ffde3c0e7bcbac5b6669d3151fdda04ae36c3",
+        "outcome": "success",
+        "hits": [],
+        "other": {
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+          "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+          "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+        }
+      }
+    }
+  },
+  "localMeasurements": {
+    "fixture": {
+      "synthetic": true,
+      "count": 100000,
+      "asOf": "2026-12-05T16:18:00.000Z",
+      "input_sha256": "07cfe24d2f4e8e9ad86761036ec05e2176b3f6c690b33de43c0ca3f198b9bd10",
+      "contains_private_household_data": false
+    },
+    "http": [
+      {
+        "case": "health",
+        "pairs": 60,
+        "j2": {
+          "p50": 2.71,
+          "p95": 4.42
+        },
+        "em": {
+          "p50": 2.83,
+          "p95": 4.26
+        },
+        "p95Delta": -3.62,
+        "matchingBusiness": 60,
+        "cache": "not result-cached or health"
+      },
+      {
+        "case": "query-hot-100",
+        "pairs": 60,
+        "j2": {
+          "p50": 126.0,
+          "p95": 158.19
+        },
+        "em": {
+          "p50": 125.89,
+          "p95": 175.05
+        },
+        "p95Delta": 10.66,
+        "matchingBusiness": 60,
+        "cache": "not result-cached or health"
+      },
+      {
+        "case": "query-hot-500",
+        "pairs": 60,
+        "j2": {
+          "p50": 151.73,
+          "p95": 260.94
+        },
+        "em": {
+          "p50": 150.35,
+          "p95": 217.16
+        },
+        "p95Delta": -16.78,
+        "matchingBusiness": 60,
+        "cache": "not result-cached or health"
+      },
+      {
+        "case": "query-archive-100",
+        "pairs": 60,
+        "j2": {
+          "p50": 139.09,
+          "p95": 200.58
+        },
+        "em": {
+          "p50": 135.54,
+          "p95": 192.93
+        },
+        "p95Delta": -3.81,
+        "matchingBusiness": 29,
+        "cache": "not result-cached or health"
+      },
+      {
+        "case": "dashboard-cold",
+        "pairs": 60,
+        "j2": {
+          "p50": 343.73,
+          "p95": 511.51
+        },
+        "em": {
+          "p50": 357.21,
+          "p95": 515.89
+        },
+        "p95Delta": 0.86,
+        "matchingBusiness": 60,
+        "cache": "MISS"
+      },
+      {
+        "case": "dashboard-warm",
+        "pairs": 60,
+        "j2": {
+          "p50": 3.51,
+          "p95": 5.38
+        },
+        "em": {
+          "p50": 3.56,
+          "p95": 4.35
+        },
+        "p95Delta": -19.14,
+        "matchingBusiness": 60,
+        "cache": "HIT"
+      },
+      {
+        "case": "behavior-cold",
+        "pairs": 60,
+        "j2": {
+          "p50": 275.89,
+          "p95": 359.95
+        },
+        "em": {
+          "p50": 275.68,
+          "p95": 337.14
+        },
+        "p95Delta": -6.34,
+        "matchingBusiness": 60,
+        "cache": "MISS"
+      },
+      {
+        "case": "behavior-warm",
+        "pairs": 60,
+        "j2": {
+          "p50": 3.52,
+          "p95": 5.25
+        },
+        "em": {
+          "p50": 3.59,
+          "p95": 4.07
+        },
+        "p95Delta": -22.48,
+        "matchingBusiness": 60,
+        "cache": "HIT"
+      }
+    ],
+    "dashboardWorkerFirstRound": {
+      "j2": {
+        "workerQueue": {
+          "p50": 0,
+          "p95": 0
+        },
+        "workerExecution": {
+          "p50": 20,
+          "p95": 78
+        },
+        "stages": 207,
+        "maxRssKiB": 358080,
+        "dockerStatsAfter": {
+          "BlockIO": "0B / 266kB",
+          "CPUPerc": "0.02%",
+          "MemUsage": "94.59MiB / 7.604GiB",
+          "PIDs": "15"
+        }
+      },
+      "em": {
+        "workerQueue": {
+          "p50": 0,
+          "p95": 0
+        },
+        "workerExecution": {
+          "p50": 19,
+          "p95": 79
+        },
+        "stages": 207,
+        "maxRssKiB": 360848,
+        "dockerStatsAfter": {
+          "BlockIO": "0B / 266kB",
+          "CPUPerc": "0.00%",
+          "MemUsage": "93.92MiB / 7.604GiB",
+          "PIDs": "15"
+        }
+      }
+    },
+    "archiveTies": {
+      "pairs": [
+        {
+          "i": 0,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 1,
+          "rawOrderMatch": true,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 2,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 3,
+          "rawOrderMatch": true,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 4,
+          "rawOrderMatch": true,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 5,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 6,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 7,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 8,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 9,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 10,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 11,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 12,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 13,
+          "rawOrderMatch": true,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 14,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 15,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 16,
+          "rawOrderMatch": true,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 17,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 18,
+          "rawOrderMatch": true,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        },
+        {
+          "i": 19,
+          "rawOrderMatch": false,
+          "unorderedMembershipMatch": true,
+          "differentMembershipGroupsAtBoundary": 0,
+          "aggregateMatch": true
+        }
+      ],
+      "fullyCheckedBoundaryGroups": []
+    },
+    "browsers": [
+      {
+        "engine": "chromium",
+        "version": "159.0.8154.6",
+        "cases": [
+          {
+            "width": 1440,
+            "theme": "light",
+            "state": "PASS",
+            "layout": {
+              "client": 1440,
+              "scroll": 1440
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          },
+          {
+            "width": 768,
+            "theme": "dark",
+            "state": "PASS",
+            "layout": {
+              "client": 768,
+              "scroll": 768
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          },
+          {
+            "width": 390,
+            "theme": "dark",
+            "state": "PASS",
+            "layout": {
+              "client": 390,
+              "scroll": 390
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          }
+        ],
+        "notifications": [
+          {
+            "variant": "j2",
+            "delayInjected": true,
+            "errors": [
+              "Cannot read properties of null (reading 'channels')"
+            ],
+            "formVisible": false
+          },
+          {
+            "variant": "em",
+            "delayInjected": true,
+            "errors": [
+              "Cannot read properties of null (reading 'channels')"
+            ],
+            "formVisible": false
+          }
+        ],
+        "renderingState": "PASS",
+        "renderingError": null,
+        "metrics": [
+          {
+            "size": 100,
+            "pairs": 20,
+            "j2": {
+              "httpMs": {
+                "p50": 117.95,
+                "p95": 320.6
+              },
+              "domAfterResponseMs": {
+                "p50": 97.95,
+                "p95": 165.5
+              },
+              "nodes": {
+                "p50": 4699.0,
+                "p95": 4699
+              }
+            },
+            "em": {
+              "httpMs": {
+                "p50": 113.55,
+                "p95": 239.5
+              },
+              "domAfterResponseMs": {
+                "p50": 92.6,
+                "p95": 138.8
+              },
+              "nodes": {
+                "p50": 4699.0,
+                "p95": 4699
+              }
+            }
+          },
+          {
+            "size": 500,
+            "pairs": 20,
+            "j2": {
+              "httpMs": {
+                "p50": 178.15,
+                "p95": 296.8
+              },
+              "domAfterResponseMs": {
+                "p50": 506.4,
+                "p95": 630.4
+              },
+              "nodes": {
+                "p50": 18105.0,
+                "p95": 18105
+              }
+            },
+            "em": {
+              "httpMs": {
+                "p50": 161.5,
+                "p95": 281.4
+              },
+              "domAfterResponseMs": {
+                "p50": 516.0,
+                "p95": 625.5
+              },
+              "nodes": {
+                "p50": 18105.0,
+                "p95": 18105
+              }
+            }
+          }
+        ]
+      },
+      {
+        "engine": "firefox",
+        "version": "159.0",
+        "cases": [
+          {
+            "width": 1440,
+            "theme": "light",
+            "state": "PASS",
+            "layout": {
+              "client": 1440,
+              "scroll": 1440
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          },
+          {
+            "width": 768,
+            "theme": "dark",
+            "state": "PASS",
+            "layout": {
+              "client": 768,
+              "scroll": 768
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          },
+          {
+            "width": 390,
+            "theme": "dark",
+            "state": "PASS",
+            "layout": {
+              "client": 390,
+              "scroll": 390
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          }
+        ],
+        "notifications": [
+          {
+            "variant": "j2",
+            "delayInjected": true,
+            "errors": [
+              "can't access property \"channels\", e(...) is null"
+            ],
+            "formVisible": false
+          },
+          {
+            "variant": "em",
+            "delayInjected": true,
+            "errors": [
+              "can't access property \"channels\", e(...) is null"
+            ],
+            "formVisible": false
+          }
+        ],
+        "renderingState": "PASS",
+        "renderingError": null,
+        "metrics": [
+          {
+            "size": 100,
+            "pairs": 20,
+            "j2": {
+              "httpMs": {
+                "p50": 131.0,
+                "p95": 316
+              },
+              "domAfterResponseMs": {
+                "p50": 119.5,
+                "p95": 179
+              },
+              "nodes": {
+                "p50": 4867.0,
+                "p95": 4867
+              }
+            },
+            "em": {
+              "httpMs": {
+                "p50": 128.5,
+                "p95": 283
+              },
+              "domAfterResponseMs": {
+                "p50": 118.0,
+                "p95": 170
+              },
+              "nodes": {
+                "p50": 4867.0,
+                "p95": 4867
+              }
+            }
+          },
+          {
+            "size": 500,
+            "pairs": 20,
+            "j2": {
+              "httpMs": {
+                "p50": 144.0,
+                "p95": 296
+              },
+              "domAfterResponseMs": {
+                "p50": 605.0,
+                "p95": 900
+              },
+              "nodes": {
+                "p50": 18441.0,
+                "p95": 18441
+              }
+            },
+            "em": {
+              "httpMs": {
+                "p50": 151.0,
+                "p95": 364
+              },
+              "domAfterResponseMs": {
+                "p50": 584.0,
+                "p95": 790
+              },
+              "nodes": {
+                "p50": 18441.0,
+                "p95": 18441
+              }
+            }
+          }
+        ]
+      },
+      {
+        "engine": "webkit",
+        "version": "27.2",
+        "cases": [
+          {
+            "width": 1440,
+            "theme": "light",
+            "state": "PASS",
+            "layout": {
+              "client": 1440,
+              "scroll": 1440
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          },
+          {
+            "width": 768,
+            "theme": "dark",
+            "state": "PASS",
+            "layout": {
+              "client": 768,
+              "scroll": 768
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          },
+          {
+            "width": 390,
+            "theme": "dark",
+            "state": "PASS",
+            "layout": {
+              "client": 390,
+              "scroll": 390
+            },
+            "filteredRows": 100,
+            "detail": true,
+            "pagination": true
+          }
+        ],
+        "notifications": [
+          {
+            "variant": "j2",
+            "delayInjected": true,
+            "errors": [
+              "null is not an object (evaluating 'e(b).channels')"
+            ],
+            "formVisible": false
+          },
+          {
+            "variant": "em",
+            "delayInjected": true,
+            "errors": [
+              "null is not an object (evaluating 'e(u).channels')"
+            ],
+            "formVisible": false
+          }
+        ],
+        "renderingState": "PASS",
+        "renderingError": null,
+        "metrics": [
+          {
+            "size": 100,
+            "pairs": 20,
+            "j2": {
+              "httpMs": {
+                "p50": 150.5,
+                "p95": 409
+              },
+              "domAfterResponseMs": {
+                "p50": 118.5,
+                "p95": 154
+              },
+              "nodes": {
+                "p50": 4867.0,
+                "p95": 4867
+              }
+            },
+            "em": {
+              "httpMs": {
+                "p50": 141.5,
+                "p95": 479
+              },
+              "domAfterResponseMs": {
+                "p50": 122.5,
+                "p95": 180
+              },
+              "nodes": {
+                "p50": 4867.0,
+                "p95": 4867
+              }
+            }
+          },
+          {
+            "size": 500,
+            "pairs": 20,
+            "j2": {
+              "httpMs": {
+                "p50": 191.0,
+                "p95": 393
+              },
+              "domAfterResponseMs": {
+                "p50": 810.0,
+                "p95": 1078
+              },
+              "nodes": {
+                "p50": 18441.0,
+                "p95": 18441
+              }
+            },
+            "em": {
+              "httpMs": {
+                "p50": 195.5,
+                "p95": 387
+              },
+              "domAfterResponseMs": {
+                "p50": 856.5,
+                "p95": 1045
+              },
+              "nodes": {
+                "p50": 18441.0,
+                "p95": 18441
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "quietRecheck": [
+    {
+      "case": "query-hot-100",
+      "pairs": 40,
+      "match": 40,
+      "j2": {
+        "p50": 98.78,
+        "p95": 113.73
+      },
+      "em": {
+        "p50": 100.13,
+        "p95": 122.27
+      }
+    },
+    {
+      "case": "behavior-cold",
+      "pairs": 40,
+      "match": 40,
+      "j2": {
+        "p50": 240.49,
+        "p95": 331.99
+      },
+      "em": {
+        "p50": 242.12,
+        "p95": 316.66
+      }
+    }
+  ],
+  "qnap": {
+    "kitSha256": "ece81c472abca72ea5d43e671ca8776aa43d22817468c9b1d5b6e8cfe1ac7abe",
+    "localSynthetic": "EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT",
+    "realBackupRestore": "PASS",
+    "exactJ2Rollback": "PASS",
+    "operatorReceipt": {
+      "directory": "/share/ZFS18_DATA/Container/docker/em-2-closeout.XXfIWBXi",
+      "backupLogicalGiB": 6.11,
+      "requiredDiskGiB": 19.32,
+      "productionIdentityUnchanged": true,
+      "exitCode": 0,
+      "status": "EM_PASS J2_ROLLBACK_PASS"
+    }
+  }
+}

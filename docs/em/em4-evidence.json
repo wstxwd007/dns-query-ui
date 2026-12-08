@@ -1,0 +1,1130 @@
+{
+  "oci": {
+    "identity": {
+      "attempt": "1",
+      "baseIndexDigest": "sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54",
+      "basePlatforms": {
+        "amd64": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22",
+        "arm64": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+      },
+      "buildRevision": "r41128-507ffdb004b9",
+      "commit": "e0e17f4e2e7a2aca26345614913e38e33664236c",
+      "indexDigest": "sha256:103efb34c9febb3b0c5580658717bf2632d7a19132266e413691e50b0895461d",
+      "lockSha256": "3eee8335964dd1688f289388b65b7fa9f86af66a8ba52a377724297ffabf643e",
+      "platforms": [
+        {
+          "archiveSha256": "a8caf9d95b8471b2f0c15510b52010bba86b59705f1004ad72084aaba40b5913",
+          "attestationDigests": [
+            "sha256:d9c22d1c7b1329b0b62cb217f917cd5d35e4617ae02f2000da9a747bedbfee0f"
+          ],
+          "kernelArchitecture": "x86_64",
+          "manifestDigest": "sha256:42671b5d5500d6c990565dda1b6619c37305f01dc917e68165b9b3f62237f1f0",
+          "platform": "linux/amd64",
+          "runnerArchitecture": "X64",
+          "scan": "success",
+          "smoke": "success"
+        },
+        {
+          "archiveSha256": "8d5869b97a9f1dc7b8137115d942e40219ed11b4d93ff44828db428308a3aa5d",
+          "attestationDigests": [
+            "sha256:3958d0c21cf0ca695a721188d6750bd3e1dcb61943abfb46d157b5233e634c20"
+          ],
+          "kernelArchitecture": "aarch64",
+          "manifestDigest": "sha256:f76d36f1ee749da534b2a16d4ceca929f622bc80ee5fea5ee9419ef64bb0d7ff",
+          "platform": "linux/arm64",
+          "runnerArchitecture": "ARM64",
+          "scan": "success",
+          "smoke": "success"
+        }
+      ],
+      "run": "47597769781",
+      "sourceSha256": "507ffdb004b9f505419d8144371e94ce52568736b61a158a9156b97ec9dfcff8",
+      "tree": "a60d2e19703b1a21e5b036b57156fdd0692a0983",
+      "uiAssetSha256": "ad0387a337eed096040177273abc3db47969e3979389a1cce47d5c42bedce85f",
+      "uiRevision": "507ffdb004b9",
+      "version": "4.11.28",
+      "webSha256": "f74e714855d3c5b2c0cd983a5a61b0dc85b5da62f601aae040d2da014a486da6"
+    },
+    "oci": {
+      "index": "sha256:103efb34c9febb3b0c5580658717bf2632d7a19132266e413691e50b0895461d",
+      "platforms": {
+        "amd64": {
+          "manifest": "sha256:42671b5d5500d6c990565dda1b6619c37305f01dc917e68165b9b3f62237f1f0",
+          "configId": "sha256:63cdda8f217b527030174d00db667d70678051b81a209bebcdd536a681cc3448",
+          "layers": [
+            "sha256:1d4bdca9263f116e4868b39e695f78ab9dccaded13f5e2bdd75ccdf8cf617340",
+            "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+            "sha256:8bb0ac581bf2d9d5b0a0840582770c428b4844cb629d0c2ec51a990431686228",
+            "sha256:9823650d811faf839a0a69508e89888eea66ace212aaa7cbfb7c86119c77dd95",
+            "sha256:f4dfa44527350da9916d99b022805df1221c5af9c6c4b9214b05d56a393cefd7",
+            "sha256:0fa67e84b0b8452c45f3ced51822dc5cbee43f0b58e4bb542812d15f7aacbeee",
+            "sha256:2c12a7b046b0e6439a2570d155fea33c8fbb4816e2b6ec7ca6dc3a07c1e0b39f",
+            "sha256:f6cf618fcbcb3506626db1bd67adc7ca1e5663dbe72381127f5e03160209d6ad"
+          ],
+          "diffIds": [
+            "sha256:4fe0a0d0c7a66ef543a316147f96330c1420ff8173e9b206abb4d1f4436fc3a8",
+            "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+            "sha256:e59619f9c10eb1e1cf1f57f7730e2cf1b1ec847a95997c1991a6efc214c8727e",
+            "sha256:6d35671d6ef946d1a79790fcfbccf09e76501630334185c4b8afdf5b37c2e960",
+            "sha256:12a39b012229ed356532276f7a4e83ee8df4252ae6e553e17f68db6f298e3b86",
+            "sha256:164c360ce7bfec5bfd9d55673c8c0214e7b332773a1b5b568593da64c84dc4ae",
+            "sha256:0582b98279bbd43d72b91396b162b50e7048d425fd3669db10047a50f0c0e8d1",
+            "sha256:996d2571c21118a3bdf2a0b2d2459cf2fecc0e0584739c302e492d493e2006ce"
+          ],
+          "attestation": "sha256:d9c22d1c7b1329b0b62cb217f917cd5d35e4617ae02f2000da9a747bedbfee0f",
+          "sbomPackages": 28,
+          "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47597769781/attempts/1",
+          "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+          "resolvedDependencies": [
+            {
+              "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Famd64",
+              "digest": {
+                "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+              }
+            },
+            {
+              "uri": "pkg:docker/node@24-alpine?digest=sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22&platform=linux%2Famd64",
+              "digest": {
+                "sha256": "799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+              }
+            }
+          ],
+          "baseManifest": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+        },
+        "arm64": {
+          "manifest": "sha256:f76d36f1ee749da534b2a16d4ceca929f622bc80ee5fea5ee9419ef64bb0d7ff",
+          "configId": "sha256:0dce1a523e9a6e9688e024ed368124414aea53a705197213b6165cb9338e29bc",
+          "layers": [
+            "sha256:63b2818ad0391102d08003b5edf8a20997d6bbc80f13fa85647f69c1490a6829",
+            "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+            "sha256:a02a3e6a23cbf2df3fbf57471e7949b3e86cbf4a03e9a43daae294cfea4ab9be",
+            "sha256:f48fe09ef1ab565a174238091f398178872149f4857f6d1cf2af3737ba87549f",
+            "sha256:84c49b91dbd053d1cabde3ddda4c65bf901b807243b06ddbc04fada962fc806f",
+            "sha256:bd3bc1d8932fdad68dbf64dee077f6ed3d82f2f013f74ec6f661d3d59071b56a",
+            "sha256:3bc47212081f813ef8429e16b3a4107cccc40678684bdecee8b15f78e4e1af30",
+            "sha256:ff7fdbe9b8c0c3c20d3f59db09b7569d72fff32881dfeb29a8c696bc71e8da57"
+          ],
+          "diffIds": [
+            "sha256:9c8c1b012f89069e6d05829374088a574e32b805775bfc03f6f9165a4752931e",
+            "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+            "sha256:2b0b219215194fa1f02509d038be8cd835e2c097b2ff134c679c3563bcacb2a7",
+            "sha256:73e8d196379ee3e99b389d4f11d5c90b2ab0ac75360c434872144d4fb8e872ad",
+            "sha256:89def6fcbfdbe8b7b6ab0a8738b78bda28b534aaae39cc940830c03d471abc6e",
+            "sha256:bbd20d588549194e6c5a1fce330f10c5f52a3e63c519d020459b6037c0d8da59",
+            "sha256:34c6981d76ead87f157635f3c4d98aab32eb4b9ba9aebaf3a4019b39aeade3e0",
+            "sha256:a6e9d2c3920015fcb3dacd2417e3130ff594fbfd6eee2728daaaf8d3b2661ced"
+          ],
+          "attestation": "sha256:3958d0c21cf0ca695a721188d6750bd3e1dcb61943abfb46d157b5233e634c20",
+          "sbomPackages": 28,
+          "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47597769781/attempts/1",
+          "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+          "resolvedDependencies": [
+            {
+              "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Farm64",
+              "digest": {
+                "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+              }
+            },
+            {
+              "uri": "pkg:docker/node@24-alpine?digest=sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238&platform=linux%2Farm64",
+              "digest": {
+                "sha256": "75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+              }
+            }
+          ],
+          "baseManifest": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+        }
+      },
+      "dockerArchiveSha256": "2d5a5ff4dc4ef4bfc5d632106fc0f1ebe323b5463bc487849dc43b1a18a3e42f"
+    },
+    "scan": {
+      "amd64": {
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+          "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+          "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+        },
+        "findings": {
+          "Vulnerabilities": 0,
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "smoke": "success"
+      },
+      "arm64": {
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+          "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+          "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+        },
+        "findings": {
+          "Vulnerabilities": 0,
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "smoke": "success"
+      }
+    },
+    "originalZipSha256": {
+      "15966365644": "e2cedfe33753acf3ace738a29a739bcc4a0d412362b2c285ebbc5d073855f387",
+      "15966345440": "bf343c9bb699b00387d14488ea3aa331e2b9d73e47200728659eaf1dfd2dd430",
+      "15966265341": "428d0dd861154a00517c843b4fe354539d56e159879378593b87fad940ae864c",
+      "15966201292": "b0ce21d4bf5bc66028c6d436684fd93a29ce4866fd9398d53dc81e6454d21e0e",
+      "15966166294": "8b245ec524cf424c0b87a3dc53c5c8291cef21792347374251fe2b597051c65c",
+      "15965956267": "ce584c1edd77eb57b2abb8b0463c623d1db3daa4484dc7b4090776ac0f90b339",
+      "15965481917": "a45f123feb1f1f80ff71e27ce42c86d247390bd500f43f0c1c083942f612e2bc"
+    }
+  },
+  "dqi": {
+    "run": 47596748781,
+    "artifact": 15964778082,
+    "artifactSHA256": "ab2c4c0eb49dbc3700dddac00c7ed2f190dc8ddf6cddedab931befd9bfa193a5",
+    "unifiedId": "dqi-unified-e630ff389a260dde199b0b39568c42f5eac185d42c561fa3f764a03159ba6785",
+    "claims": 96,
+    "icons": 108,
+    "displayAllowedIcons": 108,
+    "apps": 102,
+    "core": 4310,
+    "publisher": {
+      "authenticated": true,
+      "keyId": "dqi-qa-ephemeral",
+      "sequence": 1,
+      "expiresAt": "2026-12-09T02:10:23.050Z",
+      "expired": false,
+      "scopes": [
+        "display",
+        "icons"
+      ],
+      "securityEligible": false,
+      "guardianEligible": false
+    },
+    "negative": {
+      "originalSignature": "PASS",
+      "mutatedZip": "REJECTED",
+      "mutatedIndex": "REJECTED",
+      "forgedSignature": "REJECTED"
+    }
+  },
+  "http": {
+    "status": "PASS",
+    "statuses": {
+      "on": {
+        "loaded": true,
+        "active": true,
+        "enabled": true,
+        "claims": 96,
+        "assets": 108,
+        "unifiedId": "dqi-unified-e630ff389a260dde199b0b39568c42f5eac185d42c561fa3f764a03159ba6785",
+        "publisher": {
+          "authenticated": true,
+          "keyId": "dqi-qa-ephemeral",
+          "sequence": 1,
+          "expiresAt": "2026-12-09T02:10:23.050Z",
+          "expired": false,
+          "scopes": [
+            "display",
+            "icons"
+          ],
+          "securityEligible": false,
+          "guardianEligible": false
+        }
+      },
+      "off": {
+        "loaded": true,
+        "active": false,
+        "enabled": false,
+        "claims": 96,
+        "assets": 108,
+        "unifiedId": "dqi-unified-e630ff389a260dde199b0b39568c42f5eac185d42c561fa3f764a03159ba6785",
+        "publisher": {
+          "authenticated": true,
+          "keyId": "dqi-qa-ephemeral",
+          "sequence": 1,
+          "expiresAt": "2026-12-09T02:10:23.050Z",
+          "expired": false,
+          "scopes": [
+            "display",
+            "icons"
+          ],
+          "securityEligible": false,
+          "guardianEligible": false
+        }
+      },
+      "frozen": {
+        "loaded": false,
+        "active": false,
+        "enabled": false,
+        "claims": 0,
+        "assets": 0,
+        "unifiedId": null,
+        "publisher": null
+      },
+      "corrupt": {
+        "loaded": false,
+        "active": false,
+        "enabled": true,
+        "claims": 0,
+        "assets": 0,
+        "unifiedId": null,
+        "publisher": null
+      },
+      "wrong": {
+        "loaded": false,
+        "active": false,
+        "enabled": true,
+        "claims": 0,
+        "assets": 0,
+        "unifiedId": null,
+        "publisher": null
+      }
+    },
+    "checks": {
+      "corrupt": "REJECTED",
+      "wrong": "REJECTED",
+      "existingLocalLabel": "PRESERVED"
+    },
+    "shownRows": 50,
+    "unknownRows": 50,
+    "wrongSuffixRows": 50,
+    "revisionGate": 404,
+    "crossOriginSync": 403,
+    "pngBytes": 3003
+  },
+  "fixture": {
+    "count": 12000,
+    "domains": 99,
+    "claimRecords": 96,
+    "fixtureCutoff": "2026-12-06T03:34:00.000Z",
+    "inputSha256": "986ce5e2c0c0dfed4b202b132c833c7660194c3d8fe00e22466b32cdb84aaaa6"
+  },
+  "browser": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "functional": {
+        "desktop": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "keyboard",
+          "metrics": {
+            "width": 1440,
+            "scroll": 1440,
+            "orientation": "landscape"
+          }
+        },
+        "tablet": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 768,
+            "scroll": 768,
+            "orientation": "portrait"
+          }
+        },
+        "phone": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 390,
+            "scroll": 390,
+            "orientation": "portrait"
+          }
+        },
+        "landscape": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 844,
+            "scroll": 844,
+            "orientation": "landscape"
+          }
+        }
+      },
+      "dqi": {
+        "dqi": {
+          "state": "PASS",
+          "requests": 1,
+          "decoded": 3,
+          "decoratedRows": 100,
+          "error": ""
+        },
+        "privacy": {
+          "state": "PASS",
+          "labels": 0,
+          "requests": 0
+        },
+        "off": {
+          "state": "PASS",
+          "labels": 0,
+          "requests": 0
+        }
+      },
+      "matrix": [
+        {
+          "test": "performance",
+          "rows": 50,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                48.1,
+                52.3
+              ],
+              "http": [
+                36.05,
+                38.6
+              ],
+              "postResponse": [
+                11.4,
+                13.5
+              ]
+            },
+            "on": {
+              "e2e": [
+                56.4,
+                59.7
+              ],
+              "http": [
+                44.05,
+                47.3
+              ],
+              "postResponse": [
+                11.45,
+                13.7
+              ]
+            }
+          },
+          "e2eP95Change": 14.15,
+          "postResponseP95Change": 1.48
+        },
+        {
+          "test": "performance",
+          "rows": 100,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                76.1,
+                171.2
+              ],
+              "http": [
+                51.75,
+                128.6
+              ],
+              "postResponse": [
+                18.9,
+                47.7
+              ]
+            },
+            "on": {
+              "e2e": [
+                99.55,
+                264.6
+              ],
+              "http": [
+                74.55,
+                221.1
+              ],
+              "postResponse": [
+                20.7,
+                48.3
+              ]
+            }
+          },
+          "e2eP95Change": 54.56,
+          "postResponseP95Change": 1.26
+        },
+        {
+          "test": "performance",
+          "rows": 200,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                61.8,
+                71.2
+              ],
+              "http": [
+                41.25,
+                52.2
+              ],
+              "postResponse": [
+                19.75,
+                22.6
+              ]
+            },
+            "on": {
+              "e2e": [
+                80.05,
+                91.7
+              ],
+              "http": [
+                59.55,
+                65.4
+              ],
+              "postResponse": [
+                20.55,
+                24.1
+              ]
+            }
+          },
+          "e2eP95Change": 28.79,
+          "postResponseP95Change": 6.64
+        },
+        {
+          "test": "performance",
+          "rows": 500,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                87.0,
+                96.8
+              ],
+              "http": [
+                54.1,
+                60.1
+              ],
+              "postResponse": [
+                33.55,
+                37.9
+              ]
+            },
+            "on": {
+              "e2e": [
+                110.15,
+                118.6
+              ],
+              "http": [
+                71.3,
+                78.9
+              ],
+              "postResponse": [
+                37.9,
+                44.7
+              ]
+            }
+          },
+          "e2eP95Change": 22.52,
+          "postResponseP95Change": 17.94
+        }
+      ],
+      "initialLogo": {
+        "state": "FAIL",
+        "error": "page.waitForFunction: Timeout 16000ms exceeded.\n    at privacyAndLogo (/mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:120:15)\n    at async run (/mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:178:37)\n    at async file:///mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:188:12"
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "functional": {
+        "desktop": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "keyboard",
+          "metrics": {
+            "width": 1440,
+            "scroll": 1440,
+            "orientation": "landscape"
+          }
+        },
+        "tablet": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 768,
+            "scroll": 768,
+            "orientation": "portrait"
+          }
+        },
+        "phone": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 390,
+            "scroll": 390,
+            "orientation": "portrait"
+          }
+        },
+        "landscape": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 844,
+            "scroll": 844,
+            "orientation": "landscape"
+          }
+        }
+      },
+      "dqi": {
+        "dqi": {
+          "state": "PASS",
+          "requests": 1,
+          "decoded": 6,
+          "decoratedRows": 100,
+          "error": ""
+        },
+        "privacy": {
+          "state": "PASS",
+          "labels": 0,
+          "requests": 0
+        },
+        "off": {
+          "state": "PASS",
+          "labels": 0,
+          "requests": 0
+        }
+      },
+      "matrix": [
+        {
+          "test": "performance",
+          "rows": 50,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                50.0,
+                54
+              ],
+              "http": [
+                37.0,
+                41
+              ],
+              "postResponse": [
+                12.0,
+                14
+              ]
+            },
+            "on": {
+              "e2e": [
+                58.0,
+                62
+              ],
+              "http": [
+                45.0,
+                49
+              ],
+              "postResponse": [
+                12.5,
+                14
+              ]
+            }
+          },
+          "e2eP95Change": 14.81,
+          "postResponseP95Change": 0.0
+        },
+        {
+          "test": "performance",
+          "rows": 100,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                50.0,
+                58
+              ],
+              "http": [
+                37.5,
+                41
+              ],
+              "postResponse": [
+                12.0,
+                16
+              ]
+            },
+            "on": {
+              "e2e": [
+                65.0,
+                75
+              ],
+              "http": [
+                52.0,
+                56
+              ],
+              "postResponse": [
+                12.0,
+                18
+              ]
+            }
+          },
+          "e2eP95Change": 29.31,
+          "postResponseP95Change": 12.5
+        },
+        {
+          "test": "performance",
+          "rows": 200,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                54.0,
+                65
+              ],
+              "http": [
+                40.0,
+                49
+              ],
+              "postResponse": [
+                13.0,
+                17
+              ]
+            },
+            "on": {
+              "e2e": [
+                72.0,
+                82
+              ],
+              "http": [
+                59.0,
+                64
+              ],
+              "postResponse": [
+                12.0,
+                18
+              ]
+            }
+          },
+          "e2eP95Change": 26.15,
+          "postResponseP95Change": 5.88
+        },
+        {
+          "test": "performance",
+          "rows": 500,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                69.5,
+                78
+              ],
+              "http": [
+                51.0,
+                59
+              ],
+              "postResponse": [
+                16.5,
+                21
+              ]
+            },
+            "on": {
+              "e2e": [
+                86.0,
+                91
+              ],
+              "http": [
+                68.0,
+                73
+              ],
+              "postResponse": [
+                17.0,
+                21
+              ]
+            }
+          },
+          "e2eP95Change": 16.67,
+          "postResponseP95Change": 0.0
+        }
+      ],
+      "initialLogo": {
+        "state": "FAIL",
+        "error": "page.waitForFunction: Timeout 16000ms exceeded.\n    at privacyAndLogo (/mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:120:15)\n    at async run (/mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:178:37)\n    at async file:///mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:188:12"
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "functional": {
+        "desktop": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "keyboard",
+          "metrics": {
+            "width": 1440,
+            "scroll": 1440,
+            "orientation": "landscape"
+          }
+        },
+        "tablet": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 768,
+            "scroll": 768,
+            "orientation": "portrait"
+          }
+        },
+        "phone": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 390,
+            "scroll": 390,
+            "orientation": "portrait"
+          }
+        },
+        "landscape": {
+          "state": "PASS",
+          "visited": 500,
+          "sort": true,
+          "filter": true,
+          "pagination": true,
+          "details": true,
+          "pointer": "touch-and-keyboard",
+          "metrics": {
+            "width": 844,
+            "scroll": 844,
+            "orientation": "landscape"
+          }
+        }
+      },
+      "dqi": {
+        "dqi": {
+          "state": "PASS",
+          "requests": 1,
+          "decoded": 3,
+          "decoratedRows": 100,
+          "error": ""
+        },
+        "privacy": {
+          "state": "PASS",
+          "labels": 0,
+          "requests": 0
+        },
+        "off": {
+          "state": "PASS",
+          "labels": 0,
+          "requests": 0
+        }
+      },
+      "matrix": [
+        {
+          "test": "performance",
+          "rows": 50,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                56.0,
+                59
+              ],
+              "http": [
+                43.0,
+                46
+              ],
+              "postResponse": [
+                11.0,
+                14
+              ]
+            },
+            "on": {
+              "e2e": [
+                65.5,
+                74
+              ],
+              "http": [
+                52.0,
+                58
+              ],
+              "postResponse": [
+                12.0,
+                17
+              ]
+            }
+          },
+          "e2eP95Change": 25.42,
+          "postResponseP95Change": 21.43
+        },
+        {
+          "test": "performance",
+          "rows": 100,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                60.0,
+                70
+              ],
+              "http": [
+                44.5,
+                52
+              ],
+              "postResponse": [
+                14.0,
+                17
+              ]
+            },
+            "on": {
+              "e2e": [
+                77.0,
+                93
+              ],
+              "http": [
+                61.5,
+                69
+              ],
+              "postResponse": [
+                15.0,
+                18
+              ]
+            }
+          },
+          "e2eP95Change": 32.86,
+          "postResponseP95Change": 5.88
+        },
+        {
+          "test": "performance",
+          "rows": 200,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                71.0,
+                82
+              ],
+              "http": [
+                50.5,
+                56
+              ],
+              "postResponse": [
+                19.0,
+                25
+              ]
+            },
+            "on": {
+              "e2e": [
+                87.0,
+                93
+              ],
+              "http": [
+                66.0,
+                72
+              ],
+              "postResponse": [
+                19.5,
+                22
+              ]
+            }
+          },
+          "e2eP95Change": 13.41,
+          "postResponseP95Change": -12.0
+        },
+        {
+          "test": "performance",
+          "rows": 500,
+          "pairs": 20,
+          "timings": {
+            "off": {
+              "e2e": [
+                94.5,
+                103
+              ],
+              "http": [
+                61.0,
+                65
+              ],
+              "postResponse": [
+                32.0,
+                37
+              ]
+            },
+            "on": {
+              "e2e": [
+                120.0,
+                157
+              ],
+              "http": [
+                78.5,
+                122
+              ],
+              "postResponse": [
+                39.0,
+                47
+              ]
+            }
+          },
+          "e2eP95Change": 52.43,
+          "postResponseP95Change": 27.03
+        },
+        {
+          "test": "fullPage",
+          "rows": 100,
+          "pairs": 20,
+          "timings": {
+            "frozen": {
+              "e2e": [
+                97.5,
+                109
+              ],
+              "http": [
+                47.0,
+                52
+              ],
+              "postResponse": [
+                46.5,
+                57
+              ]
+            },
+            "off": {
+              "e2e": [
+                73.5,
+                97
+              ],
+              "http": [
+                47.0,
+                53
+              ],
+              "postResponse": [
+                26.0,
+                42
+              ]
+            }
+          },
+          "e2eP95Change": -11.01,
+          "postResponseP95Change": -26.32
+        },
+        {
+          "test": "fullPage",
+          "rows": 500,
+          "pairs": 20,
+          "timings": {
+            "frozen": {
+              "e2e": [
+                257.5,
+                308
+              ],
+              "http": [
+                66.0,
+                100
+              ],
+              "postResponse": [
+                189.0,
+                230
+              ]
+            },
+            "off": {
+              "e2e": [
+                159.5,
+                183
+              ],
+              "http": [
+                62.0,
+                93
+              ],
+              "postResponse": [
+                94.0,
+                106
+              ]
+            }
+          },
+          "e2eP95Change": -40.58,
+          "postResponseP95Change": -53.91
+        }
+      ],
+      "initialLogo": {
+        "state": "FAIL",
+        "error": "page.waitForFunction: Timeout 16000ms exceeded.\n    at privacyAndLogo (/mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:120:15)\n    at async run (/mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:178:37)\n    at async file:///mnt/c/Users/huhao/.codex/worktrees/dns-ui-em/dns-query-ui/work/em4/browser.mjs:188:12"
+      }
+    }
+  },
+  "pairs": 280,
+  "browserRawSHA256": "c293a278ddcd1fdb0053414157ed2f3ee7cc1341d7495e2ed8a03e842ed55632",
+  "logoRetrySHA256": "1b9c652a9040b7163b4ab55782b4ba29fff69ced6479613e13890901b592e9cc",
+  "coldHTTP": {
+    "off": {
+      "cold": [
+        111.96,
+        131.45
+      ],
+      "warm": [
+        78.74,
+        89.7
+      ],
+      "firstQueryDecorated": 0,
+      "warmQueryDecorated": 0,
+      "maximumCgroupPeakMiB": 106.79
+    },
+    "on": {
+      "cold": [
+        262.32,
+        323.74
+      ],
+      "warm": [
+        99.29,
+        106.22
+      ],
+      "firstQueryDecorated": 20,
+      "warmQueryDecorated": 20,
+      "maximumCgroupPeakMiB": 122.19
+    }
+  },
+  "coldHTTPRawSHA256": "82533952e53b20dbe9932bdbbe8f74191e7ecef9467f3e913957154aab29cd71",
+  "qnap": {
+    "kitSHA256": "2e3152d0a9624d11e532c19eab5d2d3ba9fde4c1386bd9c188de67710669a427",
+    "synthetic": "EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT",
+    "pythonHelper": "EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT",
+    "real": "PENDING"
+  },
+  "risks": [],
+  "openRisks": {
+    "realQnap": "PENDING",
+    "nativeArm64Browser": "NOT_TESTED",
+    "crossArchitectureRestore": "NOT_TESTED",
+    "dqiEnabledE2eP95IncreasePercent": [
+      13.4,
+      54.6
+    ],
+    "dqi500ColdHttpP95IncreasePercent": 146.3,
+    "frozenJ4QaSignatureExpiresAt": "2026-12-09T02:10:23.050Z"
+  }
+}

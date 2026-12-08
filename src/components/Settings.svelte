@@ -35,6 +35,8 @@
   let storageCompleteness: any = $state(null);
   let ipInfo: any = $state(null);
   let notifications: any = $state(null);
+  let notificationsLoading = $state(false);
+  let notificationsFailed = $state(false);
   let behavior: any = $state(null);
   let savedSettings: any = $state(null);
   let draftPreferences = $state<UiPreferences>({ ...defaultUiPreferences });
@@ -254,6 +256,20 @@
       notesLoading = false;
     }
   }
+  async function loadNotifications() {
+    if (notificationsLoading) return;
+    notificationsLoading = true;
+    notificationsFailed = false;
+    try {
+      const result = await apiWithTimeout<any>("/api/notifications");
+      if (!result?.settings || !Array.isArray(result.channels)) throw new Error("通知设置不完整");
+      notifications = result;
+    } catch {
+      notificationsFailed = true;
+    } finally {
+      notificationsLoading = false;
+    }
+  }
   async function load(silent = false) {
     if (silent) refreshingSystem = true;
     else loading = true;
@@ -273,21 +289,19 @@
       const completenessStart = new Date(completenessEnd.getTime() - 24 * 60 * 60 * 1000);
       const gapFallback = { ratio: null, gapCount: 0, gapSeconds: 0, gaps: [], observations: [] };
       const [, results] = await Promise.all([
-        Promise.all([loadExclusions(), loadNotes()]),
+        Promise.all([loadExclusions(), loadNotes(), loadNotifications()]),
         Promise.all([
         optionalSetting<any>("运行状态", "/api/status", systemStatus),
         optionalSetting<any>("存储状态", "/api/runtime", null, 10000),
         optionalSetting<any>("数据完整度", `/api/collection-gaps?from=${encodeURIComponent(completenessStart.toISOString())}&to=${encodeURIComponent(completenessEnd.toISOString())}`, storageCompleteness || gapFallback),
         optionalSetting<any>("IPv4 归属地", "/api/ip-info/settings", ipInfo),
-        optionalSetting<any>("通知设置", "/api/notifications", notifications),
         optionalSetting<any>("行为设置", "/api/behavior/settings", behavior)
         ])
       ]);
-      const [statusResult, runtimeResult, gapsResult, ipResult, notificationResult, behaviorResult] = results;
+      const [statusResult, runtimeResult, gapsResult, ipResult, behaviorResult] = results;
       systemStatus = statusResult.value || systemStatus;
       storageCompleteness = gapsResult.value || storageCompleteness || gapFallback;
       ipInfo = ipResult.value || ipInfo;
-      notifications = notificationResult.value || notifications;
       behavior = behaviorResult.value || behavior;
       if (runtimeResult.value) {
         settings = {
@@ -1132,6 +1146,9 @@
       {:else if activeTab === "notifications"}
         <div class="settings-section notification-settings-page">
           <div class="section-heading"><h3>通知设置</h3><p>将持续异常、采集中断和恢复状态发送到 Telegram。</p></div>
+          {#if notificationsFailed && !notificationsLoading}<UiState kind="error" title="暂时无法读取通知设置" onRetry={loadNotifications}/>
+          {:else if !notifications || notificationsLoading}<UiState kind="loading" title="正在读取通知设置…"/>
+          {:else}
           <div class="settings-card compact-settings-card collapsible-settings-card">
             <div class="subsection-heading with-action"><div><h4>通知规则</h4><p>{notifications.settings.enabled ? "自动通知已开启" : "自动通知已关闭"} · 恢复通知{notifications.settings.notifyRecovery ? "开启" : "关闭"} · 重复提醒 {notifications.settings.repeatMinutes || 0} 分钟</p></div><button onclick={() => notificationRulesExpanded = !notificationRulesExpanded}>{notificationRulesExpanded ? "收起" : "编辑规则"}</button></div>
             {#if notificationRulesExpanded}
@@ -1179,6 +1196,7 @@
               <div class="subsection-heading"><h4>最近通知事件</h4><p>用于确认去重、持续和恢复状态。</p></div>
               <div class="notification-event-list">{#each notifications.events as event}<div><b>{event.title}</b><span class:good={event.status === "recovered"}>{event.status === "recovered" ? "已恢复" : "活动中"}</span><small>{event.lastSentAt ? `最近通知 ${localTime(event.lastSentAt)}` : `发现于 ${localTime(event.firstSeenAt)}`}</small></div>{/each}</div>
             </div>
+          {/if}
           {/if}
         </div>
       {:else}

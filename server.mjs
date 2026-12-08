@@ -1,3 +1,4 @@
+import {validateReleaseAssets} from './release-assets.mjs';
 import {describeDomain} from './domain-intelligence.mjs';
 import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
@@ -1104,7 +1105,8 @@ function isUiAuthorized(request, username, password) {
   }
 }
 
-async function serveStatic(request, requestPath, response) {
+async function serveStatic(request, requestUrl, response) {
+  const requestPath = requestUrl.pathname;
   const normalized = requestPath === "/" ? "/index.html" : requestPath;
   const decoded = decodeURIComponent(normalized);
   const filePath = path.resolve(PUBLIC_DIR, `.${decoded}`);
@@ -1123,17 +1125,30 @@ async function serveStatic(request, requestPath, response) {
       asset = {
         content,
         extension,
+        sha256: createHash("sha256").update(content).digest("hex"),
         gzip: compressible && content.length >= 1024 ? gzipSync(content, { level: 6 }) : null,
         etag: `"${createHash("sha256").update(content).digest("base64url").slice(0, 22)}"`
       };
       STATIC_FILE_CACHE.set(filePath, asset);
     }
-    const immutable = /^\/assets\/(?:[^/]+-[A-Za-z0-9_-]+|app-v\d+(?:\.\d+){2})\.(?:css|js)$/.test(decoded);
+    const entrypoint = /^\/assets\/app-v\d+(?:\.\d+){2}\.(?:css|js)$/.test(decoded);
+    const {searchParams} = requestUrl;
+    const hasKey = searchParams.has('rev') || searchParams.has('sha');
+    const signedEntry = entrypoint && hasKey;
+    const publishedHash = BUILD_INFO.assets?.[decoded.slice(1)];
+    if (entrypoint && (!publishedHash || asset.sha256 !== publishedHash ||
+        (hasKey && (searchParams.size !== 2 || searchParams.get('rev') !== BUILD_INFO.uiRevision ||
+          searchParams.get('sha') !== publishedHash)))) {
+      sendJson(response, 404, {error: '界面资源版本已更换，请重新加载页面'});
+      return;
+    }
+    const immutable = signedEntry || (publishedHash === asset.sha256 &&
+      /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:css|js)$/.test(decoded) && !entrypoint);
     const cacheControl = immutable
       ? "public, max-age=31536000, immutable"
-      : asset.extension === ".html"
-        ? "no-cache, must-revalidate"
-        : "public, max-age=3600";
+      : decoded === "/build.json" || entrypoint
+        ? "no-store"
+        : "no-cache, must-revalidate";
     const baseHeaders = {
       "Content-Type": MIME_TYPES[asset.extension] || "application/octet-stream",
       "Cache-Control": cacheControl,
@@ -3532,7 +3547,7 @@ export function createAppServer(options = {}) {
     const requestUrl = new URL(request.url || "/", "http://localhost");
 
     if (requestUrl.pathname === "/healthz") {
-      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, candidate: BUILD_INFO.candidate });
+      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, uiAssetSha256: BUILD_INFO.uiAssetSha256, candidate: BUILD_INFO.candidate });
       return;
     }
 
@@ -3652,8 +3667,14 @@ export function createAppServer(options = {}) {
       if (request.method === "GET" && requestUrl.pathname.startsWith("/api/dqi/unified/icon/")) {
         const slug=requestUrl.pathname.slice("/api/dqi/unified/icon/".length);
         if(!/^[a-z][a-z0-9-]{0,47}\.png$/.test(slug)){sendJson(response,404,{error:'图标不存在'});return;}
+        const requestedRevision = requestUrl.searchParams.get('v');
+        const current = unifiedCandidate.status().current;
+        if (requestedRevision !== null && requestedRevision !== current?.unifiedId) {
+          sendJson(response, 404, {error:'图标不存在'});
+          return;
+        }
         const image=await unifiedCandidate.getIcon(slug.slice(0,-4),{displayOnly:true});
-        if(!image){sendJson(response,404,{error:'图标不存在'});return;}
+        if(!image || current?.unifiedId !== unifiedCandidate.status().current?.unifiedId){sendJson(response,404,{error:'图标不存在'});return;}
         response.writeHead(200,{'Content-Type':'image/png','Content-Length':image.length,
           'Cache-Control':'private, no-cache, must-revalidate','ETag':`\"${unifiedCandidate.status().current?.iconHashes?.[slug.slice(0,-4)]||''}\"`,'X-Content-Type-Options':'nosniff',
           'Content-Security-Policy':"default-src 'none'"});
@@ -4467,10 +4488,19 @@ export function createAppServer(options = {}) {
           window: requestedWindow,
           intelligence: domainLearning.status()
         }));
+        const evidenceController = new AbortController();
+        const stopEvidence = () => evidenceController.abort();
+        response.once("close", stopEvidence);
+        if (response.destroyed) stopEvidence();
+        const fallbackEvidence = () => evidenceController.signal.aborted ? behaviorResult.value :
+          dqiManager.enrich(behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status()));
         const behaviorWithEvidence = await (unifiedCandidate.status().loaded
-          ? unifiedCandidate.enrich(behaviorResult.value).catch(() => dqiManager.enrich(
-              behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status())))
-          : dqiManager.enrich(behaviorResult.value,dqiOverrideVersion(settings,domainLearning.status())));
+          ? unifiedCandidate.enrich(behaviorResult.value, {signal:evidenceController.signal}).catch(error =>
+              ["DQI_UNIFIED_QUEUE_FULL", "DQI_UNIFIED_BATCH_INVALID", "DQI_UNIFIED_READER_TIMEOUT",
+                "DQI_UNIFIED_READER_CHANGED", "DQI_UNIFIED_READER_CANCELLED"].includes(error?.code)
+                ? behaviorResult.value : fallbackEvidence())
+          : fallbackEvidence()).finally(() => response.removeListener("close", stopEvidence));
+        if (response.destroyed) return;
         // Optional device glyph preferences live in existing SQLite settings. Read after
         // behavior cache lookup so editing a note does not wait for the 300s cache TTL.
         const withGuardianLabels={...behaviorWithEvidence,clients:behaviorWithEvidence.clients.map(client=>({...client,
@@ -4868,6 +4898,37 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      if (requestUrl.pathname === "/api/query/display" && request.method === "POST") {
+        const requestSite = request.headers["sec-fetch-site"];
+        if (requestSite && requestSite !== "same-origin") {
+          sendJson(response, 403, {error:"仅允许同源操作"});
+          return;
+        }
+        const input = JSON.parse((await readBody(request, 4096)) || "{}");
+        if (typeof input?.ticket !== "string" || !/^[a-f0-9-]{36}$/.test(input.ticket) ||
+            !Array.isArray(input.visible) || input.visible.length > 64) {
+          sendJson(response, 400, {error:"展示补全请求无效"});
+          return;
+        }
+        if (response.destroyed) return;
+        const stop = unifiedCandidate.watchDisplayPage(input.ticket, input.visible, update => {
+          if (response.destroyed) return stop();
+          // At most two bounded row batches plus the lease frame can be buffered.
+          response.write(JSON.stringify(update) + "\n");
+        }, () => { if (!response.destroyed) response.end(); });
+        if (!stop) {
+          sendJson(response, 404, {error:"展示请求已失效"});
+          return;
+        }
+        response.once("close", stop);
+        response.writeHead(200, {
+          "Content-Type":"application/x-ndjson; charset=utf-8",
+          "Cache-Control":"no-store",
+          "X-Accel-Buffering":"no"
+        });
+        response.flushHeaders();
+        return;
+      }
       if (requestUrl.pathname === "/api/query" && request.method === "POST") {
         const input = await readJsonBody(request);
         const start = input.from ? normalizeTime(input.from, "") : "";
@@ -5050,8 +5111,11 @@ export function createAppServer(options = {}) {
         const responseTypeItems = mapFacetRows(responseTypeFacetRows);
 
         const displayRules=behaviorSettings(database).guardian.customRules;
+        const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}));
+        const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
-          rows: await unifiedCandidate.decorateLogRows(rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}))),
+          rows: unifiedCandidate.decorateLogRows(displayRows),
+          ...(dqiPage?{dqiPage:dqiPage.ticket,dqiInitialLeaseMs:dqiPage.expiresInMs}:{}),
           stats: {
             total,
             clients: Number(stats.clients || 0),
@@ -5110,7 +5174,7 @@ export function createAppServer(options = {}) {
         sendJson(response, 405, { error: "请求方法不支持" });
         return;
       }
-      await serveStatic(request, requestUrl.pathname, response);
+      await serveStatic(request, requestUrl, response);
     } catch (error) {
       sendJson(response, error?.statusCode || 500, { error: error?.message || "服务处理失败" });
     }
@@ -5134,21 +5198,29 @@ export function createAppServer(options = {}) {
       setSetting(database, "service_heartbeat_at", new Date().toISOString());
       unifiedCandidate.close();
       await dqiManager.close();
-      await logs.close();
-      database.close();
+      try {
+        await logs.close({strict: options.strictShutdown === true});
+        if (options.strictShutdown) {
+          const checkpoint = database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+          if (checkpoint.busy) throw Error("SQLite WAL checkpoint busy");
+        }
+      } finally {
+        database.close();
+      }
     })();
     return storageClosePromise;
   };
   server.on("close", () => {
-    void server.closeStorage();
+    void server.closeStorage().catch(() => {});
   });
   return server;
 }
 
 const directRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (directRun) {
+  if (process.env.NODE_ENV === "production") validateReleaseAssets(ROOT);
   const port = clampInteger(process.env.PORT, 1, 65535, 80);
-  const app = createAppServer({ operationalLogging: true });
+  const app = createAppServer({ operationalLogging: true, strictShutdown: true });
   app.listen(port, "0.0.0.0", () => {
     console.log(`[DNS 查询台 ${APP_VERSION}] 服务已启动：http://0.0.0.0:${port}`);
   });
@@ -5158,7 +5230,12 @@ if (directRun) {
     stopping = true;
     console.log(`[DNS 查询台 ${APP_VERSION}] 收到 ${signal}，正在安全停止`);
     app.close(async () => {
-      await app.closeStorage();
+      try {
+        await app.closeStorage();
+      } catch {
+        console.error("[DNS 查询台] 存储关闭未通过，禁止认定为冷备份状态");
+        process.exit(1);
+      }
       console.log(`[DNS 查询台 ${APP_VERSION}] 已安全停止`);
       process.exit(0);
     });
