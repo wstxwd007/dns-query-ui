@@ -1,0 +1,70 @@
+name: Promote frozen DNS Query UI v4.11.28 OCI
+
+on:
+  push:
+    branches: [codex/v41128-oci-promotion]
+    paths: [.github/workflows/v41128-oci-promotion.yml]
+
+permissions: {}
+
+concurrency:
+  group: dns-query-ui-v41128-immutable-oci-promotion
+  cancel-in-progress: false
+
+jobs:
+  acquire:
+    if: github.repository == 'wstxwd007/dns-query-ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # Draft assets are visible to the repository's write role. Registry secrets are not exposed here.
+      contents: write
+    steps:
+      - name: Retrieve verified draft release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          test "$(gh api repos/wstxwd007/dns-query-ui/git/ref/tags/v4.11.28 --jq .object.sha)" = 2becc141e0c821a2dafa4632b7952143f468a3a6
+          gh release download v4.11.28 --repo wstxwd007/dns-query-ui --pattern 16113792201.zip
+          printf '%s  %s\n' 3403d0154c1c2854cd14c6ae6bd062ce022fb7860e3ea294e8df23bdc331bf20 16113792201.zip | sha256sum -c -
+      - name: Pass the unchanged OCI bytes to the registry job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-v41128-oci
+          path: ${{ runner.temp }}/16113792201.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  promote:
+    needs: acquire
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-v41128-oci
+          path: ${{ runner.temp }}
+      - name: Promote original OCI and verify every remote blob
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DOCKERHUB_USERNAME" && test -n "$DOCKERHUB_TOKEN"
+          python3 -B .github/tools/registry-promote-r3.py publish "$RUNNER_TEMP/16113792201.zip" | tee "$RUNNER_TEMP/registry-receipt.json"
+      - name: Retain registry receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dockerhub-v4.11.28-release-receipt
+          path: ${{ runner.temp }}/registry-receipt.json
+          if-no-files-found: error
+          retention-days: 90
