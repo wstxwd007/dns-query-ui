@@ -1398,25 +1398,32 @@ export class DuckLogStore {
     return { deleted: before.total, remaining: 0 };
   }
 
-  async maintain({ archiveAfterDays = 14, retentionDays = 365 } = {}) {
+  async maintain({ archiveAfterDays = 14, retentionDays = 365, phaseTimings = false } = {}) {
     let deleted = 0;
     let moved = 0;
+    const phases = {};
+    const phase = async (stage, fn) => {
+      if (!phaseTimings) return fn();
+      const start = performance.now();
+      try { return await fn(); }
+      finally { phases[stage] = (phases[stage] ?? 0) + performance.now() - start; }
+    };
     if (retentionDays > 0) {
       const cutoff = new Date(Date.now() - retentionDays * 86400000).toISOString();
-      deleted = (await this.deleteBefore(cutoff)).deleted;
+      deleted = (await phase("retention", () => this.deleteBefore(cutoff))).deleted;
     }
     const archiveCutoff = new Date(Date.now() - archiveAfterDays * 86400000).toISOString();
-    const days = await this.rows(`
+    const days = await phase("archive-selection", () => this.rows(`
       SELECT DISTINCT substr(timestamp, 1, 10) AS day
       FROM dns_logs
       WHERE timestamp < ?
       ORDER BY day
       LIMIT 7
-    `, [archiveCutoff]);
-    for (const item of days) moved += await this.archiveDay(item.day);
-    await this.connection.run("CHECKPOINT");
-    const status = await this.status(archiveCutoff);
-    return { moved, deleted, ...status };
+    `, [archiveCutoff]));
+    for (const item of days) moved += await phase("archive-days", () => this.archiveDay(item.day));
+    await phase("checkpoint", () => this.connection.run("CHECKPOINT"));
+    const status = await phase("status", () => this.status(archiveCutoff));
+    return { moved, deleted, ...status, ...(phaseTimings ? {phaseTimingsMs:phases} : {}) };
   }
 
   async integrityCheck({ full = false } = {}) {

@@ -2,7 +2,7 @@ name: EM native verification
 
 on:
   push:
-    branches: [engineering/em-0-2]
+    branches: [engineering/em-0-2, codex/dqi-ef-r6-preview]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -43,7 +43,13 @@ jobs:
           npm ci
           npm audit --audit-level=high
           npm run check
-          npm test
+          if [[ "$GITHUB_REF_NAME" == codex/dqi-ef-r6-preview ]]; then
+            npm test > "$RUNNER_TEMP/dqi-v2-ui-full.log" 2>&1 && result=0 || result=$?
+            tail -n 8 "$RUNNER_TEMP/dqi-v2-ui-full.log"
+            node tools/dqi-readiness-test-gate.mjs "$RUNNER_TEMP/dqi-v2-ui-full.log" "$result"
+          else
+            npm test
+          fi
           python3 -B tools/test-em-native-oci.py
       - name: Freeze source, lockfile, assets and base image
         id: web
