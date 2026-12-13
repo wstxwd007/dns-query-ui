@@ -56,20 +56,52 @@ export function compileDisplayPreview(bytes,manifest,reader,expectedSourceId){
     if(!keys(r,['baseline_service','brand_app_id','label'])||!text(r.baseline_service)||!text(r.label)||!brand(r.brand_app_id)||id!=='service:'+r.baseline_service.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||profile.has(r.baseline_service))fail();
     profile.set(r.baseline_service,Object.freeze({serviceId:id,label:r.label,brandAppId:r.brand_app_id}));
   }
-  return Object.freeze({claims,profile,claimCount:doc.claims.length});
+  return Object.freeze({claims,profile,claimCount:doc.claims.length,matchIndex:indexClaims(claims)});
 }
 const strength=r=>r.domain.split('.').length*2+Number(r.match_mode==='exact');
-function matches(host,r){return (host===r.domain&&r.match_mode!=='subdomains')||(r.match_mode!=='exact'&&host.endsWith('.'+r.domain));}
+const signature=r=>JSON.stringify([r.serviceId,r.label,r.purpose,r.role,r.brandAppId]);
+function indexClaims(claims){
+  const result=new Map();
+  for(const [domain,rows] of claims){
+    const entries={};
+    function record(scope,row,key){
+      const old=entries[scope];
+      if(!old) entries[scope]={row,key,ambiguous:false};
+      else if(old.key!==key) old.ambiguous=true;
+    }
+    for(const row of rows){
+      const key=signature(row);
+      if(row.match_mode==='exact') record('exact',row,key);
+      else {
+        if(row.match_mode==='suffix') record('suffix',row,key);
+        record('children',row,key);
+      }
+    }
+    result.set(domain,entries);
+  }
+  return result;
+}
 export function projectLogDisplay(name,core,extension,reader,brandKeys){
   const host=normalizeDqiDomain(name);if(!host||core?.domain!==host||!Array.isArray(core.evidence)||!extension)return null;
-  const found=[];const labels=host.split('.');for(let i=0;i<labels.length-1;i++)for(const r of extension.claims.get(labels.slice(i).join('.'))||[])if(matches(host,r))found.push(r);
-  const strongest=Math.max(-1,...found.map(strength)),coreStrength=Math.max(-1,...core.evidence.filter(r=>r.evidence_kind==='service'&&r.service).map(strength));
+  const labels=host.split('.');
+  let best, strongest=-1, coreStrength=-1;
+  const index=extension.matchIndex??indexClaims(extension.claims);
+  for(let i=0;i<labels.length-1;i++){
+    const entry=index.get(labels.slice(i).join('.'));
+    best=i===0?(entry?.exact??entry?.suffix):entry?.children;
+    if(best){
+      strongest=(labels.length-i)*2+Number(i===0&&entry.exact!==undefined);
+      break;
+    }
+  }
+  for(const row of core.evidence){
+    if(row.evidence_kind==='service'&&row.service)coreStrength=Math.max(coreStrength,strength(row));
+  }
   let status,label,purpose='unknown',brand=null,role='unknown',providerLogoKey=null;
   if(strongest>=0&&strongest>=coreStrength){
-    const top=found.filter(r=>strength(r)===strongest);const distinct=new Set(top.map(r=>JSON.stringify([r.serviceId,r.label,r.purpose,r.role,r.brandAppId])));
-    if(distinct.size!==1)return {status:'ambiguous',label:'归属待确认',purposeLabel:'多服务证据',logoKey:null,notUsageEvidence:true};
-    ({label,purpose,role,brandAppId:brand}=top[0]);status='documented_service';
-    providerLogoKey=Object.hasOwn(PROVIDER_ICONS,top[0].serviceId)?PROVIDER_ICONS[top[0].serviceId]:null;
+    if(best.ambiguous)return {status:'ambiguous',label:'归属待确认',purposeLabel:'多服务证据',logoKey:null,notUsageEvidence:true};
+    ({label,purpose,role,brandAppId:brand}=best.row);status='documented_service';
+    providerLogoKey=Object.hasOwn(PROVIDER_ICONS,best.row.serviceId)?PROVIDER_ICONS[best.row.serviceId]:null;
   }else if(core.status==='resolved'){
     const p=extension.profile.get(core.primary_service);label=p?.label||core.primary_service;brand=p?.brandAppId||null;purpose=core.purpose;status='upstream_hint';
   }else if(core.status==='ambiguous')return {status:'ambiguous',label:'归属待确认',purposeLabel:'多服务证据',logoKey:null,notUsageEvidence:true};
