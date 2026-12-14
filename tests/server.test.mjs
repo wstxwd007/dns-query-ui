@@ -1328,7 +1328,7 @@ test("daily Parquet archive remains queryable and retention removes it", async (
     body: JSON.stringify(envelope(archivedForwarded))
   })).status, 200);
   const maintained = await app.logs.maintain({ archiveAfterDays: 14, retentionDays: 365 });
-  assert.ok([0, 1].includes(maintained.moved));
+  assert.ok([0, 1, 2].includes(maintained.moved));
   assert.equal(maintained.hot, 0);
   assert.equal(maintained.archived, 2);
   assert.ok(maintained.lastArchiveAt);

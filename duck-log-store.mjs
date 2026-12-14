@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { DuckDBInstance, StatementType } from "@duckdb/node-api";
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
@@ -58,6 +58,26 @@ function dayFromArchivePath(file) {
   const normalized = file.replaceAll("\\", "/");
   const match = normalized.match(/year=(\d{4})\/month=(\d{2})\/day=(\d{2})\/dns-logs\.parquet$/);
   return match ? `${match[1]}-${match[2]}-${match[3]}` : "";
+}
+
+const dayEnd = day => new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
+
+function containerMemoryLimit() {
+  for (const file of ["/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"]) {
+    try {
+      const bytes = Number(readFileSync(file, "utf8").trim());
+      if (Number.isSafeInteger(bytes) && bytes >= 128 * 1048576) {
+        return Math.min(2048, Math.floor(bytes / 2 / 1048576)) + "MB";
+      }
+    } catch { /* Fall back to DuckDB's host policy outside a bounded cgroup. */ }
+  }
+  return null;
+}
+
+function syncPath(file, mode = "r") {
+  const fd = openSync(file, mode);
+  try { fsyncSync(fd); }
+  finally { closeSync(fd); }
 }
 
 export class DuckLogStore {
@@ -121,9 +141,11 @@ export class DuckLogStore {
       this.cleanupStaleTemporaryFiles();
     }
     const configuration = {
-      threads: String(Math.max(2, Math.min(8, Number(process.env.DUCKDB_THREADS || 4)))),
+      threads: String(Math.max(2, Math.min(8, Math.trunc(Number(process.env.DUCKDB_THREADS)) || 4))),
       preserve_insertion_order: "false"
     };
+    const memoryLimit = containerMemoryLimit();
+    if (memoryLimit) configuration.memory_limit = memoryLimit;
     if (this.persistent) configuration.temp_directory = this.temporaryDirectory;
     this.instance = await DuckDBInstance.create(this.databasePath, configuration);
     this.connection = await this.instance.connect();
@@ -330,6 +352,14 @@ export class DuckLogStore {
         ON CONFLICT (key) DO UPDATE SET value = excluded.value;
       `);
     }
+    await this.discoverArchives();
+    // Only archived UTC days with hot rows can require interrupted publication repair.
+    const archivedDays = new Set(this.archiveFiles.map(dayFromArchivePath).filter(Boolean));
+    if (archivedDays.size) {
+      const last = [...archivedDays].sort().at(-1);
+      const overlap = await this.rows("SELECT DISTINCT substr(timestamp, 1, 10) AS day FROM dns_logs WHERE timestamp < ?", [dayEnd(last)]);
+      for (const { day } of overlap) if (archivedDays.has(day)) await this.archiveDay(day);
+    }
     await this.backfillMissingRollups();
     const recentRollupBuckets = await this.rows(`
       SELECT DISTINCT ${ROLLUP_BUCKET_SQL} AS bucket_start
@@ -337,12 +367,6 @@ export class DuckLogStore {
       WHERE timestamp >= ?
     `, [new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()]);
     await this.refreshRollupsForBuckets(recentRollupBuckets.map((row) => row.bucket_start));
-    await this.discoverArchives();
-    // 如果进程在“归档文件已替换、热库尚未删除”之间退出，启动时重新合并同日数据。
-    for (const file of [...this.archiveFiles]) {
-      const day = dayFromArchivePath(file);
-      if (day) await this.archiveDay(day);
-    }
     await this.refreshView();
     await this.loadSnapshotMeta();
     return this.status();
@@ -1076,6 +1100,9 @@ export class DuckLogStore {
     const buckets = [...new Set(bucketStarts.map(String).filter(Boolean))];
     if (!buckets.length) return;
     const placeholders = buckets.map(() => "?").join(", ");
+    const ordered = [...buckets].sort();
+    const end = new Date(Date.parse(ordered.at(-1)) + 300000).toISOString();
+    const range = `timestamp >= ${sqlString(ordered[0])} AND timestamp < ${sqlString(end)}`;
     await this.connection.run(
       `DELETE FROM diagnostic_rollups_5m WHERE bucket_start IN (${placeholders})`,
       buckets
@@ -1091,7 +1118,7 @@ export class DuckLogStore {
       : "dns_logs";
     await this.connection.run(`
       INSERT INTO diagnostic_rollups_5m (${ROLLUP_COLUMN_SQL})
-      ${this.rollupSelect(`WHERE ${ROLLUP_BUCKET_SQL} IN (${buckets.map(sqlString).join(", ")})`, sources)}
+      ${this.rollupSelect(`WHERE ${range} AND ${ROLLUP_BUCKET_SQL} IN (${buckets.map(sqlString).join(", ")})`, sources)}
     `);
   }
 
@@ -1103,6 +1130,7 @@ export class DuckLogStore {
     this.archiveFiles = directoryFiles(this.archiveDirectory);
     const existing = new Set(this.archiveFiles);
     const manifestRows = await this.rows("SELECT archive_day, file_path FROM archive_manifest");
+    const knownDays = new Set(manifestRows.filter(row => existing.has(row.file_path)).map(row => row.archive_day));
     for (const row of manifestRows) {
       if (!existing.has(row.file_path)) {
         await this.connection.run("DELETE FROM archive_manifest WHERE archive_day = ?", [row.archive_day]);
@@ -1122,8 +1150,7 @@ export class DuckLogStore {
     for (const file of this.archiveFiles) {
       const day = dayFromArchivePath(file);
       if (!day) continue;
-      const known = await this.get("SELECT archive_day FROM archive_manifest WHERE archive_day = ?", [day]);
-      if (!known) await this.updateManifest(day, file);
+      if (!knownDays.has(day)) await this.updateManifest(day, file);
     }
   }
 
@@ -1160,6 +1187,13 @@ export class DuckLogStore {
   async ingest(entries = []) {
     const usable = entries.filter((entry) => entry?.qname);
     if (!usable.length) return { accepted: 0, duplicates: entries.length };
+    const days = new Set(usable.map(entry => entry.timestamp?.slice(0, 10)));
+    const archives = this.archiveFiles.filter(file => days.has(dayFromArchivePath(file)));
+    const archivedDuplicate = archives.length ? `
+      AND NOT EXISTS (
+        SELECT 1 FROM read_parquet([${archives.map(sqlString).join(",")}], union_by_name = true) archived
+        WHERE archived.event_hash = ingest_batch.event_hash
+      )` : "";
     await this.connection.run("DROP TABLE IF EXISTS ingest_batch");
     await this.connection.run("CREATE TEMP TABLE ingest_batch AS SELECT * FROM dns_logs WHERE FALSE");
     const appender = await this.connection.createAppender("ingest_batch");
@@ -1190,7 +1224,7 @@ export class DuckLogStore {
         QUALIFY row_number() OVER (PARTITION BY event_hash ORDER BY timestamp DESC) = 1
           AND NOT EXISTS (
             SELECT 1 FROM dns_logs existing WHERE existing.event_hash = ingest_batch.event_hash
-          )
+          )${archivedDuplicate}
       `);
       const acceptedRow = await this.get("SELECT COUNT(*) AS total FROM accepted_batch");
       const affectedBuckets = await this.rows(`
@@ -1243,55 +1277,92 @@ export class DuckLogStore {
     ]);
   }
 
-  async archiveDay(day) {
-    if (!this.persistent || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return 0;
-    this.ensureArchiveCapacity();
-    const destination = this.archivePath(day);
-    mkdirSync(path.dirname(destination), { recursive: true });
-    const temporary = path.join(this.temporaryDirectory, `archive-${day}-${process.pid}.parquet`);
-    if (existsSync(temporary)) unlinkSync(temporary);
-    const hotCount = Number((await this.get(`
-      SELECT COUNT(*) AS total FROM dns_logs WHERE substr(timestamp, 1, 10) = ?
-    `, [day]))?.total || 0);
-    if (!hotCount) return 0;
-    this.clearBehaviorPlans();
-    const affectedRollupBuckets = (await this.rows(`
-      SELECT DISTINCT ${ROLLUP_BUCKET_SQL} AS bucket_start FROM dns_logs
-      WHERE substr(timestamp, 1, 10) = ?
-    `, [day])).map((row) => row.bucket_start);
-    const sources = existsSync(destination)
-      ? `SELECT ${LOG_COLUMN_SQL} FROM read_parquet(${sqlString(destination)})
-         UNION ALL
-         SELECT ${LOG_COLUMN_SQL} FROM dns_logs WHERE substr(timestamp, 1, 10) = ${sqlString(day)}`
-      : `SELECT ${LOG_COLUMN_SQL} FROM dns_logs WHERE substr(timestamp, 1, 10) = ${sqlString(day)}`;
-    await this.connection.run(`
-      COPY (
-        SELECT ${LOG_COLUMN_SQL}
-        FROM (${sources}) combined
-        QUALIFY row_number() OVER (PARTITION BY event_hash ORDER BY created_at DESC) = 1
-        ORDER BY timestamp
-      ) TO ${sqlString(temporary)}
-      (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 122880)
-    `);
-    const verify = await this.get(`
-      SELECT COUNT(*) AS total FROM read_parquet(${sqlString(temporary)})
-    `);
-    if (Number(verify?.total || 0) < hotCount) {
-      unlinkSync(temporary);
-      throw new Error(`归档校验失败：${day}`);
+  async finishArchivePublication() {
+    const pending = this.archivePublication;
+    if (!pending) return;
+    const {day, end, destination, buckets} = pending;
+    // Retry this durability barrier before deleting hot rows on every recovery.
+    if (process.platform !== "win32") {
+      const archiveRoot = path.resolve(this.archiveDirectory);
+      let directory = path.dirname(path.resolve(destination));
+      while (directory.startsWith(archiveRoot + path.sep)) {
+        syncPath(directory);
+        directory = path.dirname(directory);
+      }
+      syncPath(archiveRoot);
     }
-    renameSync(temporary, destination);
-    await this.connection.run("DELETE FROM dns_logs WHERE substr(timestamp, 1, 10) = ?", [day]);
-    await this.updateManifest(day, destination);
+    await this.connection.run("BEGIN TRANSACTION");
+    try {
+      await this.connection.run("DELETE FROM dns_logs WHERE timestamp >= ? AND timestamp < ?", [day, end]);
+      await this.updateManifest(day, destination);
+      if (buckets.length) {
+        // The file is already published. Include it even if the old view did not.
+        this.archiveFiles = [...new Set([...this.archiveFiles, destination])];
+        await this.refreshRollupsForBuckets(buckets);
+      }
+      await this.connection.run("COMMIT");
+    } catch (error) {
+      await this.connection.run("ROLLBACK");
+      throw error;
+    }
     this.snapshotMetaByDay.delete(day);
     this.snapshotExclusionMetaByDay.delete(day);
     this.snapshotIncidentMetaByDay.delete(day);
     this.snapshotSlowPeakMetaByDay.delete(day);
     this.snapshotSlowPeakExclusionMetaByDay.delete(day);
     await this.refreshView();
-    // Rebuild impacted 5-minute Rollups against the consolidated archive.
-    await this.refreshRollupsForBuckets(affectedRollupBuckets);
-    return hotCount;
+    this.archivePublication = null;
+  }
+
+  async archiveDay(day) {
+    if (!this.persistent || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day))) return 0;
+    if (this.archivePublication) await this.finishArchivePublication();
+    const end = dayEnd(day);
+    const range = `timestamp >= ${sqlString(day)} AND timestamp < ${sqlString(end)}`;
+    const where = `WHERE ${range}`;
+    const hotCount = Number((await this.get(`SELECT count(*) AS total FROM dns_logs ${where}`))?.total || 0);
+    if (!hotCount) return 0;
+    this.ensureArchiveCapacity();
+    const destination = this.archivePath(day);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    const temporary = path.join(this.temporaryDirectory, `archive-${day}-${process.pid}.parquet`);
+    if (existsSync(temporary)) unlinkSync(temporary);
+    this.clearBehaviorPlans();
+    const existing = existsSync(destination);
+    const hot = `SELECT ${LOG_COLUMN_SQL} FROM dns_logs ${where}`;
+    const archived = existing ? `read_parquet(${sqlString(destination)})` : null;
+    // Moving distinct rows leaves the rollups unchanged. Only repair buckets
+    // whose logical row set changes when a previously published row is deduplicated.
+    const buckets = existing ? (await this.rows(`
+      SELECT DISTINCT ${ROLLUP_BUCKET_SQL} AS bucket_start FROM dns_logs
+      ${where} AND event_hash IN (SELECT event_hash FROM ${archived})
+    `)).map(row => row.bucket_start) : [];
+    const source = existing ? `
+      SELECT ${LOG_COLUMN_SQL} FROM (
+        SELECT ${LOG_COLUMN_SQL} FROM ${archived} UNION ALL ${hot}
+      ) combined QUALIFY row_number() OVER (PARTITION BY event_hash ORDER BY created_at DESC) = 1
+    ` : hot;
+    try {
+      await this.connection.run(`
+        COPY (${source} ORDER BY timestamp) TO ${sqlString(temporary)}
+        (FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 122880)
+      `);
+      const staged = `read_parquet(${sqlString(temporary)})`;
+      const input = existing ? `SELECT event_hash FROM ${archived} UNION ALL SELECT event_hash FROM dns_logs ${where}`
+        : `SELECT event_hash FROM dns_logs ${where}`;
+      const missing = await this.get(`
+        SELECT 1 AS missing FROM (${input}) AS original
+        ANTI JOIN ${staged} AS staged USING (event_hash) LIMIT 1
+      `);
+      if (missing) throw new Error(`归档校验失败：${day}`);
+      syncPath(temporary, "r+");
+      renameSync(temporary, destination);
+      this.archivePublication = {day, end, destination, buckets};
+      await this.finishArchivePublication();
+      return hotCount;
+    } finally {
+      if (existsSync(temporary)) unlinkSync(temporary);
+    }
   }
 
   async deleteArchiveFile(day, file) {
@@ -1396,6 +1467,51 @@ export class DuckLogStore {
     await this.refreshView();
     await this.connection.run("CHECKPOINT");
     return { deleted: before.total, remaining: 0 };
+  }
+
+  async maintenanceSlice({ stage, archiveCutoff, retentionCutoff, changed }) {
+    if (this.archivePublication) await this.finishArchivePublication();
+    if (stage === "retention" && retentionCutoff) {
+      const { oldest } = await this.get("SELECT MIN(timestamp) AS oldest FROM dns_logs WHERE timestamp < ?", [retentionCutoff]);
+      if (oldest) {
+        const day = oldest.slice(0, 10);
+        const exclusive = dayEnd(day);
+        const cutoff = retentionCutoff < exclusive ? retentionCutoff : exclusive;
+        const args = [day, cutoff];
+        const deleted = Number((await this.get("SELECT count(*) AS n FROM dns_logs WHERE timestamp >= ? AND timestamp < ?", args)).n);
+        await this.connection.run("BEGIN TRANSACTION");
+        try {
+          await this.connection.run("DELETE FROM dns_logs WHERE timestamp >= ? AND timestamp < ?", args);
+          await this.connection.run("DELETE FROM diagnostic_rollups_5m WHERE bucket_start >= ? AND bucket_start < ?", args);
+          await this.connection.run("COMMIT");
+        } catch (error) {
+          await this.connection.run("ROLLBACK");
+          throw error;
+        }
+        return { stage, deleted };
+      }
+      const file = await this.get(`
+        SELECT archive_day, file_path, row_count, max_timestamp FROM archive_manifest
+        WHERE min_timestamp < ? ORDER BY min_timestamp LIMIT 1
+      `, [retentionCutoff]);
+      if (file) {
+        if (!existsSync(file.file_path) || file.max_timestamp < retentionCutoff) {
+          await this.deleteArchiveFile(file.archive_day, file.file_path);
+        } else {
+          await this.filterArchiveFile(file.archive_day, file.file_path, retentionCutoff);
+        }
+        await this.refreshView();
+        const current = await this.get("SELECT row_count FROM archive_manifest WHERE archive_day = ?", [file.archive_day]);
+        return { stage, deleted: Number(file.row_count) - Number(current?.row_count ?? 0) };
+      }
+    }
+    if (stage === "retention") return { stage: "archive" };
+    if (stage === "archive" && this.persistent) {
+      const { oldest } = await this.get("SELECT MIN(timestamp) AS oldest FROM dns_logs WHERE timestamp < ?", [archiveCutoff]);
+      if (oldest) return { stage, moved: await this.archiveDay(oldest.slice(0, 10)) };
+    }
+    if (changed) await this.connection.run("CHECKPOINT");
+    return { stage: "done" };
   }
 
   async maintain({ archiveAfterDays = 14, retentionDays = 365, phaseTimings = false } = {}) {

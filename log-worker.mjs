@@ -2,7 +2,11 @@ import { parentPort, workerData } from "node:worker_threads";
 import { DuckLogStore } from "./duck-log-store.mjs";
 
 const store = new DuckLogStore(workerData);
-let queue = Promise.resolve();
+const foreground = [];
+const background = [];
+const maintenanceMethods = new Set(["maintenanceSlice", "buildArchiveSnapshots", "close"]);
+let draining = false;
+let foregroundStreak = 0;
 let activeBoundedRead = null;
 const cancelledReads = new Set();
 const boundedReads = new Set();
@@ -14,6 +18,9 @@ async function handle(message) {
     if (message.boundedRead) {
       if (cancelledReads.has(id) || Date.now() >= message.deadline) throw new Error("Bounded read expired");
       activeBoundedRead = id;
+    }
+    if (store.archivePublication && !["maintenanceSlice", "close"].includes(method)) {
+      throw new Error("日志归档发布等待恢复");
     }
     if (typeof store[method] !== "function" || method.startsWith("_")) throw new Error("日志存储操作不存在");
     const result = await store[method](...args);
@@ -38,6 +45,25 @@ async function handle(message) {
   }
 }
 
+function drain() {
+  if (draining) return;
+  draining = true;
+  setImmediate(async () => {
+    try {
+      // Give interactive reads and ingest priority, then guarantee progress
+      // for the oldest waiting maintenance slice under sustained load.
+      const job = background.length && (!foreground.length || foregroundStreak >= 8)
+        ? background.shift() : foreground.shift();
+      if (!job) return;
+      foregroundStreak = maintenanceMethods.has(job.method) ? 0 : foregroundStreak + 1;
+      await handle(job);
+    } finally {
+      draining = false;
+      if (foreground.length || background.length) drain();
+    }
+  });
+}
+
 parentPort.on("message", (message) => {
   if (message.cancelBoundedRead) {
     const id = message.cancelBoundedRead;
@@ -47,5 +73,6 @@ parentPort.on("message", (message) => {
   }
   if (message.boundedRead) boundedReads.add(message.id);
   if (message.timed) message.queuedAt = performance.now();
-  queue = queue.then(() => handle(message), () => handle(message));
+  (maintenanceMethods.has(message.method) ? background : foreground).push(message);
+  drain();
 });

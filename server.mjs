@@ -3284,33 +3284,69 @@ export function createAppServer(options = {}) {
     })();
     return integrityPromise;
   };
-  const runMaintenance = async () => {
-    const startedAt = Date.now();
-    maintenanceState.status = "running";
-    maintenanceState.lastRunAt = new Date().toISOString();
-    try {
-      const policy = storagePolicy();
-      const result = await logs.maintain(policy);
-      if (policy.retentionDays > 0) {
-        const cutoff = new Date(Date.now() - policy.retentionDays * 86400000).toISOString();
-        database.prepare("DELETE FROM collection_gaps WHERE gap_end < ?").run(cutoff);
-      }
-      maintenanceState.status = "healthy";
-      maintenanceState.lastSuccessAt = new Date().toISOString();
-      maintenanceState.lastError = "";
-      maintenanceState.moved = Number(result.moved || 0);
-      maintenanceState.deleted = Number(result.deleted || 0);
-      maintenanceState.durationMs = Date.now() - startedAt;
-      clearAnalyticsCaches();
-      if (maintenanceState.moved > 0 || maintenanceState.deleted > 0) {
-        operationalLog(`日志整理完成：归档 ${maintenanceState.moved} 条，清理 ${maintenanceState.deleted} 条`);
-      }
-    } catch (error) {
-      maintenanceState.status = "error";
-      maintenanceState.lastError = error?.message || "日志维护失败";
-      maintenanceState.durationMs = Date.now() - startedAt;
-      operationalError("后台维护失败", error);
+  let maintenancePromise;
+  let maintenanceTimer;
+  let maintenanceRequested = false;
+  let stoppingStorage = false;
+  const scheduleMaintenance = (delay) => {
+    if (stoppingStorage) return;
+    if (maintenanceTimer) clearTimeout(maintenanceTimer);
+    maintenanceTimer = setTimeout(() => {
+      maintenanceTimer = undefined;
+      void runMaintenance();
+    }, delay);
+    maintenanceTimer.unref();
+  };
+  const runMaintenance = () => {
+    if (stoppingStorage) return;
+    if (maintenancePromise) {
+      maintenanceRequested = true;
+      return maintenancePromise;
     }
+    maintenancePromise = (async () => {
+      const startedAt = Date.now();
+      const policy = storagePolicy();
+      const cut = days => new Date(startedAt - days * 86400000).toISOString();
+      const archiveCutoff = cut(policy.archiveAfterDays);
+      const retentionCutoff = policy.retentionDays > 0 ? cut(policy.retentionDays) : null;
+      maintenanceState.status = "running";
+      maintenanceState.lastRunAt = new Date(startedAt).toISOString();
+      let stage = "retention";
+      let moved = 0;
+      let deleted = 0;
+      try {
+        for (let i = 0; i < 32 && stage !== "done" && !stoppingStorage; i++) {
+          const result = await logs.call("maintenanceSlice", {stage, archiveCutoff, retentionCutoff, changed: moved + deleted > 0});
+          stage = result.stage;
+          moved += result.moved ?? 0;
+          deleted += result.deleted ?? 0;
+          if (result.moved || result.deleted) clearAnalyticsCaches();
+          if (stage !== "done" && !stoppingStorage) await new Promise(resolve => setTimeout(resolve, 125));
+        }
+        if (stoppingStorage) return;
+        if (retentionCutoff) database.prepare("DELETE FROM collection_gaps WHERE gap_end < ?").run(retentionCutoff);
+        maintenanceState.status = stage === "done" ? "healthy" : "scheduled";
+        maintenanceState.lastSuccessAt = new Date().toISOString();
+        maintenanceState.lastError = "";
+        maintenanceState.moved = moved;
+        maintenanceState.deleted = deleted;
+        if (stage !== "done") scheduleMaintenance(1000);
+        if (moved || deleted) operationalLog(`日志整理完成：归档 ${moved} 条，清理 ${deleted} 条`);
+      } catch (error) {
+        maintenanceState.status = "error";
+        maintenanceState.lastError = error?.message || "日志维护失败";
+        operationalError("后台维护失败", error);
+        scheduleMaintenance(15000);
+      } finally {
+        maintenanceState.durationMs = Date.now() - startedAt;
+        maintenancePromise = undefined;
+        if (maintenanceRequested) {
+          maintenanceRequested = false;
+          scheduleMaintenance(125);
+        }
+      }
+    })();
+    return maintenancePromise;
   };
 
   async function deliverNotification(event, status = "active") {
@@ -3443,7 +3479,7 @@ export function createAppServer(options = {}) {
   void logs.ready.then(async () => {
     const storage = await storageStatus();
     operationalLog(`存储已就绪：${Number(storage.total || 0)} 条日志`);
-    await runMaintenance();
+    scheduleMaintenance(12000);
     if (domainLearning.status().enabled) {
       learningStartupTimer = setTimeout(() => void runDomainLearning(), 5000);
       learningStartupTimer.unref?.();
@@ -3905,7 +3941,7 @@ export function createAppServer(options = {}) {
           storage: { ...storage, ...storagePolicy() },
           maintenance: { ...maintenanceState }
         });
-        setTimeout(runMaintenance, 0);
+        scheduleMaintenance(0);
         return;
       }
 
@@ -4987,10 +5023,13 @@ export function createAppServer(options = {}) {
           exclusionRules: exclusionFilter.ruleCount,
           includeExcluded
         });
-        let aggregate = queryAggregateCache.get(aggregateCacheKey);
-        response.setHeader("X-DNS-Aggregate-Cache", aggregate === undefined ? "MISS" : "HIT");
-        if (aggregate === undefined) {
-          const stats = await logs.get(`
+        const queryScope = start && end ? { start, end } : null;
+        const get = (sql, params) => logs.get(sql, params, queryScope);
+        const all = (sql, params) => logs.all(sql, params, queryScope);
+        const cached = queryAggregateCache.get(aggregateCacheKey);
+        response.setHeader("X-DNS-Aggregate-Cache", cached === undefined ? "MISS" : "HIT");
+        const aggregate = cached ?? (await queryAggregateCache.getOrCreate(aggregateCacheKey, async () => {
+          const stats = await get(`
             SELECT
               COUNT(*) AS total,
               COUNT(DISTINCT client_ip) AS clients,
@@ -5008,7 +5047,7 @@ export function createAppServer(options = {}) {
               MAX(response_rtt) AS max_rtt
             FROM all_logs WHERE ${filters.where}
           `, filters.params);
-          const diagnosticFacet = await logs.get(`
+          const diagnosticFacet = await get(`
             SELECT
               COUNT(*) AS total,
               COALESCE(SUM(CASE WHEN diagnostic_class = 'blocked' THEN 1 ELSE 0 END), 0) AS blocked,
@@ -5026,14 +5065,14 @@ export function createAppServer(options = {}) {
               COALESCE(SUM(CASE WHEN diagnostic_class = 'critical_slow' THEN 1 ELSE 0 END), 0) AS critical_slow
             FROM all_logs WHERE ${diagnosticFacetFilters.where}
           `, diagnosticFacetFilters.params);
-          const recordTypeFacetRows = await logs.all(`
+          const recordTypeFacetRows = await all(`
             SELECT qtype AS value, COUNT(*) AS count
             FROM all_logs
             WHERE ${recordTypeFacetFilters.where} AND qtype <> ''
             GROUP BY qtype
             ORDER BY count DESC, qtype ASC
           `, recordTypeFacetFilters.params);
-          const responseTypeFacetRows = await logs.all(`
+          const responseTypeFacetRows = await all(`
             SELECT response_type AS value, COUNT(*) AS count
             FROM all_logs
             WHERE ${responseTypeFacetFilters.where} AND response_type <> ''
@@ -5042,20 +5081,19 @@ export function createAppServer(options = {}) {
           `, responseTypeFacetFilters.params);
           let excludedInScope = 0;
           if (exclusionFilter.ruleCount) {
-            const rawTotal = Number((await logs.get(`
+            const rawTotal = Number((await get(`
               SELECT COUNT(*) AS total FROM all_logs WHERE ${rawFilters.where}
             `, rawFilters.params))?.total || 0);
             const includedFilters = combineSqlFilters(rawFilters, exclusionFilter);
-            const includedTotal = Number((await logs.get(`
+            const includedTotal = Number((await get(`
               SELECT COUNT(*) AS total FROM all_logs WHERE ${includedFilters.where}
             `, includedFilters.params))?.total || 0);
             excludedInScope = Math.max(0, rawTotal - includedTotal);
           }
-          aggregate = { stats, diagnosticFacet, recordTypeFacetRows, responseTypeFacetRows, excludedInScope };
-          queryAggregateCache.set(aggregateCacheKey, aggregate);
-        }
+          return { stats, diagnosticFacet, recordTypeFacetRows, responseTypeFacetRows, excludedInScope };
+        })).value;
         const { stats, diagnosticFacet, recordTypeFacetRows, responseTypeFacetRows, excludedInScope } = aggregate;
-        const resultRows = await logs.all(`
+        const resultRows = await all(`
           WITH page_rows AS (
             SELECT all_logs.*
             FROM all_logs
@@ -5186,7 +5224,10 @@ export function createAppServer(options = {}) {
   let storageClosePromise;
   server.closeStorage = () => {
     storageClosePromise ||= (async () => {
+      stoppingStorage = true;
       clearInterval(cleanupTimer);
+      if (maintenanceTimer) clearTimeout(maintenanceTimer);
+      await maintenancePromise;
       if (snapshotTimer) clearInterval(snapshotTimer);
       if (learningTimer) clearInterval(learningTimer);
       if (learningStartupTimer) clearTimeout(learningStartupTimer);
