@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {normalizeDqiDomain} from './dqi-readonly-adapter.mjs';
+import {isKnowledgeAuthorization} from './vendor/dqi-v2/publisher-v2-knowledge.mjs';
 
 const files={'knowledge-r2.sqlite':16*1024*1024,'psl.dat':2*1024*1024,'lexicon-r2.json':512*1024};
 const flags={candidate_only:true,approved:false,production_eligible:false,recognized:false,guardian_authorized:false,
@@ -64,7 +65,17 @@ const empty=state=>({format:'dqi-knowledge-panel-v1',research_only:true,recogniz
 /** Explicit, owner-controlled isolated assembly. The pin is supplied by the
  * already-authorized installer. Digest verification alone never authorizes use. */
 export function openKnowledgeResearch(root,{pin,isolated=false}={}){
-  if(isolated!==true||!Number.isSafeInteger(pin?.sequence)||pin.sequence<1||
+  if(isolated!==true) throw Error('DQI_KNOWLEDGE_PIN');
+  return openKnowledge(root,pin);
+}
+
+export function openPublisherKnowledge(root,authorization){
+  if(!isKnowledgeAuthorization(authorization)||authorization.expires<=Date.now())throw Error('DQI_KNOWLEDGE_AUTHORIZATION');
+  return openKnowledge(root,authorization,authorization.policySha256);
+}
+
+function openKnowledge(root,pin,litePolicy){
+  if(!Number.isSafeInteger(pin?.sequence)||pin.sequence<1||
     Object.keys(pin.hashes??{}).length!==3||!Object.keys(files).every(name=>sha.test(pin.hashes[name]??''))) throw Error('DQI_KNOWLEDGE_PIN');
   for(const sidecar of ['-wal','-shm','-journal']){
     if(lstatSync(join(root,'knowledge-r2.sqlite'+sidecar),{throwIfNoEntry:false})) throw Error('DQI_KNOWLEDGE_SIDECAR');
@@ -89,6 +100,18 @@ export function openKnowledgeResearch(root,{pin,isolated=false}={}){
       !Object.keys(flags).every(key=>meta.flags?.[key]===flags[key])||meta.r2.distribution_status!=='review_required'||
       meta.r2.upstream_authentication!=='not_established'||meta.r2.lexicon_sha256!==pin.hashes['lexicon-r2.json']||
       meta.input_hashes?.['psl.dat']!==pin.hashes['psl.dat']||!Object.values(meta.input_hashes).includes(meta.r2.source_snapshot_sha256))throw Error('DQI_KNOWLEDGE_METADATA');
+    if(litePolicy){
+      const admission=meta.r2.source_admission;
+      const allowed=new Set(['adguard','public_endpoint_leads','v2fly']);
+      if(admission?.profile!=='lite-candidate'||admission.policy_sha256!==litePolicy||
+        admission.distribution_authorized!==false||!Array.isArray(admission.allow_sources)||
+        !admission.allow_sources.length||new Set(admission.allow_sources).size!==admission.allow_sources.length||
+        admission.allow_sources.some(source=>!allowed.has(source)))throw Error('DQI_KNOWLEDGE_LITE_PROFILE');
+      for(const table of ['statements','record_provenance','lexical_display']){
+        if(db.prepare('SELECT source FROM '+table+' WHERE source NOT IN (SELECT value FROM json_each(?)) LIMIT 1')
+          .get(JSON.stringify(admission.allow_sources)))throw Error('DQI_KNOWLEDGE_LITE_SOURCE');
+      }
+    }
     const hold=db.prepare('SELECT 1 FROM holds WHERE domain IN (SELECT value FROM json_each(?)) LIMIT 1');
     const statements=db.prepare(`
       WITH labels AS (SELECT value AS domain, key FROM json_each(?))

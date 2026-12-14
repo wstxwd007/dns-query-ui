@@ -15,6 +15,7 @@ import { createCoverageProbe, PROBE_PATH } from "./dqi-coverage-probe.mjs";
 import { createLocalValidation, LOCAL_VALIDATION_PATH } from './dqi-local-validation.mjs';
 import { inspectDqiGitHubOnline } from './dqi-github-source.mjs';
 import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
+import { preparePublisherKnowledge } from './dqi-knowledge-production.mjs';
 import { reconcileUnifiedRemoteStatus } from './dqi-remote-status.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
 import { CLIENT_DEVICE_TYPES, readClientDeviceTypes, updateClientDeviceTypes, attachBehaviorDeviceTypes } from './client-note-types.mjs';
@@ -3099,8 +3100,6 @@ export function createAppServer(options = {}) {
   const ingestToken = options.ingestToken ?? process.env.INGEST_TOKEN ?? "";
   const username = options.username ?? process.env.APP_USER ?? "";
   const password = options.password ?? process.env.APP_PASSWORD ?? "";
-  const knowledgeResearch = username && password && typeof options.knowledgeResearch?.detail === "function"
-    ? options.knowledgeResearch : null;
   const retentionDays = retentionInteger(options.retentionDays ?? process.env.RETENTION_DAYS, 365);
   const archiveAfterDays = clampInteger(options.archiveAfterDays ?? process.env.ARCHIVE_AFTER_DAYS, 7, 365, 14);
   const maxIngestBytes = optionalInteger(
@@ -3576,6 +3575,20 @@ export function createAppServer(options = {}) {
     requestTimeoutMs: dqiOptions.requestTimeoutMs,loadTimeoutMs:dqiOptions.loadTimeoutMs
   });
   const unifiedCandidate = createUnifiedCandidateManager();
+  const publisherKnowledge = username && password && options.knowledgePublisher
+    ? preparePublisherKnowledge({
+        configPath, authorizationSha256: options.knowledgePublisher.authorizationSha256,
+        legacyReady: unifiedCandidate.knowledgeReady,
+        legacyStatus(domain) {
+          const local = describeDomain(domain, behaviorSettings(database).guardian.customRules);
+          return local.known ? "matched" : unifiedCandidate.knowledgeStatus(domain);
+        },
+        onUnavailable: () => operationalLog("Knowledge 授权或已验签代际不可用，详情保持关闭")
+      }) : null;
+  const isolatedKnowledge = username && password && typeof options.knowledgeResearch?.detail === "function"
+    ? options.knowledgeResearch : null;
+  const knowledgeResearch = options.knowledgePublisher ? publisherKnowledge : isolatedKnowledge;
+  const knowledgeAvailable = () => knowledgeResearch && (knowledgeResearch.available?.() ?? true);
   let unifiedRemoteCheckedAt=0, unifiedRemote=null, unifiedRemotePending=null, unifiedManualSyncAt=0;
   function localGitHubTokenReady() {
     try {
@@ -4899,7 +4912,7 @@ export function createAppServer(options = {}) {
       }
 
       if (requestUrl.pathname === "/api/knowledge-detail" && request.method === "POST") {
-        if (!knowledgeResearch || (request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin")) {
+        if (!knowledgeAvailable() || (request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin")) {
           sendJson(response, 404, { error: "接口不存在" });
           return;
         }
@@ -5199,7 +5212,7 @@ export function createAppServer(options = {}) {
         const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}));
         const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
-          ...(knowledgeResearch ? { knowledgeAvailable: true } : {}),
+          ...(knowledgeAvailable() ? { knowledgeAvailable: true } : {}),
           rows: unifiedCandidate.decorateLogRows(displayRows),
           ...(dqiPage?{dqiPage:dqiPage.ticket,dqiInitialLeaseMs:dqiPage.expiresInMs}:{}),
           stats: {
@@ -5285,6 +5298,8 @@ export function createAppServer(options = {}) {
       if (geoUpdateTimer) clearInterval(geoUpdateTimer);
       if (geoStartupTimer) clearTimeout(geoStartupTimer);
       setSetting(database, "service_heartbeat_at", new Date().toISOString());
+      try { publisherKnowledge?.close(); }
+      catch { operationalLog("Knowledge 临时只读文件清理失败"); }
       unifiedCandidate.close();
       await dqiManager.close();
       try {
@@ -5309,7 +5324,9 @@ const directRun = process.argv[1] && import.meta.url === pathToFileURL(process.a
 if (directRun) {
   if (process.env.NODE_ENV === "production") validateReleaseAssets(ROOT);
   const port = clampInteger(process.env.PORT, 1, 65535, 80);
-  const app = createAppServer({ operationalLogging: true, strictShutdown: true });
+  const knowledgePublisher = process.env.DQI_KNOWLEDGE_ENABLED === "1"
+    ? { authorizationSha256: process.env.DQI_KNOWLEDGE_AUTHORIZATION_SHA256 } : null;
+  const app = createAppServer({ operationalLogging: true, strictShutdown: true, knowledgePublisher });
   app.listen(port, "0.0.0.0", () => {
     console.log(`[DNS 查询台 ${APP_VERSION}] 服务已启动：http://0.0.0.0:${port}`);
   });

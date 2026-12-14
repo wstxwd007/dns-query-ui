@@ -95,6 +95,9 @@ test('real candidate: temporary Ed25519 channel, old release compatibility, tamp
   manager=createUnifiedCandidateManager({root:join(root,'cache'),trustFile,allowTestRoot:true,enabled:true,logDisplayEnabled:true,autoSchedule:false,remoteInspect:()=>inspectRemote(),remoteDownload:async()=>new Map(downloadFiles)});
   await manager.sync();
   assert.equal(manager.status().logDisplayPreviewActive,true);
+  assert.equal(manager.knowledgeReady(),true);
+  assert.equal(manager.knowledgeStatus('mesu.apple.com'),'matched');
+  assert.equal(manager.knowledgeStatus('neutral.knowledge-fixture.test'),'unknown');
   const rows=[{domain:'mesu.apple.com',serviceDisplay:{known:false},count:1}];
   async function cachedProjection(){
    for(let i=0;i<60;i++){

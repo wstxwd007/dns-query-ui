@@ -457,6 +457,7 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     });
     return ()=>endDisplayPage(ticket,page);
   }
+  const knowledgeReady=()=>!closed&&!pending&&Boolean(coreReader&&reader&&displayPreview&&publisherAllowsDisplay(active?.publisher));
   return {status,inspect,sync,issueDisplayPage,watchDisplayPage,
     async getIcon(key,{brandOnly=false,displayOnly=false}={}){
       if(brandOnly&&!active?.brandIconKeys?.includes(key))return null;
@@ -469,6 +470,14 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     listIcons(){return active?.iconKeys||[];},listApps(limit=100){return reader?reader.listApps(limit):[];},
     lookup(name,includeCandidates=false){return reader?.lookup(name,{includeCandidates})??{status:'unavailable',primary_app:null,evidence:[]};},
     lookupCore(name){return coreReader?.matchBatch([name])[0]??{status:'unavailable',primary_service:null};},
+    knowledgeReady,
+    knowledgeStatus(name){
+      if(!knowledgeReady())return 'unavailable';
+      const hit=coreReader.matchBatch([name],{includeEvidence:true})[0];
+      if(hit?.domain!==name)return 'unavailable';
+      if(hit.status!=='unmatched'||projectLogDisplay(name,hit,displayPreview,reader,active.brandIconKeys))return 'matched';
+      return 'unknown';
+    },
     decorateLogRows(rows){
       const cache=displayCache;
       if(!canDisplay(cache)||!Array.isArray(rows)||rows.length>500)return rows;
