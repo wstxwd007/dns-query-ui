@@ -3099,6 +3099,8 @@ export function createAppServer(options = {}) {
   const ingestToken = options.ingestToken ?? process.env.INGEST_TOKEN ?? "";
   const username = options.username ?? process.env.APP_USER ?? "";
   const password = options.password ?? process.env.APP_PASSWORD ?? "";
+  const knowledgeResearch = username && password && typeof options.knowledgeResearch?.detail === "function"
+    ? options.knowledgeResearch : null;
   const retentionDays = retentionInteger(options.retentionDays ?? process.env.RETENTION_DAYS, 365);
   const archiveAfterDays = clampInteger(options.archiveAfterDays ?? process.env.ARCHIVE_AFTER_DAYS, 7, 365, 14);
   const maxIngestBytes = optionalInteger(
@@ -4896,6 +4898,35 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      if (requestUrl.pathname === "/api/knowledge-detail" && request.method === "POST") {
+        if (!knowledgeResearch || (request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin")) {
+          sendJson(response, 404, { error: "接口不存在" });
+          return;
+        }
+        response.setHeader("Cache-Control", "private, no-store");
+        const input = await readJsonBody(request);
+        if (!input || !/^[a-f0-9]{64}$/.test(input.id || "") ||
+          Object.keys(input).some(key => key !== "id" && key !== "time") ||
+          (input.time && !normalizeTime(input.time, ""))) {
+          sendJson(response, 400, { error: "日志标识无效" });
+          return;
+        }
+        const row = await logs.detail(input.id, input.time ? normalizeTime(input.time, "") : "");
+        if (!row) {
+          sendJson(response, 404, { error: "日志不存在或已被清理" });
+          return;
+        }
+        let view = null;
+        try {
+          // Authority and the queried hostname are derived on the server.
+          // The research adapter can only return a display-only detail panel.
+          const domain = normalizeDnsEntry(JSON.parse(row.rawJson))?.qname;
+          if (domain) view = await knowledgeResearch.detail(domain);
+        } catch { /* Optional research fails closed. */ }
+        sendJson(response, 200, { knowledge: view });
+        return;
+      }
+
       if (requestUrl.pathname === "/api/log-detail" && request.method === "GET") {
         const eventHash = String(requestUrl.searchParams.get("id") || "").trim().toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(eventHash)) {
@@ -5168,6 +5199,7 @@ export function createAppServer(options = {}) {
         const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}));
         const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
+          ...(knowledgeResearch ? { knowledgeAvailable: true } : {}),
           rows: unifiedCandidate.decorateLogRows(displayRows),
           ...(dqiPage?{dqiPage:dqiPage.ticket,dqiInitialLeaseMs:dqiPage.expiresInMs}:{}),
           stats: {

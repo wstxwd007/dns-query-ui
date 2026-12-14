@@ -13,6 +13,8 @@
     pushLayerHistory, readNavigationState, requestLayerBack
   } from "../lib/navigation";
   import LogCard from "./LogCard.svelte";
+  import { panelView } from "../lib/dqi-knowledge-panel.mjs";
+  import RemoteIcon from "./ui/RemoteIcon.svelte";
 
   let { initialFilters = {}, source = "", onBack = () => {}, privacy = false, rememberFilters = true, refreshToken = 0, stacked = false }: {
     initialFilters?: Record<string, any>;
@@ -161,6 +163,10 @@
     source && Object.values(initialFilters).some((value) => value !== "" && value !== undefined && value !== null)
   ));
   let detail: any = $state(null);
+  let knowledgeRequest: AbortController | undefined;
+  $effect(() => {
+    if (privacy) clearKnowledgeRequest();
+  });
   let detailLoading = $state(false);
   let live = $state(false);
   let categoryMode = $state<"diagnostics" | "recordTypes" | "responseTypes">("diagnostics");
@@ -334,6 +340,7 @@
     apply();
   }
   function openDetail(item: any) {
+    clearKnowledgeRequest();
     if (!detail) {
       pushLayerHistory("logs", "log-detail");
       detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -346,6 +353,7 @@
     if (!privacy && item.answer && item.answer !== "—") void loadIpInfo(item);
   }
   function clearDetail() {
+    clearKnowledgeRequest();
     detail = null;
     detailLoading = false;
     const trigger = detailsTrigger;
@@ -354,6 +362,33 @@
   }
   function closeDetail() {
     if (!requestLayerBack("log-detail")) clearDetail();
+  }
+  function clearKnowledgeRequest() {
+    knowledgeRequest?.abort();
+    knowledgeRequest = undefined;
+    if (detail) {
+      detail.knowledge = null;
+      detail.knowledgeMessage = "";
+      detail.knowledgeLoading = false;
+    }
+  }
+  async function showKnowledge() {
+    if (!detail || privacy || !result?.knowledgeAvailable || detail.knowledgeLoading) return;
+    const item = detail.item;
+    const request = knowledgeRequest = new AbortController();
+    detail.knowledgeLoading = true;
+    detail.knowledgeMessage = "";
+    try {
+      const response = await api<any>("/api/knowledge-detail",
+        {method:"POST",body:JSON.stringify({id:item.id,time:item.time})},request.signal);
+      if (knowledgeRequest !== request || detail?.item?.id !== item.id || privacy) return;
+      detail.knowledge = panelView(response.knowledge,{enabled:true,expanded:true});
+      if (!detail.knowledge) detail.knowledgeMessage = "暂无可展示的公开来源记录";
+    } catch {
+      if (knowledgeRequest === request && detail?.item?.id === item.id && !privacy) detail.knowledgeMessage = "公开来源记录暂不可用";
+    } finally {
+      if (knowledgeRequest === request && detail?.item?.id === item.id) detail.knowledgeLoading = false;
+    }
   }
   async function loadDetailContext(item: any) {
     if (!detail || detail.item.id !== item.id) return;
@@ -787,6 +822,32 @@
           {#if detail.ipInfoLoading}<div class="empty compact">正在查询 IP 归属信息…</div>
           {:else if detail.ipInfoError}<div class="notice error">{detail.ipInfoError}</div>
           {:else}<div class="detail-ip-list">{#each detail.ipInfo.items as item}<div><strong>{item.ip}</strong><span>{item.error || ipLocation(item)}</span><small>{item.error ? "归属查询失败，不影响日志记录" : item.public ? ipOrganization(item) : item.label}</small>{#if ipFlags(item)}<em>{ipFlags(item)}</em>{/if}</div>{/each}</div>{/if}
+        </section>
+      {/if}
+      {#if !privacy && result?.knowledgeAvailable}
+        <section class="detail-ip-info" aria-label="公开知识">
+          <header><div><b>公开来源记录</b></div></header>
+          {#if detail.knowledge}
+            <p>{detail.knowledge.warning}</p>
+            <ul>
+              {#each detail.knowledge.rows as row}
+                <li>
+                  <RemoteIcon fallbackKind="general" fallback="源" />
+                  <strong>{row.displayLabel}</strong>
+                  <span>{row.sourceKind} · {row.domain} · {row.scope}</span>
+                  <details><summary>来源与原标签</summary><div>{row.source} · {row.originalLabel} · {row.basis}</div>
+                    <small>第 {row.line} 行 · {row.record}</small>
+                  </details>
+                </li>
+              {/each}
+            </ul>
+            <button onclick={clearKnowledgeRequest}>收起公开来源</button>
+          {:else}
+            <button disabled={detail.knowledgeLoading} onclick={showKnowledge}>
+              {detail.knowledgeLoading ? "加载中…" : "查询公开来源"}
+            </button>
+            {#if detail.knowledgeMessage}<p role="status">{detail.knowledgeMessage}</p>{/if}
+          {/if}
         </section>
       {/if}
       <div class="detail-actions">
