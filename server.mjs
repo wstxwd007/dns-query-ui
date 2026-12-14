@@ -3315,13 +3315,21 @@ export function createAppServer(options = {}) {
       let moved = 0;
       let deleted = 0;
       try {
-        for (let i = 0; i < 32 && stage !== "done" && !stoppingStorage; i++) {
-          const result = await logs.call("maintenanceSlice", {stage, archiveCutoff, retentionCutoff, changed: moved + deleted > 0});
-          stage = result.stage;
-          moved += result.moved ?? 0;
-          deleted += result.deleted ?? 0;
-          if (result.moved || result.deleted) clearAnalyticsCaches();
-          if (stage !== "done" && !stoppingStorage) await new Promise(resolve => setTimeout(resolve, 125));
+        if (logDatabasePath === ":memory:") {
+          const result = await logs.maintain(policy);
+          moved = result.moved;
+          deleted = result.deleted;
+          stage = "done";
+          clearAnalyticsCaches();
+        } else {
+          for (let i = 0; i < 32 && stage !== "done" && !stoppingStorage; i++) {
+            const result = await logs.call("maintenanceSlice", {stage, archiveCutoff, retentionCutoff, changed: moved + deleted > 0});
+            stage = result.stage;
+            moved += result.moved ?? 0;
+            deleted += result.deleted ?? 0;
+            if (result.moved || result.deleted) clearAnalyticsCaches();
+            if (stage !== "done" && !stoppingStorage) await new Promise(resolve => setTimeout(resolve, 125));
+          }
         }
         if (stoppingStorage) return;
         if (retentionCutoff) database.prepare("DELETE FROM collection_gaps WHERE gap_end < ?").run(retentionCutoff);
