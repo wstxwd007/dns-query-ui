@@ -3479,7 +3479,8 @@ export function createAppServer(options = {}) {
   void logs.ready.then(async () => {
     const storage = await storageStatus();
     operationalLog(`存储已就绪：${Number(storage.total || 0)} 条日志`);
-    scheduleMaintenance(12000);
+    if (logDatabasePath === ":memory:") await runMaintenance();
+    else scheduleMaintenance(12000);
     if (domainLearning.status().enabled) {
       learningStartupTimer = setTimeout(() => void runDomainLearning(), 5000);
       learningStartupTimer.unref?.();
