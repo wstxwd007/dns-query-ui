@@ -3314,6 +3314,7 @@ export function createAppServer(options = {}) {
       let stage = "retention";
       let moved = 0;
       let deleted = 0;
+      let retryAfterMs = 0;
       try {
         if (logDatabasePath === ":memory:") {
           const result = await logs.maintain(policy);
@@ -3327,8 +3328,13 @@ export function createAppServer(options = {}) {
             stage = result.stage;
             moved += result.moved ?? 0;
             deleted += result.deleted ?? 0;
-            if (result.moved || result.deleted) clearAnalyticsCaches();
-            if (stage !== "done" && !stoppingStorage) await new Promise(resolve => setTimeout(resolve, 125));
+            retryAfterMs = result.retryAfterMs ?? 0;
+            if (result.deleted || result.repaired) clearAnalyticsCaches();
+            else if (result.moved) storageStatusCache.clear();
+            if (stage !== "done" && !stoppingStorage) {
+              const wait = result.moved && logs.pending.size === 0 ? 25 : 125;
+              await new Promise(resolve => setTimeout(resolve, wait));
+            }
           }
         }
         if (stoppingStorage) return;
@@ -3339,6 +3345,7 @@ export function createAppServer(options = {}) {
         maintenanceState.moved = moved;
         maintenanceState.deleted = deleted;
         if (stage !== "done") scheduleMaintenance(1000);
+        else if (retryAfterMs) scheduleMaintenance(retryAfterMs);
         if (moved || deleted) operationalLog(`日志整理完成：归档 ${moved} 条，清理 ${deleted} 条`);
       } catch (error) {
         maintenanceState.status = "error";

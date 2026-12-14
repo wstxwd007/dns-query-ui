@@ -65,3 +65,40 @@ test("worker serves a foreground burst while giving a waiting archive slice a tu
   await Promise.all([first,low,...Array.from({length:30},()=>worker.call("get","SELECT 1").then(()=>{acknowledged++;}))]);
   assert.ok(observed>=1 && observed<=9,`foreground completions when maintenance ran: ${observed}`);
 });
+
+test("a published day stays visible exactly once while bounded cleanup resumes after restart", async t => {
+  const root = await mkdtemp(join(tmpdir(),"j6-adaptive-"));
+  const options = optionsFor(root);
+  let store = new DuckLogStore(options);
+  t.after(async()=>{await store?.close();await rm(root,{recursive:true,force:true});});
+  const day = "2026-06-04";
+  const rows = Array.from({length:5200},(_,i)=>item("batch-"+i,day));
+  const invariant = async() => {
+    const {total,unique}=await store.get("SELECT count(*) AS total,count(DISTINCT event_hash) AS unique FROM all_logs");
+    assert.deepEqual({total,unique},{total:5201,unique:5201});
+    const range={start:day+"T00:00:00.000Z",end:day+"T23:59:59.999Z"};
+    assert.equal((await store.dashboardRead("get","SELECT count(*) AS n FROM all_logs WHERE timestamp BETWEEN ? AND ?",
+      [range.start,range.end],range)).n,5201);
+  };
+  await store.init();
+  assert.equal((await store.ingest(rows)).accepted,5200);
+  const first=await store.maintenanceSlice({stage:"archive",archiveCutoff});
+  assert.equal(first.moved,4096);
+  assert.ok(store.archiveCleanup);
+  const late=item("new-after-publish",day);
+  assert.deepEqual(await store.ingest([rows[5199],late]),{accepted:1,duplicates:1});
+  await invariant();
+  assert.equal((await store.status()).total,5201);
+  await store.close();
+  store=new DuckLogStore(options);
+  await store.init();
+  assert.ok(store.archiveCleanup);
+  await invariant();
+  assert.equal((await store.maintenanceSlice({stage:"archive",archiveCutoff})).moved,1104);
+  assert.equal((await store.status()).hot,1);
+  assert.deepEqual(await store.ingest([rows[5199]]),{accepted:0,duplicates:1});
+  assert.equal((await store.maintenanceSlice({stage:"archive",archiveCutoff})).moved,1);
+  await invariant();
+  assert.equal((await store.status()).archiveFiles,1);
+  assert.equal((await store.status()).hot,0);
+});
