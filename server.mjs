@@ -4999,8 +4999,8 @@ export function createAppServer(options = {}) {
         const order = input.order === "asc" ? "ASC" : "DESC";
         const sortBy = input.sortBy === "responseRtt" ? "responseRtt" : "timestamp";
         const orderBy = sortBy === "responseRtt"
-          ? `response_rtt IS NULL ASC, response_rtt ${order}, timestamp DESC`
-          : `timestamp ${order}`;
+          ? `response_rtt IS NULL ASC, response_rtt ${order}, timestamp DESC, event_hash ASC`
+          : `timestamp ${order}, event_hash ASC`;
         const rawFilters = buildSqlFilters(filterInput, start, end);
         const exclusionFilter = statisticsExclusionFilter(database);
         const includeExcluded = ["1", "true", "on", "yes"].includes(String(input.includeExcluded || "").toLowerCase());

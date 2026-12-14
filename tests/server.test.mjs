@@ -1696,3 +1696,31 @@ test("v4.11.27 uses offline ip2region settings, mirror fallback, SOCKS5 updates 
   assert.ok(events.some((event) => event.key === "aggregate:upstream"));
   assert.match(notificationText(events[0]), /DNS 查询台提醒/);
 });
+
+test("query pages remain stable for equal timestamps with and without range pruning", async (t) => {
+  const app = createAppServer({configPath:":memory:",logDatabasePath:":memory:",ingestToken:"page-test"});
+  app.listen(0,"127.0.0.1");
+  await once(app,"listening");
+  t.after(()=>closeApp(app));
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const timestamp = "2026-11-26T20:00:00.000Z";
+  const events = Array.from({length:20},(_,i)=>envelope(entry({timestamp,
+    question:{questionName:`page-${i}.example.test`,questionType:"A",questionClass:"IN"}
+  })).events[0]);
+  const response = await fetch(base+"/api/ingest",{method:"POST",
+    headers:{"Content-Type":"application/json",authorization:"Bearer page-test"},body:JSON.stringify({events})});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).accepted,20);
+  const ids = async (page, range={}) => {
+    const result = await fetch(base+"/api/query",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({page,pageSize:10,includeExcluded:true,...range})});
+    assert.equal(result.status,200);
+    return (await result.json()).rows.map(row=>row.id);
+  };
+  const range={from:"2026-11-26T19:00:00.000Z",to:"2026-11-26T21:00:00.000Z"};
+  const first=await ids(1,range);
+  const second=await ids(2,range);
+  assert.deepEqual(await ids(1),first);
+  assert.deepEqual(await ids(2),second);
+  assert.equal(new Set([...first,...second]).size,20);
+});
