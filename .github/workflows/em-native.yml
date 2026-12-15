@@ -2,7 +2,7 @@ name: EM native verification
 
 on:
   push:
-    branches: [engineering/em-0-2, codex/dqi-ef-r6-preview, codex/j6-r3-joint]
+    branches: [engineering/em-0-2, codex/dqi-ef-r6-preview, codex/j6-r3-joint, codex/v41129-private]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -153,6 +153,7 @@ jobs:
           push: false
           labels: |
             org.opencontainers.image.source=https://github.com/wstxwd007/dns-query-ui
+            io.dns-query-ui.candidate=v${{ env.APP_VERSION }}-candidate
             org.opencontainers.image.version=${{ env.APP_VERSION }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.base.digest=${{ env.BASE_MANIFEST }}

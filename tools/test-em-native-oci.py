@@ -15,11 +15,11 @@ import time
 
 script = pathlib.Path(__file__).with_name("em-native-oci.py")
 commit, tree, web = "a" * 40, "b" * 40, "c" * 64
-version = "4.11.28"
+version = "4.11.29"
 base = {"amd64": "sha256:" + "d" * 64, "arm64": "sha256:" + "e" * 64}
 identity = {"commit": commit, "tree": tree, "webSha256": web, "version": version,
             "sourceSha256": web, "lockSha256": web, "uiAssetSha256": web,
-            "uiRevision": web[:12], "buildRevision": "r41128-" + web[:12],
+            "uiRevision": web[:12], "buildRevision": "r41129-" + web[:12],
             "baseIndexDigest": "sha256:" + web, "basePlatforms": base}
 image_type = "application/vnd.oci.image.manifest.v1+json"
 index_type = "application/vnd.oci.image.index.v1+json"
