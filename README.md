@@ -1,4 +1,8 @@
-# DNS Query UI v4.11.29 · 私用候选
+# DNS Query UI v4.11.30 · 本地候选
+
+状态与运行时共用 60 秒存储统计。仪表盘复用汇总计数，通过 Server-Timing 返回统计耗时。尚未部署。
+
+## DNS Query UI v4.11.29 · 私用候选
 
 本次仅调整统一库在线检查结果的颜色、状态文字和远端版本提示。候选标签为 `wstxwd007/dns-query-ui:v4.11.29-candidate`，保留原端口、卷和环境变量。Knowledge 默认关闭。所有者接受私用候选的已知浏览器性能偏差，V2.1 预验收原判定为 REJECT，另有 66 项 INCONCLUSIVE。升级前保留原镜像和停写后的一致备份。
 

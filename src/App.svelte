@@ -408,14 +408,23 @@
     }
   }
 
+  let healthPending = false;
+  let healthFailures = $state(0);
+  let lastHealthError = $state("");
   async function checkHealth() {
+    if (healthPending) return;
+    healthPending = true;
     void checkVersion();
     void refreshIconRevision();
     try {
       const result = await api<any>("/api/status");
       connection = result.connection.state;
     } catch {
+      healthFailures++;
+      lastHealthError = new Date().toLocaleString();
       connection = "offline";
+    } finally {
+      healthPending = false;
     }
   }
   onMount(() => {
@@ -424,7 +433,7 @@
     view = initialNavigation.view;
     openSubmenu = view === "maintenance" || view === "settings" ? view : "";
     window.addEventListener("popstate", restoreHistory);
-    const checkOnFocus = () => { void checkVersion(); };
+    const checkOnFocus = () => { if (connection === "offline") void checkHealth(); else void checkVersion(); };
     window.addEventListener("focus", checkOnFocus);
     window.addEventListener("online", checkOnFocus);
     const stopViewport = observeViewport(next => {
@@ -599,7 +608,7 @@
         {:else if view === "maintenance"}
           <button class={`context-refresh header-page-refresh header-range-refresh connection-${connection}`} onclick={() => maintenanceRefreshToken += 1} aria-label={`刷新维护数据，${connectionLabel}`} title={`刷新维护数据 · ${connectionLabel}`}>↻</button>
         {/if}
-        <span class={`connection ${connection}`}><i></i><span>{connectionLabel}</span></span>
+        <span class={`connection ${connection}`} title={healthFailures ? `本页状态检查失败 ${healthFailures} 次，最近一次 ${lastHealthError}` : connectionLabel}><i></i><span>{connectionLabel}</span></span>
         <button class="theme-button" onclick={cycleTheme} title={`主题：${themeLabel}`} aria-label={`切换主题，当前${themeLabel}`}><ThemeGlyph {theme} /></button>
       </div>
     </header>

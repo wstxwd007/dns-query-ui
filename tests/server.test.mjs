@@ -426,6 +426,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   assert.equal(detail.archived, false);
 
   const dashboardResponse = await request("/api/dashboard?range=24h");
+  assert.match(dashboardResponse.headers.get("server-timing"), /^dashboard;dur=[0-9.]+$/);
   assert.equal(dashboardResponse.status, 200);
   const dashboard = await dashboardResponse.json();
   assert.equal(dashboard.summary.total, 3);
@@ -531,7 +532,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
     ["warningSlow", "criticalSlow", "errorCount"].every((key) => Number.isFinite(item[key]))
   ));
   assert.ok(maintenance.system.storage.rollupBuckets >= 1);
-  assert.equal(maintenance.system.runtime.version, "v4.11.29");
+  assert.equal(maintenance.system.runtime.version, "v4.11.30");
   assert.ok(maintenance.system.runtime.uptimeSeconds >= 0);
   assert.equal(maintenance.performance.currentCacheSeconds, 60);
   const cachedMaintenance = await request("/api/maintenance?range=24h");
@@ -542,7 +543,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   const maintenanceCurrent = await maintenanceCurrentResponse.json();
   assert.equal(maintenanceCurrent.current.current15.total, 3);
   assert.equal(maintenanceCurrent.health.status, "observe");
-  assert.equal(maintenanceCurrent.system.runtime.version, "v4.11.29");
+  assert.equal(maintenanceCurrent.system.runtime.version, "v4.11.30");
   assert.ok(Array.isArray(maintenanceCurrent.incidents));
   assert.equal("history" in maintenanceCurrent, false);
 
@@ -565,7 +566,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   assert.equal(homepageResponse.status, 200);
   assert.equal(homepageResponse.headers.get("x-dns-homepage-cache"), "MISS");
   const homepage = await homepageResponse.json();
-  assert.equal(homepage.version, "v4.11.29");
+  assert.equal(homepage.version, "v4.11.30");
   assert.equal(homepage.apiVersion, "1");
   assert.equal(homepage.schemaVersion, 4111);
   assert.equal(homepage.status, "observe");
@@ -622,19 +623,22 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   assert.equal(invalidRanking.status, 400);
 
   const health = await (await request("/api/health")).json();
-  assert.equal(health.version, "v4.11.29");
+  assert.equal(health.version, "v4.11.30");
   assert.equal(health.apiVersion, "1");
   assert.equal(health.schemaVersion, 4111);
   assert.equal(health.storage, "duckdb-parquet");
   assert.equal(health.total, 3);
   const status = await (await request("/api/status")).json();
-  assert.equal(status.version, "v4.11.29");
+  assert.equal(status.version, "v4.11.30");
   assert.equal(status.apiVersion, "1");
   assert.equal(status.connection.state, "connected");
   assert.equal("ingestToken" in status, false);
   const runtime = await (await request("/api/runtime")).json();
-  assert.equal(runtime.version, "v4.11.29");
+  assert.equal(runtime.version, "v4.11.30");
   assert.equal(runtime.apiVersion, "1");
+  assert.equal(status.connection.totalLogs, 3);
+  assert.ok(status.connection.newestEventAt);
+  assert.equal(status.connection.newestEventAt, runtime.connection.newestEventAt);
   assert.equal(runtime.connection.totalLogs, 3);
   assert.equal(runtime.storage.total, 3);
   assert.equal("ingestToken" in runtime, false);

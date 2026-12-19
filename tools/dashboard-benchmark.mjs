@@ -31,7 +31,10 @@ if (mode === "seed" || mode === "seed-hot") {
   day.setUTCHours(0, 0, 0, 0);
   const rowsPerDay = Number(process.env.DASHBOARD_BENCH_ROWS_PER_DAY || 20000);
   if (!Number.isInteger(rowsPerDay) || rowsPerDay < 1 || rowsPerDay > 1000000) throw new Error("Invalid benchmark rows/day");
-  for (const age of [350, 200, 29, 7, 2, 0]) {
+  const ages = process.env.DASHBOARD_BENCH_LARGE === "1"
+    ? [350, 200, 29, 9, 8, 7, 5, 4, 2, 0]
+    : [350, 200, 29, 7, 2, 0];
+  for (const age of ages) {
     const start = new Date(day.getTime() - age * 86400000).toISOString().slice(0, 10);
     await store.connection.run(`
       INSERT INTO dns_logs
@@ -48,7 +51,7 @@ if (mode === "seed" || mode === "seed-hot") {
     if (age >= 7 && mode === "seed") await store.archiveDay(start);
   }
   await store.close();
-  console.log(JSON.stringify({ seeded: root, rows: rowsPerDay * 6, archives: mode === "seed" ? 4 : 0 }));
+  console.log(JSON.stringify({ seeded: root, rows: rowsPerDay * ages.length, archives: mode === "seed" ? ages.filter(age => age >= 7).length : 0 }));
 } else {
   const app = createAppServer({ configPath: ":memory:", logDatabasePath: databasePath, archiveDirectory, learningEnabled: false });
   app.listen(0, "127.0.0.1");
@@ -175,7 +178,8 @@ if (mode === "seed" || mode === "seed-hot") {
       if (!response.ok) throw new Error(`Exclusion rejected: ${type} ${response.status}`);
     }
   }
-  for (const range of ["1h", "1h", "24h", "24h", "7d", "7d", "30d", "30d", "1y", "1y", "custom", "custom"]) {
+  const ranges = process.env.DASHBOARD_BENCH_LARGE === "1" ? ["24h"] : ["1h", "24h", "7d", "30d", "1y", "custom"];
+  for (const range of ranges.flatMap(range => [range, range])) {
     activeRange = range;
     phases.length = 0;
     const cpuBefore = process.cpuUsage();

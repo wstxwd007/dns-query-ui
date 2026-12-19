@@ -40,7 +40,7 @@ import { createDomainLearning, LEARNING_REFRESH_MILLISECONDS } from "./domain-le
 import { loadOrCreateBehaviorHmacKey, exportDqiBehaviorBuckets } from './dqi-behavior-export.mjs';
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_INDEX_CLAUSES, diagnosticReason } from "./diagnostic-rules.mjs";
 
-const APP_VERSION = "v4.11.29";
+const APP_VERSION = "v4.11.30";
 const API_VERSION = "1";
 const SETTINGS_BACKUP_VERSION = 4;
 const SETTINGS_SNAPSHOT_LIMIT = 10;
@@ -1591,7 +1591,16 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     blocked: Number(row.blocked || 0)
   }));
 
-  const responseTypes = (await read.all(`
+  // Only skip GROUP BY when the disjoint summary counts cover every row.
+  const knownTypes = [
+    ["Blocked", summary.blocked], ["Cached", summary.cached_queries],
+    ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries]
+  ].map(([value, count]) => ({ value, count: Number(count) }));
+  const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
+  if (profile && complete) stageIndex++;
+  const responseTypes = complete
+    ? knownTypes.filter(row => row.count > 0).sort((a, b) => b.count - a.count)
+    : (await read.all(`
     SELECT response_type AS value, COUNT(*) AS count
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where} AND response_type <> ''
@@ -1609,7 +1618,9 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     max_rtt: summary.slow_max_rtt
   };
 
-  const slowPeakRow = await read.get(`
+  const noSlow = Number(summary._slow_rtt_count) === 0;
+  if (profile && noSlow) stageIndex++;
+  const slowPeakRow = noSlow ? null : await read.get(`
     SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
@@ -1783,7 +1794,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     series,
     topClients,
     topDomains: await ranked("qname", "AND response_type <> 'Blocked' AND qname <> ''", { type: "topDomains" }),
-    topBlocked: await ranked("qname", "AND response_type = 'Blocked' AND qname <> ''", { type: "topBlocked" }),
+    topBlocked: Number(summary.blocked) === 0 ? [] : await ranked("qname", "AND response_type = 'Blocked' AND qname <> ''", { type: "topBlocked" }),
     responseTypes,
     completeness: publicGapSummary(gapSummary),
     diagnostics: {
@@ -3878,12 +3889,14 @@ export function createAppServer(options = {}) {
       }
 
       if (requestUrl.pathname === "/api/status" && request.method === "GET") {
+        const storageResult = await storageStatusCache.getOrCreate("storage", storageStatus);
+        response.setHeader("X-DNS-Cache", storageResult.hit ? "HIT" : "MISS");
         sendJson(response, 200, {
           status: "ok",
           version: APP_VERSION,
           apiVersion: API_VERSION,
           schemaVersion: SQLITE_SCHEMA_VERSION,
-          connection: connectionStatus(database),
+          connection: connectionStatus(database, storageResult.value),
           runtime: {
             startedAt: serviceStartedAt,
             uptimeSeconds: Math.max(0, Math.round((Date.now() - new Date(serviceStartedAt).getTime()) / 1000))
@@ -4504,6 +4517,7 @@ export function createAppServer(options = {}) {
             rangeKey, from, to
           ));
         response.setHeader("X-DNS-Cache", dashboardResult.hit ? "HIT" : "MISS");
+        response.setHeader("Server-Timing", "dashboard;dur=" + (performance.now() - started).toFixed(1));
         if (process.env.DASHBOARD_PROFILE === "1") console.error(JSON.stringify({
           kind: "dashboard_request", range: rangeKey, cache: dashboardResult.hit ? "HIT" : "MISS",
           durationMs: Math.round(performance.now() - started)

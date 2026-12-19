@@ -178,3 +178,34 @@ test("concurrent Dashboard misses share one calculation; exclusion invalidation 
   const hit = await fetch(base + "/api/dashboard?range=24h");
   assert.equal(hit.headers.get("x-dns-cache"), "HIT");
 });
+
+test("Dashboard uses summary counts only for complete coverage and shares storage stats", async (t) => {
+  const { app, base, ingest } = await fixture(t);
+  const at = new Date(Date.now() - 60000).toISOString();
+  await ingest([entry(at, "example.test")]);
+  const plans = [];
+  for (const method of ["get", "all"]) {
+    const original = app.logs[method].bind(app.logs);
+    app.logs[method] = (...args) => {
+      plans.push(args[2]?.snapshotPlan?.type);
+      return original(...args);
+    };
+  }
+  const read = async path => {
+    const response = await fetch(base + "/api/" + path);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const [status, runtime] = await Promise.all([read("status"), read("runtime")]);
+  assert.equal(status.connection.totalLogs, 1);
+  assert.equal(status.connection.newestEventAt, runtime.connection.newestEventAt);
+  const first = await read("dashboard?range=1h");
+  assert.deepEqual(first.responseTypes, [{ value: "Recursive", count: 1 }]);
+  assert.deepEqual(first.topBlocked, []);
+  for (const plan of ["responseTypes", "slowPeak", "topBlocked"]) assert.ok(!plans.includes(plan), plan);
+  await ingest([entry(at, "other.test", "Authoritative"), entry(at, "blocked.test", "Blocked")]);
+  const next = await read("dashboard?range=24h");
+  assert.ok(plans.includes("responseTypes"));
+  assert.ok(next.responseTypes.some(row => row.value === "Authoritative" && row.count === 1));
+  assert.equal(next.topBlocked[0].value, "blocked.test");
+});
