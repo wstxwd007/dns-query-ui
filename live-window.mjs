@@ -23,6 +23,92 @@ const selectFeed = (source, after = false) => `SELECT timestamp, client_ip, qnam
   CASE WHEN rcode IN ('ServerFailure','Refused','FormatError','NotImplemented') THEN raw_json ELSE '' END AS raw_json
   FROM ${source} WHERE timestamp ${after ? ">" : ">="} ? AND timestamp <= ?`;
 
+// Keep every candidate, not just the previous top ten. A tail update can
+// promote any key. Bound worker memory and use the original SQL on overflow.
+const MAX_KEYS = 60000;
+const MAX_KEY_BYTES = 4 * 1024 * 1024;
+const entitiesSql = where => `
+  WITH source AS (
+    SELECT client_ip, qname, response_type = 'Blocked' AS denied,
+      CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+        THEN substr(timestamp, 1, 16) END AS minute_key
+    FROM live_feed WHERE timestamp >= ? AND timestamp < ? AND ${where}
+  )
+  SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'client'
+              WHEN GROUPING(qname) = 0 THEN 'domain' ELSE 'minute' END AS kind,
+    COALESCE(client_ip, qname, minute_key) AS value, COUNT(*) AS n,
+    COUNT(*) FILTER (WHERE denied) AS blocked, COUNT(minute_key) AS slow
+  FROM source GROUP BY GROUPING SETS ((client_ip), (qname), (minute_key))
+  HAVING COALESCE(client_ip, qname, minute_key) <> ''
+  LIMIT ${MAX_KEYS + 1}`;
+
+function addSummary(left, right) {
+  // Distinct failure keys contain the timestamp and cannot straddle a cut.
+  // Client and domain cardinalities are replaced from the entity maps below.
+  if (!left) return {...right};
+  const result = {};
+  for (const [key, value] of Object.entries(right)) {
+    const prior = left[key];
+    if (key === "data_start") result[key] = !prior || (value && value < prior) ? value : prior;
+    else if (key === "max_rtt" || key === "slow_max_rtt") {
+      result[key] = prior == null ? value : value == null ? prior : Math.max(prior, value);
+    } else result[key] = Number(prior) + Number(value);
+  }
+  result.average_rtt = result._rtt_count ? result._rtt_sum / result._rtt_count : null;
+  result.slow_average_rtt = result._slow_rtt_count ? result._slow_rtt_sum / result._slow_rtt_count : null;
+  return result;
+}
+
+// DuckDB uses binary UTF-8 ordering. Avoid allocating buffers for ASCII DNS keys.
+function binaryOrder(a, b) {
+  if (a === b) return 0;
+  if (/[\uD800-\uDBFF]/.test(a) || /[\uD800-\uDBFF]/.test(b)) {
+    return Buffer.compare(Buffer.from(a), Buffer.from(b));
+  }
+  return a < b ? -1 : 1;
+}
+
+function mergeStats(base, summary, rows, seal) {
+  if (rows.length > MAX_KEYS) return null;
+  const totals = addSummary(base.summary, summary);
+  let {bytes, keys} = base;
+  let clients = base.client.size, domains = base.domain.size, slowClients = base.slowClients;
+  const ranks = Object.fromEntries(Object.entries(base.ranks).map(([kind, list]) =>
+    [kind, new Map(list.map(row => [row.value, row]))]));
+  for (const row of rows) {
+    const {kind, value} = row;
+    const old = base[kind].get(value);
+    if (!old) {
+      bytes += Buffer.byteLength(value);
+      if (++keys > MAX_KEYS || bytes > MAX_KEY_BYTES) return null;
+      if (kind === "client") clients++;
+      if (kind === "domain") domains++;
+    }
+    const count = Number(row.n) + (old?.count ?? 0);
+    const blocked = Number(row.blocked) + (old?.blocked ?? 0);
+    const slow = Number(row.slow) + (old?.slow ?? 0);
+    if (seal) base[kind].set(value, {count, blocked, slow});
+    if (kind === "client") {
+      if (slow && !old?.slow) slowClients++;
+      ranks.topClients.set(value, {value, count, blocked});
+    } else if (kind === "domain") {
+      if (blocked) ranks.topBlocked.set(value, {value, count:blocked, blocked});
+      if (count > blocked) ranks.topDomains.set(value, {value, count:count - blocked, blocked:0});
+    } else ranks.slowPeak.set(value, {value, count, blocked:0});
+  }
+  // Untouched keys cannot overtake an old leader: counts only increase.
+  const leaders = {};
+  for (const [kind, candidates] of Object.entries(ranks)) {
+    const peak = kind === "slowPeak";
+    leaders[kind] = [...candidates.values()].sort((a,b) => b.count - a.count ||
+      (peak ? binaryOrder(b.value, a.value) : binaryOrder(a.value, b.value)))
+      .slice(0, peak ? 1 : 10).map(row => ({...row, kind}));
+  }
+  Object.assign(totals, {clients, domains, slow_clients:slowClients});
+  if (seal) Object.assign(base, {bytes, keys, slowClients, summary:totals, ranks:leaders});
+  return {...totals, _liveRanks:Object.values(leaders).flat()};
+}
+
 export class LiveWindow {
   constructor(start, openTable = "live_open") {
     this.start = start;
@@ -95,6 +181,9 @@ export class LiveWindow {
   }
 
   invalidateLate(buckets) {
+    if (this.stats && buckets.some(b => b.bucket_start >= this.start && b.bucket_start < this.stats.cut)) {
+      this.stats = null;
+    }
     if (this.prefix && buckets.some(b => b.bucket_start >= this.start && b.bucket_start < this.prefix.cut)) {
       this.prefix = null;
     }
@@ -122,6 +211,36 @@ export class LiveWindow {
       this.recentStart = scope.start;
     }
     return store.all(sql.replace("FROM all_logs", "FROM live_recent AS all_logs"), params);
+  }
+
+  async readSummary(store, sql, params, scope, prepareOnly = false) {
+    // Re-read the open five minutes. Only completed buckets mutate the maps,
+    // so repeated MISS requests never double count an unsealed write.
+    const where = scope.snapshotPlan.exclusionFilter.where;
+    const key = JSON.stringify([sql, params.slice(2)]);
+    if (this.statsOverflow === key) return null;
+    const cut = boundary(scope.end);
+    const base = this.stats?.key === key && this.stats.cut <= cut ? this.stats : {
+      key, cut:this.start, client:new Map(), domain:new Map(), minute:new Map(),
+      keys:0, bytes:0, slowClients:0, ranks:{topClients:[], topDomains:[], topBlocked:[], slowPeak:[]}
+    };
+    const read = async (end, seal) => {
+      const args = [base.cut, end, ...params.slice(2)];
+      const totals = await store.get(sql.replace("FROM all_logs", "FROM live_feed"), args);
+      const rows = Number(totals.total) ? await store.all(entitiesSql(where), args) : [];
+      const result = mergeStats(base, totals, rows, seal);
+      if (!result) {
+        this.stats = null;
+        this.statsOverflow = key;
+      }
+      return result;
+    };
+    if (!base.summary || base.cut < cut) {
+      if (!await read(cut, true)) return null;
+      base.cut = cut;
+      this.stats = base;
+    }
+    return prepareOnly ? null : read(scope.end, false);
   }
 
   async readTrend(store, sql, params, scope) {

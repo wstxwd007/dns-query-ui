@@ -82,8 +82,15 @@ test("a published day stays visible exactly once while bounded cleanup resumes a
   };
   await store.init();
   assert.equal((await store.ingest(rows)).accepted,5200);
+  const live = {start:"2026-06-05T00:00:00.000Z", end:"2026-06-06T00:00:00.000Z",
+    live24h:true, snapshotPlan:{type:"summary"}};
+  assert.equal(await store.prepareLive("feed", live.start, live), true);
+  const prepared = store.liveWindow;
   const first=await store.maintenanceSlice({stage:"archive",archiveCutoff});
   assert.equal(first.moved,4096);
+  assert.equal(store.liveWindow, prepared);
+  assert.equal(store.preferLiveDuringCleanup(live), true);
+  assert.equal(store.preferLiveDuringCleanup({...live, live24h:false}), false);
   assert.ok(store.archiveCleanup);
   const hot = { start:"2026-06-05T00:00:00.000Z", end:"2026-06-06T00:00:00.000Z", snapshotPlan:{type:"summary"} };
   assert.equal(store.canReadHotDuringCleanup(hot), true);
@@ -91,6 +98,7 @@ test("a published day stays visible exactly once while bounded cleanup resumes a
   const bounds = store.dashboardArchiveBounds;
   store.dashboardArchiveBounds = new Map();
   assert.equal(store.canReadHotDuringCleanup(hot), false);
+  assert.equal(store.preferLiveDuringCleanup(live), false);
   store.dashboardArchiveBounds = bounds;
   const sql = "SELECT COUNT(*) AS n FROM all_logs WHERE timestamp >= ? AND timestamp < ?";
   const params = [hot.start, hot.end];

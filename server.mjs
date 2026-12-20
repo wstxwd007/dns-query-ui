@@ -1458,44 +1458,8 @@ function dashboardWindow(rangeKey, customStart, customEnd) {
   return { key: "custom", label: "自定义时间", bucketUnit, startDate, endDate, buckets, trendBuckets: buckets };
 }
 
-async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
-  const window = dashboardWindow(rangeKey, customStart, customEnd);
-  const { key, label, bucketUnit, startDate, endDate, trendBuckets: buckets } = window;
-  const start = startDate.toISOString();
-  const end = endDate.toISOString();
-  const gapSummary = collectionGapSummary(database, start, end);
-  const trendStart = buckets[0].start.toISOString();
-  const trendGapSummary = trendStart === start ? gapSummary : collectionGapSummary(database, trendStart, end);
-  const params = [start, end];
-  const exclusionFilter = statisticsExclusionFilter(database);
-  const statisticalParams = [...params, ...exclusionFilter.params];
-  const profile = process.env.DASHBOARD_PROFILE === "1";
-  const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
-    const scope = { start: scopeStart, end, live24h: key === "24h",
-      ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
-        where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
-      } } } : {}) };
-    if (!profile) return logs[method](sql, values, scope);
-    const stage = snapshotPlan?.type || "other";
-    const started = performance.now();
-    try {
-      const { result, timing } = await logs.queryTimed(method, sql, values, scope);
-      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
-        durationMs: Math.round(performance.now() - started), workerQueueMs: timing.queueMs,
-        workerExecutionMs: timing.executionMs, archiveFilesBound: timing.archiveFilesBound,
-        archiveFilesAvailable: timing.archiveFilesAvailable, snapshotFilesUsed: timing.snapshotFilesUsed,
-        rows: Array.isArray(result) ? result.length : result ? 1 : 0 }));
-      return result;
-    } catch (error) {
-      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
-        durationMs: Math.round(performance.now() - started), errorCode: String(error?.code || "QUERY_ERROR") }));
-      throw error;
-    }
-  };
-  const read = { get: (sql, values, scopeStart, snapshotPlan) => timedRead("get", sql, values, scopeStart, snapshotPlan),
-    all: (sql, values, scopeStart, snapshotPlan) => timedRead("all", sql, values, scopeStart, snapshotPlan) };
-
-  const summary = await read.get(`
+function summarySql(exclusionFilter) {
+  return `
     SELECT
       COUNT(*) AS total,
       MIN(timestamp) AS data_start,
@@ -1538,7 +1502,48 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
       MAX(CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500 THEN response_rtt END) AS slow_max_rtt
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-  `, statisticalParams, start, { type: "summary" });
+  `;
+}
+
+async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
+  const window = dashboardWindow(rangeKey, customStart, customEnd);
+  const { key, label, bucketUnit, startDate, endDate, trendBuckets: buckets } = window;
+  const start = startDate.toISOString();
+  const end = endDate.toISOString();
+  const gapSummary = collectionGapSummary(database, start, end);
+  const trendStart = buckets[0].start.toISOString();
+  const trendGapSummary = trendStart === start ? gapSummary : collectionGapSummary(database, trendStart, end);
+  const params = [start, end];
+  const exclusionFilter = statisticsExclusionFilter(database);
+  const statisticalParams = [...params, ...exclusionFilter.params];
+  const profile = process.env.DASHBOARD_PROFILE === "1";
+  const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
+    const scope = { start: scopeStart, end, live24h: key === "24h",
+      ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
+        where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
+      } } } : {}) };
+    if (!profile) return logs[method](sql, values, scope);
+    const stage = snapshotPlan?.type || "other";
+    const started = performance.now();
+    try {
+      const { result, timing } = await logs.queryTimed(method, sql, values, scope);
+      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
+        durationMs: Math.round(performance.now() - started), workerQueueMs: timing.queueMs,
+        workerExecutionMs: timing.executionMs, archiveFilesBound: timing.archiveFilesBound,
+        archiveFilesAvailable: timing.archiveFilesAvailable, snapshotFilesUsed: timing.snapshotFilesUsed,
+        rows: Array.isArray(result) ? result.length : result ? 1 : 0 }));
+      return result;
+    } catch (error) {
+      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
+        durationMs: Math.round(performance.now() - started), errorCode: String(error?.code || "QUERY_ERROR") }));
+      throw error;
+    }
+  };
+  const read = { get: (sql, values, scopeStart, snapshotPlan) => timedRead("get", sql, values, scopeStart, snapshotPlan),
+    all: (sql, values, scopeStart, snapshotPlan) => timedRead("all", sql, values, scopeStart, snapshotPlan) };
+
+  const summary = await read.get(summarySql(exclusionFilter), statisticalParams, start,
+    { type: "summary", incrementalRanks: key === "24h" });
   const rawTotal = exclusionFilter.ruleCount
     ? Number((await read.get(`
         SELECT COUNT(*) AS total FROM all_logs WHERE timestamp >= ? AND timestamp < ?
@@ -1576,7 +1581,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
 
   // For the live 24-hour window scan the same filtered rows once. Keep
   // the per-entity archive projections for longer and custom ranges.
-  const liveRanks = key === "24h" && Number(summary.total) > 0 ? await read.all(`
+  const liveRanks = summary._liveRanks ?? (key === "24h" && Number(summary.total) > 0 ? await read.all(`
     WITH source_rows AS (
       SELECT client_ip, qname, response_type = 'Blocked' AS denied,
         CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
@@ -1596,7 +1601,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
       CASE WHEN kind = 'slowPeak' THEN value END DESC, value ASC)
       <= CASE WHEN kind = 'slowPeak' THEN 1 ELSE 10 END
     ORDER BY kind, count DESC, value ASC
-  `, statisticalParams, start, { type: "liveRanks" }) : null;
+  `, statisticalParams, start, { type: "liveRanks" }) : null);
   const ranked = async (select, where = "", snapshotPlan = null) => (liveRanks
     ? liveRanks.filter(row => row.kind === snapshotPlan.type) : await read.all(`
     SELECT ${select} AS value,
@@ -3563,11 +3568,13 @@ export function createAppServer(options = {}) {
       const buckets = next ? fixedRecentBuckets(anchor, "hour", 24) : current;
       const start = buckets[0].start.toISOString();
       const end = now.toISOString();
-      const trend = buildDashboardTrendQuery(buckets, start, anchor.toISOString(), statisticsExclusionFilter(database));
+      const exclusionFilter = statisticsExclusionFilter(database);
+      const trend = buildDashboardTrendQuery(buckets, start, anchor.toISOString(), exclusionFilter);
       trend.params[buckets.length] = end;
       const events = incidentQuery(database, { diagnostic:"severe", dashboardSummary:true }, start, end);
       const stages = [
-        ["feed"], ["trend", {buckets}, trend.sql, trend.params],
+        ["feed"], ["summary", {exclusionFilter}, summarySql(exclusionFilter), [start, end, ...exclusionFilter.params]],
+        ["trend", {buckets}, trend.sql, trend.params],
         ["incidents", events.plan, events.sql, events.params], ["recent"]
       ];
       for (const [stage, snapshotPlan, sql, params] of stages) {

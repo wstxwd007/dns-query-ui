@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { once } from "node:events";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -275,9 +276,10 @@ async function benchmark() {
       const raw = await fetch(base + "/api/dashboard?" + bounds);
       if (!raw.ok || raw.headers.get("x-dns-cache") !== "MISS") throw new Error("Expected fresh raw reference");
       const reference = await raw.json();
-      for (const field of ["total", "domains", "clients", "severeEvents", "severeCriticalEvents", "severeWarningEvents", "severeInfoEvents"]) {
-        if (reference.summary[field] !== data.summary[field]) throw new Error("Raw comparison failed: " + field);
+      for (const field of ["summary", "topClients", "topDomains", "topBlocked"]) {
+        assert.deepEqual(data[field], reference[field], "Raw comparison failed: " + field);
       }
+      assert.deepEqual(data.diagnostics.slowInsights, reference.diagnostics.slowInsights);
     }
     output[repeated && iteration ? `${range}-miss-${iteration + 1}` : output[range] ? `${range}-warm` : range] = result;
     console.log(JSON.stringify({ range, ms: result.ms, cache: result.cache, phases: result.phases }));

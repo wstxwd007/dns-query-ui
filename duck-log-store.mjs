@@ -1017,6 +1017,16 @@ export class DuckLogStore {
       FROM combined GROUP BY value ORDER BY count DESC, value ASC LIMIT 10`, [...params, cut.fullStart, cut.fullEnd]);
   }
 
+  preferLiveDuringCleanup(scope) {
+    const window = this.liveWindow;
+    if (!scope?.live24h || !window || window.disabled || !this.liveEligible(scope)) return false;
+    if (scope.snapshotPlan?.type === "recent") {
+      return scope.start >= window.start && scope.end <= window.limit &&
+        Date.parse(scope.end) - Date.parse(scope.start) === 60000;
+    }
+    return scope.start === window.start || scope.start === window.next?.start;
+  }
+
   canReadHotDuringCleanup(scope) {
     if (!scope?.start || !scope.end || !scope.snapshotPlan || !this.archiveCleanup ||
         this.archivePublication || this.visibleHot(scope) !== "dns_logs") return false;
@@ -1070,6 +1080,7 @@ export class DuckLogStore {
       if (!current || current.disabled || current.start !== currentStart) return false;
       const target = scope.start === currentStart ? current : current.next;
       if (!target || target.start !== scope.start) return false;
+      if (stage === "summary") await target.readSummary(this, sql, params, scope, true);
       if (stage === "trend") await target.readTrend(this, sql, params, scope);
       if (stage === "incidents") await target.incidents(this, sql, params, scope);
       if (stage === "recent" && current.size >= 100000) {
@@ -1119,6 +1130,10 @@ export class DuckLogStore {
             return await window.readTrend(this, sql, params, scope);
           }
           if (this.liveStage === "raw") this.liveStage = "projection";
+          if (plan.type === "summary" && plan.incrementalRanks) {
+            const result = await window.readSummary(this, sql, params, scope);
+            if (result) return result;
+          }
           return await this[method](sql.replace(/\ball_logs\b/g, "live_feed"), params);
         }
       } catch (error) {
@@ -1277,8 +1292,10 @@ export class DuckLogStore {
     }
   }
 
-  async refreshView() {
-    this.liveWindow = null;
+  async refreshView(archivedEnd = null) {
+    // Moving an older day cannot change either prepared window. The manifest
+    // bounds are still checked on every read, including after a refresh.
+    if (!archivedEnd || !this.liveWindow || archivedEnd > this.liveWindow.start) this.liveWindow = null;
     this.clearBehaviorPlans();
     this.archiveFiles = this.persistent ? directoryFiles(this.archiveDirectory) : [];
     this.dashboardViewKey = null;
@@ -1454,9 +1471,11 @@ export class DuckLogStore {
       this.archiveCleanup = null;
       // Keep the temp table until all views are rebound; its empty contents
       // also make the previous view equivalent if rebinding ever fails.
-      await this.refreshView();
+      await this.refreshView(end);
     } else {
-      const ratio = 700 / Math.max(1, performance.now() - started);
+      // Bound the foreground wait when the worker owns a live projection.
+      const targetMs = this.liveWindow && !this.liveWindow.disabled ? 100 : 700;
+      const ratio = targetMs / Math.max(1, performance.now() - started);
       const next = Math.round(batchSize * Math.max(0.5, Math.min(1.25, ratio)));
       cleanup.batchSize = Math.max(512, Math.min(8192, next));
     }
@@ -1501,7 +1520,7 @@ export class DuckLogStore {
     this.snapshotIncidentMetaByDay.delete(day);
     this.snapshotSlowPeakMetaByDay.delete(day);
     this.snapshotSlowPeakExclusionMetaByDay.delete(day);
-    await this.refreshView();
+    await this.refreshView(end);
     this.archivePublication = null;
   }
 

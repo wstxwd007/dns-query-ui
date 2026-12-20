@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createAppServer } from "../server.mjs";
+import { LiveWindow } from "../live-window.mjs";
 import { DuckLogStore } from "../duck-log-store.mjs";
 
 const entry = (timestamp, domain, responseType = "Recursive", responseCode = "NoError") => ({
@@ -394,4 +395,55 @@ test("startup rollup repair finds gaps even with intact first and last buckets",
   assert.deepEqual(await store.all(query), original);
   await store.backfillMissingRollups();
   assert.deepEqual(await store.all(query), original);
+});
+
+test("live summary merges distinct keys and promotes leaders outside the sealed top ten", async t => {
+  t.mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-19T14:47:00Z")});
+  const {app, base, ingest} = await fixture(t);
+  const read = app.logs.get.bind(app.logs);
+  let optimized = 0;
+  app.logs.get = async (...args) => {
+    const row = await read(...args);
+    if (args[2]?.live24h && row?._liveRanks) optimized++;
+    return row;
+  };
+  const item = (minute, i, key, type = "Recursive") => ({
+    ...entry(`2026-12-19T14:${minute}:00.${String(i).padStart(3,"0")}Z`, `host${key}.test`, type),
+    clientIp: `10.0.0.${key}`, responseRtt: i % 2 ? 550.5 : 80
+  });
+  const check = async () => {
+    const response = await fetch(base + "/api/dashboard?range=24h");
+    assert.equal(response.headers.get("x-dns-cache"), "MISS");
+    const live = await response.json();
+    const bounds = new URLSearchParams({range:"custom", from:live.range.start, to:live.range.end});
+    const raw = await (await fetch(base + "/api/dashboard?" + bounds)).json();
+    for (const key of ["topClients","topDomains","topBlocked","summary"]) assert.deepEqual(live[key],raw[key]);
+    assert.deepEqual(live.diagnostics.slowInsights, raw.diagnostics.slowInsights);
+    return live;
+  };
+  await ingest(Array.from({length:12}, (_,i) => item(40, i, i + 1)));
+  assert.equal((await check()).topDomains.some(row => row.value === "host9.test"), false);
+  await ingest([item(46,1,9), item(46,2,9), item(46,3,9,"Blocked"), item(46,4,13)]);
+  t.mock.timers.tick(12000);
+  assert.equal((await check()).topDomains[0].value, "host9.test");
+  t.mock.timers.tick(300000);
+  await check();
+  await ingest([item(41,1,14),item(41,2,9,"Blocked")]);
+  t.mock.timers.tick(12000);
+  await check();
+  assert.equal(optimized,4);
+});
+
+test("oversized live rankings discard partial aggregates and use the SQL fallback", async () => {
+  const start = "2026-12-18T15:00:00.000Z";
+  const end = "2026-12-19T14:47:00.000Z";
+  const window = new LiveWindow(start);
+  const scope = {start, end, snapshotPlan:{exclusionFilter:{where:"1 = 1"}}};
+  const store = {
+    get: async () => ({total:60001}),
+    all: async () => Array(60001).fill({kind:"domain",value:"a",n:1,blocked:0,slow:0})
+  };
+  assert.equal(await window.readSummary(store, "SELECT * FROM all_logs", [start,end], scope), null);
+  assert.equal(window.stats, null);
+  assert.equal(await window.readSummary({}, "SELECT * FROM all_logs", [start,end], scope), null);
 });

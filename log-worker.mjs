@@ -87,7 +87,8 @@ parentPort.on("message", (message) => {
   // Only overlap a disjoint hot read with a cleanup batch. No overtaking
   // pending writes, shutdown, or another read. Join before the next job.
   if (cleaning && !parallelRead && !foreground.length && !background.length &&
-      message.method === "dashboardRead" && store.canReadHotDuringCleanup(message.args[3])) {
+      message.method === "dashboardRead" && store.canReadHotDuringCleanup(message.args[3]) &&
+      !store.preferLiveDuringCleanup(message.args[3])) {
     parallelRead = handle(message, true).finally(() => { parallelRead = null; });
     return;
   }
