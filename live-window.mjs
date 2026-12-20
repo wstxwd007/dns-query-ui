@@ -1,7 +1,7 @@
 import { DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
 
-// One worker-local window. No result payloads or persistent schema changes.
-// A change of hour replaces the window. Rows beyond "end" still pass through
+// One worker-local feed, shared by adjacent windows during handover.
+// No HTTP payloads or persistent schema changes. Future rows still pass through
 // each original query's time predicate (the incident endpoint is inclusive).
 const MAX_ROWS = 2_000_000;
 const MAX_RECENT = 8192;
@@ -18,18 +18,23 @@ const boundary = end => new Date(Math.floor((Date.parse(end) - 1) / interval) * 
 const addCounts = (a, b) => Object.fromEntries(["events", "critical", "warning", "info"]
   .map(key => [key, Number(a?.[key] ?? 0) + Number(b[key])]));
 const fields = "timestamp, client_ip, qname, qtype, response_type, rcode, response_rtt, diagnostic_class, raw_json";
-const selectFeed = source => `SELECT timestamp, client_ip, qname, qtype, response_type, rcode,
+const selectFeed = (source, after = false) => `SELECT timestamp, client_ip, qname, qtype, response_type, rcode,
   response_rtt, ${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class,
   CASE WHEN rcode IN ('ServerFailure','Refused','FormatError','NotImplemented') THEN raw_json ELSE '' END AS raw_json
-  FROM ${source} WHERE timestamp >= ? AND timestamp <= ?`;
+  FROM ${source} WHERE timestamp ${after ? ">" : ">="} ? AND timestamp <= ?`;
 
 export class LiveWindow {
+  constructor(start, openTable = "live_open") {
+    this.start = start;
+    this.limit = new Date(Date.parse(start) + 24 * HOUR).toISOString();
+    this.openTable = openTable;
+    this.feedEnd = this.limit;
+  }
+
   static async build(store, start) {
-    const window = new LiveWindow();
-    window.start = start;
-    window.limit = new Date(Date.parse(start) + 24 * HOUR).toISOString();
+    const window = new LiveWindow(start);
     await store.connection.run(`CREATE OR REPLACE TEMP TABLE live_feed AS
-      ${selectFeed("dns_logs")} LIMIT ${MAX_ROWS + 1}`, [start, window.limit]);
+      ${selectFeed("dns_logs")} LIMIT ${MAX_ROWS + 1}`, [start, window.feedEnd]);
     window.size = Number((await store.get("SELECT COUNT(*) AS n FROM live_feed")).n);
     if (window.size > MAX_ROWS) {
       await store.connection.run("DROP TABLE live_feed");
@@ -38,21 +43,58 @@ export class LiveWindow {
     return window;
   }
 
+  async prepareNext(store) {
+    if (this.disabled || this.next) return this.next;
+    const second = new LiveWindow(new Date(Date.parse(this.start) + HOUR).toISOString(),
+      this.openTable === "live_open" ? "live_open_b" : "live_open");
+    // Preserve the current prefix. Compact out the expired hour from the
+    // previous handover and bind any future-dated rows exactly once.
+    await store.connection.run(`CREATE OR REPLACE TEMP TABLE live_feed AS
+      SELECT * FROM live_feed WHERE timestamp >= ?
+      UNION ALL ${selectFeed("dns_logs", true)}
+      LIMIT ${MAX_ROWS + 1}`, [this.start, this.feedEnd, second.limit]);
+    this.size = Number((await store.get("SELECT COUNT(*) AS n FROM live_feed")).n);
+    if (this.size > MAX_ROWS) {
+      this.disabled = true;
+      await store.connection.run("DROP TABLE live_feed");
+      return null;
+    }
+    this.feedEnd = second.limit;
+    this.next = second;
+    // A recent slice prepared before extension cannot cover the new hour.
+    this.recentStart = null;
+    return second;
+  }
+
+  promote() {
+    const next = this.next;
+    next.size = this.size;
+    next.disabled = this.disabled;
+    next.recentStart = this.recentStart;
+    next.recentEnd = this.recentEnd;
+    return next;
+  }
+
   // Only called after a successful commit, before the deduplicated batch
   // disappears. On failure the caller discards the projection, never the write.
   async append(store, accepted, buckets) {
-    if (this.disabled || !accepted || !buckets.some(b => b.bucket_start >= this.start && b.bucket_start <= this.limit)) return;
+    if (this.disabled || !accepted || !buckets.some(b => b.bucket_start >= this.start && b.bucket_start <= this.feedEnd)) return;
     this.size += accepted;
     if (this.size > MAX_ROWS) {
       this.disabled = true;
       await store.connection.run("DROP TABLE IF EXISTS live_feed");
       return;
     }
-    await store.connection.run(`INSERT INTO live_feed ${selectFeed("accepted_batch")}`, [this.start, this.limit]);
+    await store.connection.run(`INSERT INTO live_feed ${selectFeed("accepted_batch")}`, [this.start, this.feedEnd]);
     if (this.recentStart) {
-      await store.connection.run(`INSERT INTO live_recent ${selectRecent("accepted_batch")}`, [this.recentStart, this.limit]);
+      await store.connection.run(`INSERT INTO live_recent ${selectRecent("accepted_batch")}`, [this.recentStart, this.recentEnd]);
       if (!await this.recentFits(store)) this.recentStart = null;
     }
+    this.invalidateLate(buckets);
+    this.next?.invalidateLate(buckets);
+  }
+
+  invalidateLate(buckets) {
     if (this.prefix && buckets.some(b => b.bucket_start >= this.start && b.bucket_start < this.prefix.cut)) {
       this.prefix = null;
     }
@@ -67,10 +109,11 @@ export class LiveWindow {
   }
 
   async recent(store, sql, params, scope) {
-    if (!this.recentStart || scope.start < this.recentStart) {
+    if (!this.recentStart || scope.start < this.recentStart || scope.end > this.recentEnd) {
       if (this.skipRecentUntil && scope.end < this.skipRecentUntil) return null;
+      this.recentEnd = new Date(Math.min(Date.parse(this.feedEnd), Date.parse(scope.end) + interval)).toISOString();
       await store.connection.run(`CREATE OR REPLACE TEMP TABLE live_recent AS ${selectRecent("dns_logs")}`,
-        [scope.start, this.limit]);
+        [scope.start, this.recentEnd]);
       if (!await this.recentFits(store)) {
         this.recentStart = null;
         this.skipRecentUntil = new Date(Date.parse(scope.end) + 60000).toISOString();
@@ -118,7 +161,7 @@ export class LiveWindow {
       this.prefix = null;
       const cut = nextCut;
       const source = previous
-        ? "SELECT * FROM live_open UNION ALL SELECT * FROM live_feed WHERE timestamp >= ? AND timestamp < ?"
+        ? `SELECT * FROM ${this.openTable} UNION ALL SELECT * FROM live_feed WHERE timestamp >= ? AND timestamp < ?`
         : "SELECT * FROM live_feed WHERE timestamp < ?";
       const before = cluster.replace("FROM all_logs", `FROM (${source}) AS all_logs`);
       const bounds = previous ? [previous.cut, cut] : [cut];
@@ -128,7 +171,7 @@ export class LiveWindow {
             CAST(MAX(timestamp) OVER (PARTITION BY fingerprint, cluster_id) AS TIMESTAMP),
             CAST(? AS TIMESTAMP)) > ${gapSeconds} AS sealed FROM clustered`, [...bounds, ...params, cut]);
         const closed = await store.get(`WITH clustered AS (SELECT * FROM live_clusters WHERE sealed) ${counts}`);
-        await store.connection.run(`CREATE OR REPLACE TEMP TABLE live_open AS
+        await store.connection.run(`CREATE OR REPLACE TEMP TABLE ${this.openTable} AS
           SELECT ${fields} FROM live_clusters WHERE NOT sealed`);
         this.prefix = { cut, signature, closed: addCounts(previous?.closed, closed), advanced: !!previous };
       } finally {
@@ -136,7 +179,7 @@ export class LiveWindow {
       }
     }
     const { cut, closed } = this.prefix;
-    const source = "(SELECT * FROM live_open UNION ALL SELECT * FROM live_feed WHERE timestamp >= ?) AS all_logs";
+    const source = `(SELECT * FROM ${this.openTable} UNION ALL SELECT * FROM live_feed WHERE timestamp >= ?) AS all_logs`;
     const pending = await store.get(sql.replace("FROM all_logs", "FROM " + source), [cut, ...params]);
     return [addCounts(closed, pending)];
   }

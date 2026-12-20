@@ -1930,9 +1930,7 @@ function incidentCause(row) {
     : "缓存路径也有延迟，建议同时检查 DNS 主机负载";
 }
 
-async function incidentData(database, logs, input = {}, start = "", end = "") {
-  const page = clampInteger(input.page, 1, 100000, 1);
-  const pageSize = clampInteger(input.pageSize, 10, 200, 50);
+function incidentQuery(database, input, start, end) {
   const rawFilters = buildSqlFilters(input, start, end);
   const exclusionFilter = statisticsExclusionFilter(database);
   const includeExcluded = ["1", "true", "on", "yes"].includes(String(input.includeExcluded || "").toLowerCase());
@@ -2026,8 +2024,16 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
     FROM clustered
     GROUP BY fingerprint, cluster_id, diagnostic_class
     ORDER BY last_at DESC, count DESC`;
-  const rows = await logs.all(clusterSql + countsSql, filters.params, dashboardSummary ? start : undefined,
-    dashboardSummary ? { type: "incidents", clusterLength: clusterSql.length, gapSeconds: INCIDENT_LIMITS.clusterGapSeconds } : undefined);
+  return { sql: clusterSql + countsSql, params: filters.params,
+    plan: dashboardSummary ? { type: "incidents", clusterLength: clusterSql.length, gapSeconds: INCIDENT_LIMITS.clusterGapSeconds } : undefined };
+}
+
+async function incidentData(database, logs, input = {}, start = "", end = "") {
+  const page = clampInteger(input.page, 1, 100000, 1);
+  const pageSize = clampInteger(input.pageSize, 10, 200, 50);
+  const { sql, params, plan } = incidentQuery(database, input, start, end);
+  const dashboardSummary = !!plan;
+  const rows = await logs.all(sql, params, dashboardSummary ? start : undefined, plan);
   if (dashboardSummary) {
     const row = rows[0] || {};
     return { stats: Object.fromEntries(["events", "critical", "warning", "info"].map((field) => [field, Number(row[field] || 0)])) };
@@ -3542,8 +3548,58 @@ export function createAppServer(options = {}) {
     if (next.lastSuccessAt && next.lastSuccessAt !== previousSuccess) behaviorCache.clear();
   };
   let learningStartupTimer = null;
-  void logs.ready.then(async () => {
-    const storage = await storageStatus();
+  const hourMs = 3600000;
+  const prepareOffset = hourMs - 90000;
+  let preparationTimer;
+  let preparing;
+  const prepareDashboard = (next = false) => {
+    if (preparing) return preparing;
+    preparing = (async () => {
+      const now = new Date();
+      const current = fixedRecentBuckets(now, "hour", 24);
+      const currentStart = current[0].start.toISOString();
+      // Use the upcoming bucket boundaries, but never seal future data.
+      const anchor = next ? new Date(now.getTime() + hourMs) : now;
+      const buckets = next ? fixedRecentBuckets(anchor, "hour", 24) : current;
+      const start = buckets[0].start.toISOString();
+      const end = now.toISOString();
+      const trend = buildDashboardTrendQuery(buckets, start, anchor.toISOString(), statisticsExclusionFilter(database));
+      trend.params[buckets.length] = end;
+      const events = incidentQuery(database, { diagnostic:"severe", dashboardSummary:true }, start, end);
+      const stages = [
+        ["feed"], ["trend", {buckets}, trend.sql, trend.params],
+        ["incidents", events.plan, events.sql, events.params], ["recent"]
+      ];
+      for (const [stage, snapshotPlan, sql, params] of stages) {
+        if (stoppingStorage || !await logs.call("prepareLive", stage, currentStart,
+          {start, end, snapshotPlan}, sql, params)) return false;
+      }
+      return true;
+    })().catch(error => {
+      operationalError("概览预计算失败，将按需重建", error);
+      return false;
+    }).finally(() => { preparing = undefined; });
+    return preparing;
+  };
+  const schedulePreparation = () => {
+    if (stoppingStorage) return;
+    const ms = new Date().getTime();
+    const target = Math.floor(ms / hourMs) * hourMs + prepareOffset;
+    preparationTimer = setTimeout(() => {
+      void prepareDashboard(true).finally(schedulePreparation);
+    }, target > ms ? target - ms : target + hourMs - ms);
+    preparationTimer.unref();
+  };
+  const startupPreparation = logs.ready.then(async storage => {
+    if (stoppingStorage || process.env.DASHBOARD_INCREMENTAL === "0" ||
+        process.env.DASHBOARD_PREPARE === "0" || !(options.dashboardPreparation ??
+          (logDatabasePath !== ":memory:" && storage.hot >= 100000))) return false;
+    const prepared = await prepareDashboard();
+    if (!stoppingStorage && new Date().getTime() % hourMs >= prepareOffset) await prepareDashboard(true);
+    schedulePreparation();
+    return prepared;
+  }).catch(() => false);
+  void logs.ready.then(async storage => {
     operationalLog(`存储已就绪：${Number(storage.total || 0)} 条日志`);
     if (logDatabasePath === ":memory:") await runMaintenance();
     else scheduleMaintenance(12000);
@@ -4548,7 +4604,8 @@ export function createAppServer(options = {}) {
         const rangeKey = requestUrl.searchParams.get("range") || "24h";
         const from = requestUrl.searchParams.get("from");
         const to = requestUrl.searchParams.get("to");
-        const cacheKey = JSON.stringify([rangeKey, rangeKey === "custom" ? from : null, rangeKey === "custom" ? to : null]);
+        const cacheKey = JSON.stringify([rangeKey, rangeKey === "custom" ? from : null, rangeKey === "custom" ? to : null,
+          rangeKey === "24h" ? Math.floor((new Date().getTime() - 1) / hourMs) : null]);
         const started = performance.now();
         const dashboardResult = await dashboardCache.getOrCreate(cacheKey, async () => {
           dashboardReaders++;
@@ -5337,11 +5394,15 @@ export function createAppServer(options = {}) {
 
   server.database = database;
   server.logs = logs;
+  server.startupPreparation = startupPreparation;
+  server.prepareNextDashboard = () => prepareDashboard(true);
   server.dqi = dqiManager;
   let storageClosePromise;
   server.closeStorage = () => {
     storageClosePromise ||= (async () => {
       stoppingStorage = true;
+      clearTimeout(preparationTimer);
+      await preparing;
       clearInterval(cleanupTimer);
       if (maintenanceTimer) clearTimeout(maintenanceTimer);
       await maintenancePromise;

@@ -9,8 +9,10 @@ const { createAppServer } = await import(process.env.DASHBOARD_BENCH_SERVER
   ? pathToFileURL(path.resolve(process.env.DASHBOARD_BENCH_SERVER)).href : "../server.mjs");
 
 // Isolated fixture only. Never point this script at a live /data directory.
+let advanceClock;
 if (process.env.DASHBOARD_BENCH_NOW) {
-  const fixed = Date.parse(process.env.DASHBOARD_BENCH_NOW);
+  let fixed = Date.parse(process.env.DASHBOARD_BENCH_NOW);
+  advanceClock = ms => { fixed = ms; };
   if (!Number.isFinite(fixed)) throw new Error("Invalid DASHBOARD_BENCH_NOW");
   const NativeDate = Date;
   const origin = NativeDate.now();
@@ -55,6 +57,11 @@ if (mode === "seed" || mode === "seed-hot") {
   await store.close();
   console.log(JSON.stringify({ seeded: root, rows: rowsPerDay * ages.length, archives: mode === "seed" ? ages.filter(age => age >= 7).length : 0 }));
 } else {
+  await benchmark();
+}
+
+async function benchmark() {
+  const launch = performance.now();
   const app = createAppServer({ configPath: ":memory:", logDatabasePath: databasePath, archiveDirectory, learningEnabled: false });
   app.listen(0, "127.0.0.1");
   await once(app, "listening");
@@ -102,6 +109,45 @@ if (mode === "seed" || mode === "seed-hot") {
     return result;
   };
   const base = `http://127.0.0.1:${app.address().port}`;
+  if (mode === "handover" || mode === "immediate") {
+    const results = {};
+    const elapsed = () => +(performance.now() - launch).toFixed(1);
+    const measure = async label => {
+      phases.length = 0;
+      const started = performance.now();
+      const res = await fetch(base + "/api/dashboard?range=24h");
+      const data = await res.json();
+      if (!res.ok || res.headers.get("x-dns-cache") !== "MISS") throw Error("Expected an uncached dashboard");
+      const ms = +(performance.now() - started).toFixed(1);
+      results[label] = {ms, phases:[...phases], data};
+      console.log(JSON.stringify({label, ms, sinceLaunch:elapsed(), phases}));
+    };
+    try {
+      if (!advanceClock) throw Error("Set DASHBOARD_BENCH_NOW to a fixed time before minute 58");
+      if (mode === "immediate") await measure("immediate");
+      else {
+        await app.logs.ready;
+        const storageMs = elapsed();
+        const prepared = await app.startupPreparation;
+        console.log(JSON.stringify({storageMs, prepared, readyMs:elapsed()}));
+        await measure("first");
+        const boundary = (Math.floor(Date.now() / 3600000) + 1) * 3600000;
+        advanceClock(boundary - 90000);
+        const before = performance.now();
+        const next = process.env.DASHBOARD_INCREMENTAL !== "0" && await app.prepareNextDashboard();
+        console.log(JSON.stringify({next, preparationMs: +(performance.now() - before).toFixed(1)}));
+        advanceClock(boundary - 2000);
+        await measure("before");
+        advanceClock(boundary + 1000);
+        await measure("after");
+      }
+      writeFileSync(path.join(root, `results-${mode}.json`), JSON.stringify(results));
+    } finally {
+      await new Promise(resolve => app.close(resolve));
+      await app.closeStorage();
+    }
+    return;
+  }
   for (let attempt = 0; attempt < 3000; attempt += 1) {
     const state = await (await fetch(`${base}/api/settings`)).json();
     if (!["pending", "running"].includes(state.maintenance?.status)) break;

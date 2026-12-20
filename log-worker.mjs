@@ -4,7 +4,7 @@ import { DuckLogStore } from "./duck-log-store.mjs";
 const store = new DuckLogStore(workerData);
 const foreground = [];
 const background = [];
-const maintenanceMethods = new Set(["maintenanceSlice", "buildArchiveSnapshots", "close"]);
+const maintenanceMethods = new Set(["maintenanceSlice", "buildArchiveSnapshots", "prepareLive", "close"]);
 let draining = false;
 let cleaning = false;
 let parallelRead = null;

@@ -1045,20 +1045,56 @@ export class DuckLogStore {
     }
   }
 
+  liveEligible(scope) {
+    return process.env.DASHBOARD_INCREMENTAL !== "0" && this.visibleHot(scope) === "dns_logs"
+      && this.archiveFiles.every(file => {
+        const bounds = this.dashboardArchiveBounds?.get(file);
+        return bounds && (bounds.max_timestamp < scope.start || bounds.min_timestamp > scope.end);
+      });
+  }
+
+  async prepareLive(stage, currentStart, scope, sql, params) {
+    // Each stage is a separate background job. A reset, a competing reader
+    // or an archive publication may invalidate the window between jobs.
+    if (!this.liveEligible({start:currentStart, end:scope.end})) return false;
+    try {
+      if (stage === "feed") {
+        if (this.liveWindow && this.liveWindow.start > currentStart) return false;
+        if (this.liveWindow?.start !== currentStart) {
+          this.liveWindow = this.liveWindow?.next?.start === currentStart
+            ? this.liveWindow.promote() : await LiveWindow.build(this, currentStart);
+        }
+        if (scope.start !== currentStart) await this.liveWindow.prepareNext(this);
+      }
+      const current = this.liveWindow;
+      if (!current || current.disabled || current.start !== currentStart) return false;
+      const target = scope.start === currentStart ? current : current.next;
+      if (!target || target.start !== scope.start) return false;
+      if (stage === "trend") await target.readTrend(this, sql, params, scope);
+      if (stage === "incidents") await target.incidents(this, sql, params, scope);
+      if (stage === "recent" && current.size >= 100000) {
+        await current.recent(this, "SELECT 1 FROM all_logs LIMIT 1", [], {
+          start: new Date(Date.parse(scope.end) - 60000).toISOString(), end: scope.end
+        });
+      }
+      return true;
+    } catch (error) {
+      this.liveWindow = null;
+      throw error;
+    }
+  }
+
   // Only Dashboard supplies a range. Manifest bounds are conservative: files
   // without trusted bounds remain in the view, and every query keeps its filter.
   async dashboardRead(method, sql, params, scope) {
     this.liveStage = "raw";
     const plan = scope?.snapshotPlan;
-    if (scope?.live24h && plan && process.env.DASHBOARD_INCREMENTAL !== "0"
-        && this.visibleHot(scope) === "dns_logs" && this.archiveFiles.every(file => {
-          const bounds = this.dashboardArchiveBounds?.get(file);
-          return bounds && (bounds.max_timestamp < scope.start || bounds.min_timestamp > scope.end);
-        })) {
+    if (scope?.live24h && plan && this.liveEligible(scope)) {
       try {
         if (plan.type === "summary" && this.liveWindow?.start !== scope.start) {
-          this.liveWindow = await LiveWindow.build(this, scope.start);
-          this.liveStage = "build";
+          const promote = this.liveWindow?.next?.start === scope.start;
+          this.liveWindow = promote ? this.liveWindow.promote() : await LiveWindow.build(this, scope.start);
+          this.liveStage = promote ? "promote" : "build";
         }
         const window = this.liveWindow;
         if (plan.type === "recent" && window && !window.disabled && scope.start >= window.start &&
@@ -1082,7 +1118,7 @@ export class DuckLogStore {
             this.liveStage = "trend";
             return await window.readTrend(this, sql, params, scope);
           }
-          if (this.liveStage !== "build") this.liveStage = "projection";
+          if (this.liveStage === "raw") this.liveStage = "projection";
           return await this[method](sql.replace(/\ball_logs\b/g, "live_feed"), params);
         }
       } catch (error) {
@@ -1171,15 +1207,16 @@ export class DuckLogStore {
   }
 
   async backfillMissingRollups() {
-    await this.connection.run(`
-      INSERT INTO diagnostic_rollups_5m (${ROLLUP_COLUMN_SQL})
-      SELECT candidate.*
-      FROM (${this.rollupSelect("", this.visibleHot())}) candidate
-      WHERE NOT EXISTS (
-        SELECT 1 FROM diagnostic_rollups_5m existing
-        WHERE existing.bucket_start = candidate.bucket_start
-      )
-    `);
+    // Skip percentile calculations and diagnostic classification for buckets
+    // already materialized. Never infer coverage from min/max timestamps.
+    const missing = await this.get(`SELECT 1 AS missing FROM (
+      SELECT ${ROLLUP_BUCKET_SQL} AS bucket_start FROM ${this.visibleHot()}
+      EXCEPT SELECT bucket_start FROM diagnostic_rollups_5m
+    ) gaps LIMIT 1`);
+    if (!missing) return;
+    const where = `WHERE ${ROLLUP_BUCKET_SQL} NOT IN (SELECT bucket_start FROM diagnostic_rollups_5m)`;
+    await this.connection.run(`INSERT INTO diagnostic_rollups_5m (${ROLLUP_COLUMN_SQL})
+      ${this.rollupSelect(where, this.visibleHot())}`);
   }
 
   async refreshRollupsForBuckets(bucketStarts = []) {
@@ -1603,7 +1640,7 @@ export class DuckLogStore {
 
   async clearAll() {
     this.liveWindow = null;
-    await this.connection.run("DROP TABLE IF EXISTS temp.live_open; DROP TABLE IF EXISTS temp.live_feed; DROP TABLE IF EXISTS temp.live_recent");
+    await this.connection.run("DROP TABLE IF EXISTS temp.live_open; DROP TABLE IF EXISTS temp.live_open_b; DROP TABLE IF EXISTS temp.live_feed; DROP TABLE IF EXISTS temp.live_recent");
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
     const before = await this.status();

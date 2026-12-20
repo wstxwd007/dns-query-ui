@@ -327,3 +327,71 @@ test("recent projection follows committed batches and falls back without truncat
   assert.equal(store.liveStage, "raw");
   assert.equal(full.find(row => row.event_hash === "second").answers.length, 4097);
 });
+
+test("prepared hours share writes, expire the old hour and cannot hit a previous-hour response", async t => {
+  const now = Date.parse("2026-12-19T14:58:30Z");
+  t.mock.timers.enable({apis:["Date"], now});
+  const {app, base, ingest} = await fixture(t);
+  const slow = (time, name) => ({...entry(time, name), responseRtt:2500});
+  const stages = [];
+  for (const method of ["all", "get"]) {
+    const original = app.logs[method].bind(app.logs);
+    app.logs[method] = async (sql, params, scope) => {
+      if (!scope?.live24h) return original(sql, params, scope);
+      const {result, timing} = await app.logs.queryTimed(method, sql, params, scope);
+      stages.push([scope.snapshotPlan.type, timing.liveStage]);
+      return result;
+    };
+  }
+  async function check(count, summaryPath, incidentPath) {
+    stages.length = 0;
+    const response = await fetch(base + "/api/dashboard?range=24h");
+    assert.equal(response.headers.get("x-dns-cache"), "MISS");
+    const live = await response.json();
+    assert.equal(stages.find(([key]) => key === "summary")?.[1], summaryPath);
+    assert.equal(stages.find(([key]) => key === "incidents")?.[1], incidentPath);
+    const bounds = new URLSearchParams({range:"custom", from:live.range.start, to:live.range.end});
+    const raw = await (await fetch(base + "/api/dashboard?" + bounds)).json();
+    assert.equal(live.summary.total, count);
+    assert.equal(live.series.reduce((n, row) => n + row.total, 0), count);
+    for (const field of ["total","severeEvents","severeCriticalEvents","severeWarningEvents","severeInfoEvents"]) {
+      assert.equal(live.summary[field], raw.summary[field], field);
+    }
+    assert.deepEqual(live.topDomains, raw.topDomains);
+  }
+  await ingest([slow("2026-12-18T15:59:59.000Z","expires.test"),
+    slow("2026-12-18T16:00:00.000Z","next.test"),
+    slow("2026-12-19T14:50:00.000Z","bridge.test"),
+    slow("2026-12-19T15:00:00.500Z","future.test")]);
+  await check(3, "build", "seal");
+  assert.equal(await app.prepareNextDashboard(), true);
+  await ingest([slow("2026-12-19T14:59:50.000Z","bridge.test"),
+    slow("2026-12-19T15:00:00.000Z","boundary.test")]);
+  t.mock.timers.tick(88000);
+  await check(4, "projection", "incremental");
+  t.mock.timers.tick(3000);
+  await check(5, "promote", "advance");
+  t.mock.timers.tick(3510000);
+  assert.equal(await app.prepareNextDashboard(), true);
+  await ingest([slow("2026-12-19T14:53:00.000Z","late.test")]);
+  t.mock.timers.tick(90000);
+  await check(5, "promote", "seal");
+});
+
+test("startup rollup repair finds gaps even with intact first and last buckets", async t => {
+  const store = new DuckLogStore({databasePath:":memory:"});
+  await store.init();
+  t.after(() => store.close());
+  await store.ingest([0, 5, 10].map(minute => ({
+    timestamp:new Date(Date.UTC(2026, 11, 19, 3, minute)).toISOString(),
+    eventHash:String(minute), qname:"gap.test", rcode:"NoError", rawJson:"{}"
+  })));
+  const query = "SELECT bucket_start, total FROM diagnostic_rollups_5m ORDER BY bucket_start";
+  const original = await store.all(query);
+  assert.equal(original.length, 3);
+  await store.exec("DELETE FROM diagnostic_rollups_5m WHERE bucket_start = ?", [original[1].bucket_start]);
+  await store.backfillMissingRollups();
+  assert.deepEqual(await store.all(query), original);
+  await store.backfillMissingRollups();
+  assert.deepEqual(await store.all(query), original);
+});
