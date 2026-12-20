@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createAppServer } from "../server.mjs";
+import { DuckLogStore } from "../duck-log-store.mjs";
 
 const entry = (timestamp, domain, responseType = "Recursive", responseCode = "NoError") => ({
   timestamp, clientIp: "10.0.0.2", protocol: "Udp", responseType, responseCode,
@@ -238,4 +239,91 @@ test("24h grouped rankings, exclusions and latest tied slow minute match indepen
     assert.equal(live.diagnostics.slowInsights.peakCount, 1);
     assert.equal(Date.parse(live.diagnostics.slowInsights.peakMinute), minute - (excluded ? 60000 : 0));
   }
+});
+
+test("rolling 24h matches raw clustering across late bridges, exclusions, advancing cuts and hour rollover", async t => {
+  const initial = Date.parse("2026-12-19T14:54:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now: initial });
+  const { app, base, ingest } = await fixture(t);
+  const stages = [];
+  const all = app.logs.all.bind(app.logs);
+  app.logs.all = async (sql, params, scope) => {
+    if (!scope?.live24h) return all(sql, params, scope);
+    const result = await app.logs.queryTimed("all", sql, params, scope);
+    stages.push([scope.snapshotPlan.type, result.timing.liveStage]);
+    return result.result;
+  };
+  const slow = (at, domain) => ({ ...entry("2026-12-19T" + at + ".000Z", domain), responseRtt: 2300 });
+  const a = slow("14:40:00", "equal.test");
+  const b = slow("14:39:59", "over.test");
+  await ingest([a, b, slow("14:10:00", "bridge.test"), slow("14:30:00", "bridge.test"),
+    slow("14:50:00", "equal.test"), slow("14:50:00", "over.test"),
+    { ...entry("2026-12-19T14:20:00.000Z", "a.test", "Recursive", "ServerFailure"), upstreamServer: "dns.test" }]);
+  const compare = async (stage, total) => {
+    stages.length = 0;
+    const res = await fetch(base + "/api/dashboard?range=24h");
+    assert.equal(res.headers.get("x-dns-cache"), "MISS");
+    const live = await res.json();
+    const params = new URLSearchParams({ range:"custom", from:live.range.start, to:live.range.end });
+    const raw = await (await fetch(base + "/api/dashboard?" + params)).json();
+    assert.equal(stages.find(([type]) => type === "incidents")?.[1], stage);
+    assert.ok(stages.some(([type, path]) => type === "trend" && path === "trend"));
+    assert.equal(live.summary.total, total);
+    for (const key of ["total","severeEvents","severeCriticalEvents","severeWarningEvents","severeInfoEvents","blocked"]) {
+      assert.equal(live.summary[key],raw.summary[key],key);
+    }
+    assert.deepEqual(live.topDomains,raw.topDomains);
+    assert.equal(live.series.reduce((n,row)=>n+row.total,0), total);
+    return live;
+  };
+  const first = await compare("seal", 7);
+  assert.equal(first.summary.severeEvents, 6);
+  await ingest([a, slow("14:54:01", "equal.test")]);
+  t.mock.timers.tick(20000);
+  await compare("incremental", 8);
+  t.mock.timers.tick(60000);
+  await compare("advance", 8);
+  await ingest([slow("14:20:00", "bridge.test")]);
+  t.mock.timers.tick(11000);
+  const late = await compare("seal", 9);
+  assert.equal(late.summary.severeEvents, 5);
+  const exclusion = await fetch(base + "/api/stat-exclusions", { method:"POST",
+    headers:{"content-type":"application/json"}, body:JSON.stringify({type:"domain",value:"equal.test"}) });
+  assert.equal(exclusion.status, 201);
+  t.mock.timers.tick(11000);
+  await compare("seal", 6);
+  t.mock.timers.tick(360000);
+  await compare("seal", 6);
+  await app.logs.clearAll();
+  t.mock.timers.tick(11000);
+  await compare("seal", 0);
+});
+
+test("recent projection follows committed batches and falls back without truncating large answers", async t => {
+  const store = new DuckLogStore({databasePath: ":memory:"});
+  await store.init();
+  t.after(() => store.close());
+  const start = "2026-12-18T15:00:00.000Z";
+  const end = "2026-12-19T14:54:00.000Z";
+  const lower = "2026-12-19T14:53:00.000Z";
+  const scope = {live24h:true, start:lower, end, snapshotPlan:{type:"recent"}};
+  const sample = (id, answers) => ({eventHash:id, timestamp:lower, clientIp:"10.0.0.1",
+    responseType:"Recursive", responseRtt:2300, rcode:"NoError", qname:id + ".test",
+    qtype:"A", answers, rawJson:"{}", createdAt:lower});
+  const read = () => store.dashboardRead("all",
+    "SELECT all_logs.* FROM all_logs WHERE timestamp >= ? AND timestamp < ? ORDER BY timestamp DESC LIMIT 30",
+    [lower,end],scope);
+  await store.dashboardRead("get","SELECT COUNT(*) AS total FROM all_logs",[],
+    {...scope, start, snapshotPlan:{type:"summary"}});
+  assert.deepEqual(await read(), []);
+  assert.equal(store.liveStage, "recent");
+  await store.ingest([sample("first","ok"),sample("first","ok")]);
+  const rows = await read();
+  assert.equal(store.liveStage, "recent");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].diagnostic_class, "critical_slow");
+  await store.ingest([sample("second","a".repeat(4097))]);
+  const full = await read();
+  assert.equal(store.liveStage, "raw");
+  assert.equal(full.find(row => row.event_hash === "second").answers.length, 4097);
 });

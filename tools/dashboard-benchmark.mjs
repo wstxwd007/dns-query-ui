@@ -17,7 +17,7 @@ if (process.env.DASHBOARD_BENCH_NOW) {
   globalThis.Date = class extends NativeDate {
     constructor(...args) { super(...(args.length ? args : [fixed])); }
     // Keep query bounds identical while the real 10s response cache expires.
-    static now() { return process.argv[3] === "repeat" ? fixed + (NativeDate.now() - origin) : fixed; }
+    static now() { return ["repeat", "append"].includes(process.argv[3]) ? fixed + (NativeDate.now() - origin) : fixed; }
   };
 }
 const root = path.resolve(process.argv[2] || "./.dashboard-benchmark");
@@ -181,10 +181,29 @@ if (mode === "seed" || mode === "seed-hot") {
     }
   }
   const ranges = process.env.DASHBOARD_BENCH_LARGE === "1" ? ["24h"] : ["1h", "24h", "7d", "30d", "1y", "custom"];
-  const repeated = mode === "repeat";
+  const repeated = mode === "repeat" || mode === "append";
+  let added = 0;
   const requests = repeated ? Array(5).fill("24h") : ranges.flatMap(range => [range, range]);
   for (const [iteration, range] of requests.entries()) {
-    if (repeated && iteration) await new Promise(resolve => setTimeout(resolve, 10100));
+    if (mode === "append" && iteration) {
+      // Isolated synthetic fixtures only. Keep query bounds fixed and deliver
+      // previously unseen events in order, including severe events.
+      for (let batch = 0; batch < 4; batch++) {
+        await new Promise(resolve => setTimeout(resolve, 2525));
+        const events = Array.from({length: 32}, (_, i) => {
+          const timestamp = new Date(new Date().getTime() - 20000 + added + i).toISOString();
+          const log = {timestamp, clientIp:"10.0.0.12", protocol:"Udp", responseType:"Recursive",
+            responseCode:"NoError", responseRtt:i % 2 ? 2100 : 12,
+            question:{questionName:"incremental.example.test", questionType:"A", questionClass:"IN"}, answers:[]};
+          return {Timestamp:timestamp, RenderedMessage:JSON.stringify(log), Properties:{}};
+        });
+        const r = await fetch(base + "/api/ingest", {method:"POST", headers:{
+          "content-type":"application/json", authorization:`Bearer ${process.env.INGEST_TOKEN}`
+        }, body: JSON.stringify({events})});
+        if (!r.ok || (await r.json()).accepted !== events.length) throw new Error("Expected a fresh fixture and accepted batch");
+        added += events.length;
+      }
+    } else if (repeated && iteration) await new Promise(resolve => setTimeout(resolve, 10100));
     activeRange = range;
     phases.length = 0;
     const cpuBefore = process.cpuUsage();
@@ -203,6 +222,16 @@ if (mode === "seed" || mode === "seed-hot") {
       cpuMs: Math.round((cpu.user + cpu.system) / 1000), peakRssBytes, data };
     if (repeated && (result.cache !== "MISS" || !result.phases.length)) {
       throw new Error("Expected a fresh Dashboard calculation");
+    }
+    if (mode === "append" && iteration) {
+      if (data.summary.total !== output[range].data.summary.total + added) throw new Error("Missing committed rows");
+      const bounds = new URLSearchParams({range:"custom", from:data.range.start, to:data.range.end});
+      const raw = await fetch(base + "/api/dashboard?" + bounds);
+      if (!raw.ok || raw.headers.get("x-dns-cache") !== "MISS") throw new Error("Expected fresh raw reference");
+      const reference = await raw.json();
+      for (const field of ["total", "domains", "clients", "severeEvents", "severeCriticalEvents", "severeWarningEvents", "severeInfoEvents"]) {
+        if (reference.summary[field] !== data.summary[field]) throw new Error("Raw comparison failed: " + field);
+      }
     }
     output[repeated && iteration ? `${range}-miss-${iteration + 1}` : output[range] ? `${range}-warm` : range] = result;
     console.log(JSON.stringify({ range, ms: result.ms, cache: result.cache, phases: result.phases }));

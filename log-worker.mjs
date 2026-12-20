@@ -30,7 +30,7 @@ async function handle(message, hotOnly = false) {
       queueMs: Math.round(started - message.queuedAt),
       executionMs: Math.round(performance.now() - started),
       ...(hotOnly ? { archiveFilesBound: 0, archiveFilesAvailable: store.archiveFiles.length,
-        snapshotFilesUsed: 0, parallelCleanup: true } : method === "dashboardRead" ? { archiveFilesBound: store.dashboardFilesBound,
+        snapshotFilesUsed: 0, parallelCleanup: true } : method === "dashboardRead" ? { liveStage: store.liveStage, archiveFilesBound: store.dashboardFilesBound,
         archiveFilesAvailable: store.archiveFiles.length, snapshotFilesUsed: store.snapshotFilesUsed || 0 } : {})
     } } : {}) });
   } catch (error) {

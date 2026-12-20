@@ -1,5 +1,6 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
+import { LiveWindow } from "./live-window.mjs";
 import { DuckDBInstance, StatementType } from "@duckdb/node-api";
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
 import { INCIDENT_SNAPSHOT_VERSION, normalizeSnapshotExclusionFilter, snapshotVersionForExclusions, slowPeakSnapshotVersionForExclusions, SNAPSHOT_VERSION, SLOW_PEAK_SNAPSHOT_VERSION, snapshotCut, snapshotPlanValid, snapshotTrendSql, snapshotResponseTypesSql } from "./dashboard-snapshot-query.mjs";
@@ -1047,6 +1048,49 @@ export class DuckLogStore {
   // Only Dashboard supplies a range. Manifest bounds are conservative: files
   // without trusted bounds remain in the view, and every query keeps its filter.
   async dashboardRead(method, sql, params, scope) {
+    this.liveStage = "raw";
+    const plan = scope?.snapshotPlan;
+    if (scope?.live24h && plan && process.env.DASHBOARD_INCREMENTAL !== "0"
+        && this.visibleHot(scope) === "dns_logs" && this.archiveFiles.every(file => {
+          const bounds = this.dashboardArchiveBounds?.get(file);
+          return bounds && (bounds.max_timestamp < scope.start || bounds.min_timestamp > scope.end);
+        })) {
+      try {
+        if (plan.type === "summary" && this.liveWindow?.start !== scope.start) {
+          this.liveWindow = await LiveWindow.build(this, scope.start);
+          this.liveStage = "build";
+        }
+        const window = this.liveWindow;
+        if (plan.type === "recent" && window && !window.disabled && scope.start >= window.start &&
+            scope.end <= window.limit && Date.parse(scope.end) - Date.parse(scope.start) === 60000) {
+          const rows = await window.recent(this, sql, params, scope);
+          if (rows !== null) {
+            this.liveStage = "recent";
+            this.snapshotFilesUsed = this.dashboardFilesBound = 0;
+            return rows;
+          }
+        }
+        if (plan.type !== "recent" && window && !window.disabled && window.start === scope.start && scope.end <= window.limit) {
+          this.snapshotFilesUsed = this.dashboardFilesBound = 0;
+          if (plan.type === "incidents") {
+            const previous = window.prefix;
+            const rows = await window.incidents(this, sql, params, scope);
+            this.liveStage = previous === window.prefix ? "incremental" : window.prefix.advanced ? "advance" : "seal";
+            return rows;
+          }
+          if (plan.type === "trend") {
+            this.liveStage = "trend";
+            return await window.readTrend(this, sql, params, scope);
+          }
+          if (this.liveStage !== "build") this.liveStage = "projection";
+          return await this[method](sql.replace(/\ball_logs\b/g, "live_feed"), params);
+        }
+      } catch (error) {
+        this.liveWindow = null;
+        this.liveStage = "fallback";
+        if (process.env.DASHBOARD_PROFILE === "1") console.error("Dashboard projection fallback", error.code || "QUERY_ERROR");
+      }
+    }
     if (!["all", "get"].includes(method) || !scope?.start || !scope?.end) throw new Error("Invalid Dashboard read");
     this.snapshotFilesUsed = 0;
     if (scope.snapshotPlan && this.visibleHot(scope) === "dns_logs" && process.env.DASHBOARD_SNAPSHOT_ENABLED !== "0") {
@@ -1082,6 +1126,7 @@ export class DuckLogStore {
   }
 
   async exec(sql, params = []) {
+    this.liveWindow = null;
     await this.connection.run(sql, params);
     return { status: "ok" };
   }
@@ -1196,6 +1241,7 @@ export class DuckLogStore {
   }
 
   async refreshView() {
+    this.liveWindow = null;
     this.clearBehaviorPlans();
     this.archiveFiles = this.persistent ? directoryFiles(this.archiveDirectory) : [];
     this.dashboardViewKey = null;
@@ -1275,6 +1321,11 @@ export class DuckLogStore {
       await this.refreshRollupsForBuckets(affectedBuckets.map((row) => row.bucket_start));
       await this.connection.run("COMMIT");
       const accepted = Number(acceptedRow?.total || 0);
+      try {
+        await this.liveWindow?.append(this, accepted, affectedBuckets);
+      } catch {
+        this.liveWindow = null;
+      }
       return { accepted, duplicates: Math.max(0, entries.length - accepted) };
     } catch (error) {
       await this.connection.run("ROLLBACK");
@@ -1526,6 +1577,7 @@ export class DuckLogStore {
   }
 
   async deleteBefore(cutoff) {
+    this.liveWindow = null;
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
     const before = await this.status();
@@ -1550,6 +1602,8 @@ export class DuckLogStore {
   }
 
   async clearAll() {
+    this.liveWindow = null;
+    await this.connection.run("DROP TABLE IF EXISTS temp.live_open; DROP TABLE IF EXISTS temp.live_feed; DROP TABLE IF EXISTS temp.live_recent");
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
     const before = await this.status();
@@ -1581,6 +1635,7 @@ export class DuckLogStore {
     if (stage === "retention" && retentionCutoff) {
       const { oldest } = await this.get("SELECT MIN(timestamp) AS oldest FROM dns_logs WHERE timestamp < ?", [retentionCutoff]);
       if (oldest) {
+        this.liveWindow = null;
         const day = oldest.slice(0, 10);
         const exclusive = dayEnd(day);
         const cutoff = retentionCutoff < exclusive ? retentionCutoff : exclusive;

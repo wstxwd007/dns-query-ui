@@ -1471,7 +1471,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const statisticalParams = [...params, ...exclusionFilter.params];
   const profile = process.env.DASHBOARD_PROFILE === "1";
   const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
-    const scope = { start: scopeStart, end,
+    const scope = { start: scopeStart, end, live24h: key === "24h",
       ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
         where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
       } } } : {}) };
@@ -1942,7 +1942,7 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
   // Dashboard only needs exact counts by severity. Keep clustering and its 600-second
   // fingerprint unchanged, but aggregate in DuckDB instead of transferring every event.
   const dashboardSummary = input.dashboardSummary === true;
-  const rows = await logs.all(`
+  const clusterSql = `
     WITH enriched AS (
       SELECT all_logs.*,
         CASE WHEN ${dashboardSummary ? "diagnostic_class IN ('dns_service_failure', 'protocol_error', 'refused', 'upstream_resolution_failure') AND " : ""}json_valid(raw_json) THEN COALESCE(
@@ -1979,7 +1979,8 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
       ) OVER (PARTITION BY fingerprint ORDER BY timestamp ROWS UNBOUNDED PRECEDING) AS cluster_id
       FROM sequenced
     )
-    ${dashboardSummary ? `, incident_counts AS (
+    `;
+  const countsSql = dashboardSummary ? `, incident_counts AS (
       SELECT diagnostic_class, COUNT(*) AS count,
         COUNT(DISTINCT CASE WHEN client_ip <> '' THEN client_ip END) AS clients,
         COUNT(DISTINCT CASE WHEN diagnostic_class <> 'critical_slow' AND qname <> '' THEN lower(qname) END) AS domains,
@@ -2024,8 +2025,9 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
       COUNT(DISTINCT forwarding_route) FILTER (WHERE forwarding_route IS NOT NULL) AS forwarding_route_count
     FROM clustered
     GROUP BY fingerprint, cluster_id, diagnostic_class
-    ORDER BY last_at DESC, count DESC`}
-  `, filters.params, dashboardSummary ? start : undefined, dashboardSummary ? { type: "incidents" } : undefined);
+    ORDER BY last_at DESC, count DESC`;
+  const rows = await logs.all(clusterSql + countsSql, filters.params, dashboardSummary ? start : undefined,
+    dashboardSummary ? { type: "incidents", clusterLength: clusterSql.length, gapSeconds: INCIDENT_LIMITS.clusterGapSeconds } : undefined);
   if (dashboardSummary) {
     const row = rows[0] || {};
     return { stats: Object.fromEntries(["events", "critical", "warning", "info"].map((field) => [field, Number(row[field] || 0)])) };
