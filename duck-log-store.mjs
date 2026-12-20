@@ -798,7 +798,7 @@ export class DuckLogStore {
     const columns = LOG_COLUMNS.map((column) => column === "diagnostic_class"
       ? `${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class` : column).join(", ");
     const queryFrom = (source) => sql.replace(/\bFROM\s+all_logs\b/i, `FROM (${source}) AS all_logs`);
-    const hotSource = `SELECT ${columns}, FALSE AS archived FROM ${this.visibleHot()}`;
+    const hotSource = `SELECT ${columns}, FALSE AS archived FROM ${this.visibleHot(scope)}`;
     const hotRows = await this.all(queryFrom(hotSource), params);
     let rows = [...hotRows];
     let scanned = 0;
@@ -1014,6 +1014,34 @@ export class DuckLogStore {
       )
       SELECT value, SUM(count) AS count, SUM(blocked) AS blocked
       FROM combined GROUP BY value ORDER BY count DESC, value ASC LIMIT 10`, [...params, cut.fullStart, cut.fullEnd]);
+  }
+
+  canReadHotDuringCleanup(scope) {
+    if (!scope?.start || !scope.end || !scope.snapshotPlan || !this.archiveCleanup ||
+        this.archivePublication || this.visibleHot(scope) !== "dns_logs") return false;
+    return this.archiveFiles.every(file => {
+      const bounds = this.dashboardArchiveBounds?.get(file);
+      // Incident reads include the upper endpoint.
+      return bounds && (bounds.max_timestamp < scope.start || bounds.min_timestamp > scope.end);
+    });
+  }
+
+  async readHotDuringCleanup(method, sql, params, scope) {
+    if (!["get", "all"].includes(method) || !this.canReadHotDuringCleanup(scope)) {
+      throw new Error("Dashboard read requires the normal archive view");
+    }
+    // An independent DuckDB connection sees committed rows only. Never share
+    // temporary views, transaction state or the main connection's interrupt.
+    const connection = await this.instance.connect();
+    try {
+      const columns = LOG_COLUMNS.map(column => column === "diagnostic_class"
+        ? `${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class` : column).join(", ");
+      await connection.run(`CREATE TEMP VIEW all_logs AS SELECT ${columns}, FALSE AS archived FROM dns_logs`);
+      const rows = plainValue((await connection.runAndReadAll(sql, params)).getRowObjects());
+      return method === "get" ? rows[0] || null : rows;
+    } finally {
+      connection.closeSync();
+    }
   }
 
   // Only Dashboard supplies a range. Manifest bounds are conservative: files

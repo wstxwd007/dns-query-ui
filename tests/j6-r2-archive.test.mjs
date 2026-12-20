@@ -85,6 +85,17 @@ test("a published day stays visible exactly once while bounded cleanup resumes a
   const first=await store.maintenanceSlice({stage:"archive",archiveCutoff});
   assert.equal(first.moved,4096);
   assert.ok(store.archiveCleanup);
+  const hot = { start:"2026-06-05T00:00:00.000Z", end:"2026-06-06T00:00:00.000Z", snapshotPlan:{type:"summary"} };
+  assert.equal(store.canReadHotDuringCleanup(hot), true);
+  assert.equal(store.canReadHotDuringCleanup({...hot, start:day + "T00:00:00.000Z"}), false);
+  const bounds = store.dashboardArchiveBounds;
+  store.dashboardArchiveBounds = new Map();
+  assert.equal(store.canReadHotDuringCleanup(hot), false);
+  store.dashboardArchiveBounds = bounds;
+  const sql = "SELECT COUNT(*) AS n FROM all_logs WHERE timestamp >= ? AND timestamp < ?";
+  const params = [hot.start, hot.end];
+  assert.deepEqual(await store.readHotDuringCleanup("get",sql,params,hot),
+    await store.dashboardRead("get",sql,params,hot));
   const late=item("new-after-publish",day);
   assert.deepEqual(await store.ingest([rows[5199],late]),{accepted:1,duplicates:1});
   await invariant();

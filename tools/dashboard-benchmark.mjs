@@ -13,9 +13,11 @@ if (process.env.DASHBOARD_BENCH_NOW) {
   const fixed = Date.parse(process.env.DASHBOARD_BENCH_NOW);
   if (!Number.isFinite(fixed)) throw new Error("Invalid DASHBOARD_BENCH_NOW");
   const NativeDate = Date;
+  const origin = NativeDate.now();
   globalThis.Date = class extends NativeDate {
     constructor(...args) { super(...(args.length ? args : [fixed])); }
-    static now() { return fixed; }
+    // Keep query bounds identical while the real 10s response cache expires.
+    static now() { return process.argv[3] === "repeat" ? fixed + (NativeDate.now() - origin) : fixed; }
   };
 }
 const root = path.resolve(process.argv[2] || "./.dashboard-benchmark");
@@ -83,7 +85,7 @@ if (mode === "seed" || mode === "seed-hot") {
       try {
         const result = await original(sql, params, scope);
         phases.push({ index, ms: +(performance.now() - start).toFixed(1), rows: Array.isArray(result) ? result.length : result ? 1 : 0,
-          stage: classify(sql) });
+          stage: scope?.snapshotPlan?.type || classify(sql) });
         await explain(sql, params, scope, phases.at(-1));
         return result;
       } catch (error) { phases.push({ index, error: error.message }); throw error; }
@@ -95,7 +97,7 @@ if (mode === "seed" || mode === "seed-hot") {
     const start = performance.now();
     const result = await originalTimed(method, sql, params, scope);
     phases.push({ index, ms: +(performance.now() - start).toFixed(1), ...result.timing,
-      rows: Array.isArray(result.result) ? result.result.length : result.result ? 1 : 0, stage: classify(sql) });
+      rows: Array.isArray(result.result) ? result.result.length : result.result ? 1 : 0, stage: scope?.snapshotPlan?.type || classify(sql) });
     await explain(sql, params, scope, phases.at(-1));
     return result;
   };
@@ -179,7 +181,10 @@ if (mode === "seed" || mode === "seed-hot") {
     }
   }
   const ranges = process.env.DASHBOARD_BENCH_LARGE === "1" ? ["24h"] : ["1h", "24h", "7d", "30d", "1y", "custom"];
-  for (const range of ranges.flatMap(range => [range, range])) {
+  const repeated = mode === "repeat";
+  const requests = repeated ? Array(5).fill("24h") : ranges.flatMap(range => [range, range]);
+  for (const [iteration, range] of requests.entries()) {
+    if (repeated && iteration) await new Promise(resolve => setTimeout(resolve, 10100));
     activeRange = range;
     phases.length = 0;
     const cpuBefore = process.cpuUsage();
@@ -196,7 +201,10 @@ if (mode === "seed" || mode === "seed-hot") {
     if (!response.ok) throw new Error(JSON.stringify(data));
     const result = { ms: +(performance.now() - start).toFixed(1), cache: response.headers.get("x-dns-cache"), phases: [...phases],
       cpuMs: Math.round((cpu.user + cpu.system) / 1000), peakRssBytes, data };
-    output[output[range] ? `${range}-warm` : range] = result;
+    if (repeated && (result.cache !== "MISS" || !result.phases.length)) {
+      throw new Error("Expected a fresh Dashboard calculation");
+    }
+    output[repeated && iteration ? `${range}-miss-${iteration + 1}` : output[range] ? `${range}-warm` : range] = result;
     console.log(JSON.stringify({ range, ms: result.ms, cache: result.cache, phases: result.phases }));
   }
   writeFileSync(path.join(root, `results-${mode}.json`), JSON.stringify(output));

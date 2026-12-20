@@ -209,3 +209,33 @@ test("Dashboard uses summary counts only for complete coverage and shares storag
   assert.ok(next.responseTypes.some(row => row.value === "Authoritative" && row.count === 1));
   assert.equal(next.topBlocked[0].value, "blocked.test");
 });
+
+test("24h grouped rankings, exclusions and latest tied slow minute match independent reads", async t => {
+  const { base, ingest } = await fixture(t);
+  const minute = Math.floor(Date.now() / 60000) * 60000 - 120000;
+  const rows = Array.from({ length: 35 }, (_, i) => ({
+    ...entry(new Date(minute - (i % 2) * 60000 + i).toISOString(),
+      `d${i % 14}.test`, i % 3 === 0 ? "Blocked" : "Recursive"),
+    clientIp: `10.0.0.${1 + i % 12}`,
+    responseRtt: i === 1 || i === 2 ? 500 : 20
+  }));
+  await ingest(rows);
+  for (const excluded of [false, true]) {
+    if (excluded) {
+      const response = await fetch(base + "/api/stat-exclusions", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: "domain", value: "d2.test" })
+      });
+      assert.equal(response.status, 201);
+    }
+    const live = await (await fetch(base + "/api/dashboard?range=24h")).json();
+    const bounds = new URLSearchParams({ range: "custom", from: live.range.start, to: live.range.end });
+    const reference = await (await fetch(base + "/api/dashboard?" + bounds)).json();
+    for (const field of ["topClients", "topDomains", "topBlocked"]) {
+      assert.deepEqual(live[field], reference[field]);
+    }
+    assert.deepEqual(live.diagnostics.slowInsights, reference.diagnostics.slowInsights);
+    assert.equal(live.diagnostics.slowInsights.peakCount, 1);
+    assert.equal(Date.parse(live.diagnostics.slowInsights.peakMinute), minute - (excluded ? 60000 : 0));
+  }
+});

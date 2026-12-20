@@ -15,8 +15,17 @@ if (!baselinePath || !candidatePath) {
       .map(([key, item]) => [key, stable(item)]));
     return value;
   }
-  for (const range of ["1h", "24h", "7d", "30d", "1y", "custom"]) {
+  const compared = ["1h", "24h", "7d", "30d", "1y", "custom"]
+    .filter(range => baseline[range] || candidate[range]);
+  assert.ok(compared.length, "No Dashboard ranges to compare");
+  for (const range of compared) {
+    assert.ok(baseline[range]?.data && candidate[range]?.data, `Missing ${range} data`);
     assert.deepEqual(stable(candidate[range]?.data), stable(baseline[range]?.data), `${range} Dashboard contract changed`);
     console.log(`${range}: exact structured output matches`);
+    for (const key of Object.keys(candidate).filter(key => key.startsWith(range + "-miss-"))) {
+      assert.equal(candidate[key].cache, "MISS");
+      assert.deepEqual(stable(candidate[key].data), stable(baseline[range].data), `${key} Dashboard contract changed`);
+      console.log(`${key}: exact structured output matches`);
+    }
   }
 }

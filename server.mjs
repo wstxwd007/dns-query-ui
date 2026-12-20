@@ -1470,15 +1470,13 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const exclusionFilter = statisticsExclusionFilter(database);
   const statisticalParams = [...params, ...exclusionFilter.params];
   const profile = process.env.DASHBOARD_PROFILE === "1";
-  const stageNames = ["summary", ...(exclusionFilter.ruleCount ? ["rawTotal"] : []), "trend", "responseTypes", "slowPeak", "recent", "incidents", "topClients", "topDomains", "topBlocked"];
-  let stageIndex = 0;
   const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
     const scope = { start: scopeStart, end,
       ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
         where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
       } } } : {}) };
     if (!profile) return logs[method](sql, values, scope);
-    const stage = stageNames[stageIndex++];
+    const stage = snapshotPlan?.type || "other";
     const started = performance.now();
     try {
       const { result, timing } = await logs.queryTimed(method, sql, values, scope);
@@ -1576,7 +1574,31 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     };
   });
 
-  const ranked = async (select, where = "", snapshotPlan = null) => (await read.all(`
+  // For the live 24-hour window scan the same filtered rows once. Keep
+  // the per-entity archive projections for longer and custom ranges.
+  const liveRanks = key === "24h" && Number(summary.total) > 0 ? await read.all(`
+    WITH source_rows AS (
+      SELECT client_ip, qname, response_type = 'Blocked' AS denied,
+        CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+          THEN substr(timestamp, 1, 16) END AS slow_minute
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+    ), counts AS (
+      SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
+                  WHEN GROUPING(slow_minute) = 0 THEN 'slowPeak'
+                  WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
+        COALESCE(client_ip, qname, slow_minute) AS value,
+        COUNT(*) AS count, COUNT(*) FILTER (WHERE denied) AS blocked
+      FROM source_rows GROUP BY GROUPING SETS ((client_ip), (qname, denied), (slow_minute))
+    )
+    SELECT * FROM counts WHERE value <> ''
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC,
+      CASE WHEN kind = 'slowPeak' THEN value END DESC, value ASC)
+      <= CASE WHEN kind = 'slowPeak' THEN 1 ELSE 10 END
+    ORDER BY kind, count DESC, value ASC
+  `, statisticalParams, start, { type: "liveRanks" }) : null;
+  const ranked = async (select, where = "", snapshotPlan = null) => (liveRanks
+    ? liveRanks.filter(row => row.kind === snapshotPlan.type) : await read.all(`
     SELECT ${select} AS value,
       COUNT(*) AS count,
       COALESCE(SUM(CASE WHEN response_type = 'Blocked' THEN 1 ELSE 0 END), 0) AS blocked
@@ -1597,7 +1619,6 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries]
   ].map(([value, count]) => ({ value, count: Number(count) }));
   const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
-  if (profile && complete) stageIndex++;
   const responseTypes = complete
     ? knownTypes.filter(row => row.count > 0).sort((a, b) => b.count - a.count)
     : (await read.all(`
@@ -1619,8 +1640,8 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   };
 
   const noSlow = Number(summary._slow_rtt_count) === 0;
-  if (profile && noSlow) stageIndex++;
-  const slowPeakRow = noSlow ? null : await read.get(`
+  const peak = liveRanks?.find(row => row.kind === "slowPeak");
+  const slowPeakRow = noSlow ? null : liveRanks ? { minute: peak?.value, count: peak?.count } : await read.get(`
     SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
@@ -1630,7 +1651,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     LIMIT 1
   `, statisticalParams, start, { type: "slowPeak" });
 
-  const recentDiagnosticRows = await read.all(`
+  const recentFrom = lowerBound => read.all(`
     SELECT all_logs.*,
       diagnostic_class AS diagnostic_reason
     FROM all_logs
@@ -1638,7 +1659,15 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
       AND ${ACTIONABLE_CLASS_SQL}
     ORDER BY timestamp DESC
     LIMIT 30
-  `, statisticalParams, start, { type: "recent" });
+  `, [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
+  // A full suffix already contains the global top 30. Sparse or quiet
+  // intervals still use the complete range, including live exclusions.
+  const recentStart = key === "24h" && Number(summary.total) >= 100000
+    ? new Date(endDate.getTime() - 60000).toISOString() : start;
+  let recentDiagnosticRows = await recentFrom(recentStart);
+  if (recentStart !== start && recentDiagnosticRows.length < 30) {
+    recentDiagnosticRows = await recentFrom(start);
+  }
   const noteForClient = database.prepare("SELECT note FROM client_notes WHERE client_ip = ?");
   const recentDiagnostics = recentDiagnosticRows.map((row) => ({
     ...rowToResult(row),
@@ -1930,7 +1959,7 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
           NULLIF(json_extract_string(raw_json, '$.policy'), '')
         ) ELSE NULL END AS forwarding_route
       FROM all_logs
-      WHERE ${filters.where} AND ${ACTIONABLE_CLASS_SQL}
+      WHERE ${filters.where} ${dashboardSummary && input.diagnostic === "severe" ? "" : "AND " + ACTIONABLE_CLASS_SQL}
     ), fingerprinted AS (
       SELECT *, CASE
         WHEN diagnostic_class IN ('dns_service_failure', 'protocol_error', 'refused')
@@ -1953,7 +1982,7 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
     ${dashboardSummary ? `, incident_counts AS (
       SELECT diagnostic_class, COUNT(*) AS count,
         COUNT(DISTINCT CASE WHEN client_ip <> '' THEN client_ip END) AS clients,
-        COUNT(DISTINCT CASE WHEN qname <> '' THEN lower(qname) END) AS domains,
+        COUNT(DISTINCT CASE WHEN diagnostic_class <> 'critical_slow' AND qname <> '' THEN lower(qname) END) AS domains,
         date_diff('second', CAST(MIN(timestamp) AS TIMESTAMP), CAST(MAX(timestamp) AS TIMESTAMP)) AS span_seconds
       FROM clustered GROUP BY fingerprint, cluster_id, diagnostic_class
     ), severities AS (
@@ -3297,6 +3326,7 @@ export function createAppServer(options = {}) {
     return integrityPromise;
   };
   let maintenancePromise;
+  let dashboardReaders = 0;
   let maintenanceTimer;
   let maintenanceRequested = false;
   let stoppingStorage = false;
@@ -3336,6 +3366,13 @@ export function createAppServer(options = {}) {
           clearAnalyticsCaches();
         } else {
           for (let i = 0; i < 32 && stage !== "done" && !stoppingStorage; i++) {
+            // Defer the next slice, never interrupt an active archive transaction.
+            // Bound the deferral even when requests arrive continuously.
+            const deferUntil = performance.now() + 3000;
+            while (!stoppingStorage && dashboardReaders && performance.now() < deferUntil) {
+              await new Promise(resolve => setTimeout(resolve, 25));
+            }
+            if (stoppingStorage) break;
             const result = await logs.call("maintenanceSlice", {stage, archiveCutoff, retentionCutoff, changed: moved + deleted > 0});
             stage = result.stage;
             moved += result.moved ?? 0;
@@ -4511,11 +4548,14 @@ export function createAppServer(options = {}) {
         const to = requestUrl.searchParams.get("to");
         const cacheKey = JSON.stringify([rangeKey, rangeKey === "custom" ? from : null, rangeKey === "custom" ? to : null]);
         const started = performance.now();
-        const dashboardResult = await dashboardCache.getOrCreate(cacheKey, () => dashboardData(
-            database,
-            logs,
-            rangeKey, from, to
-          ));
+        const dashboardResult = await dashboardCache.getOrCreate(cacheKey, async () => {
+          dashboardReaders++;
+          try {
+            return await dashboardData(database, logs, rangeKey, from, to);
+          } finally {
+            dashboardReaders--;
+          }
+        });
         response.setHeader("X-DNS-Cache", dashboardResult.hit ? "HIT" : "MISS");
         response.setHeader("Server-Timing", "dashboard;dur=" + (performance.now() - started).toFixed(1));
         if (process.env.DASHBOARD_PROFILE === "1") console.error(JSON.stringify({
