@@ -48,7 +48,7 @@ test('maintenance status colors preserve all original status levels and source d
 });
 test('R8-R1 source revision is derived from current source, not a hard-coded screenshot',()=>{
  const info=sourceFingerprint(new URL('..',import.meta.url).pathname);
- assert.match(info.buildRevision,/^r41131-[a-f0-9]{12}$/);
+ assert.match(info.buildRevision,/^r41132-[a-f0-9]{12}$/);
  assert.ok(!css.includes('2,700'));
  assert.ok(!css.includes('1,770'));
 });

@@ -134,7 +134,7 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
   assert.match(app, /APP_VERSION/);
   assert.match(app, /\{:else\}<Settings/);
   assert.doesNotMatch(app, /settingsOpen|pushLayerHistory\(view, "settings"\)/);
-  assert.match(version, /v4\.11\.31/);
+  assert.match(version, /v4\.11\.32/);
   const apiSource = await read("src/lib/api.ts");
   assert.match(apiSource, /export async function apiWithTimeout/);
   assert.match(settings, /\/api\/settings\/bootstrap/);
@@ -765,12 +765,12 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
   assert.doesNotMatch(behavior.match(/function selectDetailTab[\s\S]*?\n  \}/)?.[0] || "", /api\(|pushLayerHistory|replaceViewHistory/);
   assert.match(behavior, /function resetDetailDisclosures\(\) \{\s*detailTab = "overview"/);
   assert.match(behavior, /document\.body\.classList\.toggle\("behavior-detail-open", Boolean\(selected\)\)/);
-  assert.match(built, /assets\/app-v4\.11\.31/);
+  assert.match(built, /assets\/app-v4\.11\.32/);
 });
 
 test("Dashboard preserves and labels the last successful range during refresh or failure", async () => {
   const [source, bundle] = await Promise.all([
-    read("src/components/Dashboard.svelte"), read("public/assets/app-v4.11.31.js")
+    read("src/components/Dashboard.svelte"), read("public/assets/app-v4.11.32.js")
   ]);
   assert.match(source, /当前显示上次成功的 \{data\.range\.label\}结果/);
   assert.match(source, /正在更新 \{requestedLabel\}统计/);
@@ -796,7 +796,7 @@ test("deployment is a direct Docker image workflow without Compose, Stack or ins
   assert.doesNotMatch(dockerfile, /npm cache clean|base-node24/);
   assert.doesNotMatch(dockerignore, /^src$/m);
   assert.match(readme, /docker build/);
-  assert.match(readme, /v4\.11\.31/);
+  assert.match(readme, /v4\.11\.32/);
   assert.match(readme, /\/share\/Container\/docker\/dns:\/data/);
   assert.doesNotMatch(readme, /Dockerfile\.base/);
   assert.match(readme, /docker run/);
@@ -817,14 +817,14 @@ test("Vite derives production asset names from package.json version", async () =
 });
 
 
-test("precompiled v4.11.31 UI contains the shared design language and Behavior inspector", async () => {
+test("precompiled v4.11.32 UI contains the shared design language and Behavior inspector", async () => {
   const [index, css, built, assetNames] = await Promise.all([
-    read("public/index.html"), read("public/assets/app-v4.11.31.css"), read("public/assets/app-v4.11.31.js"),
+    read("public/index.html"), read("public/assets/app-v4.11.32.css"), read("public/assets/app-v4.11.32.js"),
     readdir(new URL("public/assets/", root))
   ]);
-  assert.deepEqual(assetNames.filter((name) => /^app-v.*\.(?:js|css)$/.test(name)).sort(), ["app-v4.11.31.css", "app-v4.11.31.js"]);
-  assert.match(index, /assets\/app-v4\.11\.31\.js/);
-  assert.match(index, /assets\/app-v4\.11\.31\.css/);
+  assert.deepEqual(assetNames.filter((name) => /^app-v.*\.(?:js|css)$/.test(name)).sort(), ["app-v4.11.32.css", "app-v4.11.32.js"]);
+  assert.match(index, /assets\/app-v4\.11\.32\.js/);
+  assert.match(index, /assets\/app-v4\.11\.32\.css/);
   assert.doesNotMatch(index, /maintenance-ui|runtime-patch/);
   assert.match(built, /M12\.22 2h-\.44/);
   assert.doesNotMatch(built, /translate\(2\.25 0\) scale\(\.81\)/);
@@ -849,7 +849,7 @@ test("precompiled v4.11.31 UI contains the shared design language and Behavior i
   assert.match(css, /max-width:520px/);
   assert.match(css, /guardian-category-options input\[type=checkbox\]/);
   assert.match(css, /management-load-state/);
-  assert.match(built, /v4\.11\.31/);
+  assert.match(built, /v4\.11\.32/);
   assert.match(built, /设备行为时间范围/);
   assert.match(built, /实际解析可解释覆盖/);
   assert.match(built, /本机学习/);
