@@ -1,0 +1,40 @@
+{
+  "format": "ui-native-oci-local-verification-v1",
+  "source_commit": "98bb180af7be5cbf68b3145b2c272c55c1a7290d",
+  "source_tree": "2386b3bf66c684abfb8f7956b9351f0abbcf7140",
+  "run": "50920896812",
+  "archive": "em-index.oci.tar",
+  "archive_bytes": 212326400,
+  "archive_sha256": "b421d89543b99584c187ae27a0eb1db7001e46a3a174dfa4578e2aa50f8a441e",
+  "oci_index": "sha256:4c1cf6f3a62bb160a59ab7ea6c988a341b9503c1e04de8cf31428b50ec589369",
+  "blobs_verified": 28,
+  "aggregate_reachable_blobs": 26,
+  "additional_verified_platform_source_indices": {
+    "linux/amd64": "sha256:3ba2e9357be9a48ccc36de8950879d329cad5f0246b841f77eee9a68956632c3",
+    "linux/arm64": "sha256:a6672292ad340b4e7bd950e666bb099ea1edd6746bffb3d3cb4d27c9041119d0"
+  },
+  "platforms": {
+    "amd64": {
+      "manifest": "sha256:70c08e4c399b3b0801316940d13743083cf17143a3aa04dfa7749a43174ffa19",
+      "config": "sha256:a529258fd739581503c8c1b746f170e0f667f77acd7cb43d9b964d4fcc3e1c41",
+      "layers": 8,
+      "attestations": [
+        "sha256:8b94c8f4d273f0b2fcf8c2916e5f7e77e01ba829df26f63f038a88b566ed6c11"
+      ],
+      "scan": "success",
+      "smoke": "success",
+      "runner": "X64"
+    },
+    "arm64": {
+      "manifest": "sha256:a1ad31e5faa942507945c1baa04334b3f550d0d2d32a1365766090a9af441740",
+      "config": "sha256:9cff38ad5862483ccab2042a969018a03d6bdce69d1a41a74bcaf1c40289db90",
+      "layers": 8,
+      "attestations": [
+        "sha256:8bf13a24acadafc8dcc283d179065bb4e1700fa0cbdd779fe5e8e7d8a5ca4473"
+      ],
+      "scan": "success",
+      "smoke": "success",
+      "runner": "ARM64"
+    }
+  }
+}
