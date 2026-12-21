@@ -15,7 +15,11 @@ if (!baselinePath || !candidatePath) {
       .map(([key, item]) => [key, stable(item)]));
     return value;
   }
-  const compared = candidate.immediate ? ["immediate"] :
+  if (Array.isArray(candidate)) {
+    assert.ok(Array.isArray(baseline) && baseline.length === candidate.length);
+    for (const sample of candidate) assert.equal(sample.cache, "MISS");
+  }
+  const compared = Array.isArray(candidate) ? Object.keys(candidate) : candidate.immediate ? ["immediate"] :
     ["1h", "24h", "7d", "30d", "1y", "custom", "first", "before", "after"]
       .filter(range => baseline[range] || candidate[range]);
   assert.ok(compared.length, "No Dashboard ranges to compare");

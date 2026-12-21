@@ -1,6 +1,6 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
-import { LiveWindow } from "./live-window.mjs";
+import { AnnualWindow, LiveWindow } from "./live-window.mjs";
 import { DuckDBInstance, StatementType } from "@duckdb/node-api";
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
 import { INCIDENT_SNAPSHOT_VERSION, normalizeSnapshotExclusionFilter, snapshotVersionForExclusions, slowPeakSnapshotVersionForExclusions, SNAPSHOT_VERSION, SLOW_PEAK_SNAPSHOT_VERSION, snapshotCut, snapshotPlanValid, snapshotTrendSql, snapshotResponseTypesSql } from "./dashboard-snapshot-query.mjs";
@@ -1018,6 +1018,7 @@ export class DuckLogStore {
   }
 
   preferLiveDuringCleanup(scope) {
+    if (scope?.annual && this.year?.start === scope.start) return true;
     const window = this.liveWindow;
     if (!scope?.live24h || !window || window.disabled || !this.liveEligible(scope)) return false;
     if (scope.snapshotPlan?.type === "recent") {
@@ -1063,6 +1064,34 @@ export class DuckLogStore {
       });
   }
 
+  async prepareAnnual(sql, params, scope) {
+    // A foreground calculation may already have advanced this stage.
+    const stage = scope.snapshotPlan.type;
+    const field = stage === "summary" ? "stats" : stage === "incidents" ? "prefix" : stage;
+    if (this.year?.start === scope.start && this.year[field]?.cut >= scope.prepareCut) return true;
+    await this.annualRead(sql, params, scope, true);
+    return this.year?.start === scope.start && !this.year.statsOverflow;
+  }
+
+  async annualRead(sql, params, scope, preparing = false) {
+    const type = scope.snapshotPlan.type;
+    if (process.env.DASHBOARD_INCREMENTAL === "0" || process.env.DASHBOARD_ANNUAL === "0") return null;
+    if (type === "summary" && this.year?.start !== scope.start) this.year = new AnnualWindow(scope.start);
+    const year = this.year;
+    if (!year || year.start !== scope.start) return null;
+    try {
+      if (type === "summary") return await year.readSummary(this, sql, params, scope, preparing);
+      if (type === "trend") return await year.readTrend(this, sql, params, scope);
+      if (type === "incidents") return await year.incidents(this, sql, params, scope);
+      if (type === "rawTotal" || type === "responseTypes") return await year.counts(this, sql, params, scope);
+      return null;
+    } catch (error) {
+      this.year = null;
+      if (process.env.DASHBOARD_PROFILE === "1") console.error("Annual fallback", type, error.code || "QUERY_ERROR");
+      return null;
+    }
+  }
+
   async prepareLive(stage, currentStart, scope, sql, params) {
     // Each stage is a separate background job. A reset, a competing reader
     // or an archive publication may invalidate the window between jobs.
@@ -1100,7 +1129,16 @@ export class DuckLogStore {
   async dashboardRead(method, sql, params, scope) {
     this.liveStage = "raw";
     const plan = scope?.snapshotPlan;
-    if (scope?.live24h && plan && this.liveEligible(scope)) {
+    if (scope?.annual && plan) {
+      const result = await this.annualRead(sql, params, scope);
+      if (result !== null) {
+        this.snapshotFilesUsed = 0;
+        this.dashboardFilesBound = 0;
+        this.liveStage = "annual";
+        return result;
+      }
+    }
+    if ((scope?.live24h || (scope?.annual && plan?.type === "recent")) && plan && this.liveEligible(scope)) {
       try {
         if (plan.type === "summary" && this.liveWindow?.start !== scope.start) {
           const promote = this.liveWindow?.next?.start === scope.start;
@@ -1177,7 +1215,7 @@ export class DuckLogStore {
   }
 
   async exec(sql, params = []) {
-    this.liveWindow = null;
+    this.year = this.liveWindow = null;
     await this.connection.run(sql, params);
     return { status: "ok" };
   }
@@ -1295,6 +1333,7 @@ export class DuckLogStore {
   async refreshView(archivedEnd = null) {
     // Moving an older day cannot change either prepared window. The manifest
     // bounds are still checked on every read, including after a refresh.
+    if (!archivedEnd) this.year = null;
     if (!archivedEnd || !this.liveWindow || archivedEnd > this.liveWindow.start) this.liveWindow = null;
     this.clearBehaviorPlans();
     this.archiveFiles = this.persistent ? directoryFiles(this.archiveDirectory) : [];
@@ -1376,6 +1415,7 @@ export class DuckLogStore {
       await this.connection.run("COMMIT");
       const accepted = Number(acceptedRow?.total || 0);
       try {
+        this.year?.invalidateLate(affectedBuckets);
         await this.liveWindow?.append(this, accepted, affectedBuckets);
       } catch {
         this.liveWindow = null;
@@ -1520,6 +1560,7 @@ export class DuckLogStore {
     this.snapshotIncidentMetaByDay.delete(day);
     this.snapshotSlowPeakMetaByDay.delete(day);
     this.snapshotSlowPeakExclusionMetaByDay.delete(day);
+    if (buckets.length) this.year = null;
     await this.refreshView(end);
     this.archivePublication = null;
   }
@@ -1633,7 +1674,7 @@ export class DuckLogStore {
   }
 
   async deleteBefore(cutoff) {
-    this.liveWindow = null;
+    this.year = this.liveWindow = null;
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
     const before = await this.status();
@@ -1658,8 +1699,8 @@ export class DuckLogStore {
   }
 
   async clearAll() {
-    this.liveWindow = null;
-    await this.connection.run("DROP TABLE IF EXISTS temp.live_open; DROP TABLE IF EXISTS temp.live_open_b; DROP TABLE IF EXISTS temp.live_feed; DROP TABLE IF EXISTS temp.live_recent");
+    this.year = this.liveWindow = null;
+    await this.connection.run("DROP TABLE IF EXISTS temp.annual_open; DROP TABLE IF EXISTS temp.live_open; DROP TABLE IF EXISTS temp.live_open_b; DROP TABLE IF EXISTS temp.live_feed; DROP TABLE IF EXISTS temp.live_recent");
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
     const before = await this.status();
@@ -1691,7 +1732,7 @@ export class DuckLogStore {
     if (stage === "retention" && retentionCutoff) {
       const { oldest } = await this.get("SELECT MIN(timestamp) AS oldest FROM dns_logs WHERE timestamp < ?", [retentionCutoff]);
       if (oldest) {
-        this.liveWindow = null;
+        this.year = this.liveWindow = null;
         const day = oldest.slice(0, 10);
         const exclusive = dayEnd(day);
         const cutoff = retentionCutoff < exclusive ? retentionCutoff : exclusive;

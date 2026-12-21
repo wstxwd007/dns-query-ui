@@ -1458,6 +1458,15 @@ function dashboardWindow(rangeKey, customStart, customEnd) {
   return { key: "custom", label: "自定义时间", bucketUnit, startDate, endDate, buckets, trendBuckets: buckets };
 }
 
+const responseTypesSql = exclusionFilter => `
+    SELECT response_type AS value, COUNT(*) AS count
+    FROM all_logs
+    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where} AND response_type <> ''
+    GROUP BY response_type
+    ORDER BY count DESC
+  `;
+const rawTotalSql = "SELECT COUNT(*) AS total FROM all_logs WHERE timestamp >= ? AND timestamp < ?";
+
 function summarySql(exclusionFilter) {
   return `
     SELECT
@@ -1518,7 +1527,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const statisticalParams = [...params, ...exclusionFilter.params];
   const profile = process.env.DASHBOARD_PROFILE === "1";
   const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
-    const scope = { start: scopeStart, end, live24h: key === "24h",
+    const scope = { start: scopeStart, end, live24h: key === "24h", annual: key === "1y",
       ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
         where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
       } } } : {}) };
@@ -1543,11 +1552,9 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     all: (sql, values, scopeStart, snapshotPlan) => timedRead("all", sql, values, scopeStart, snapshotPlan) };
 
   const summary = await read.get(summarySql(exclusionFilter), statisticalParams, start,
-    { type: "summary", incrementalRanks: key === "24h" });
+    { type: "summary", incrementalRanks: key === "24h" || key === "1y" });
   const rawTotal = exclusionFilter.ruleCount
-    ? Number((await read.get(`
-        SELECT COUNT(*) AS total FROM all_logs WHERE timestamp >= ? AND timestamp < ?
-      `, params, start, { type: "rawTotal" }))?.total || 0)
+    ? Number((await read.get(rawTotalSql, params, start, { type: "rawTotal" }))?.total || 0)
     : Number(summary.total || 0);
 
   const trendQuery = buildDashboardTrendQuery(buckets, trendStart, end, exclusionFilter);
@@ -1626,13 +1633,10 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
   const responseTypes = complete
     ? knownTypes.filter(row => row.count > 0).sort((a, b) => b.count - a.count)
-    : (await read.all(`
-    SELECT response_type AS value, COUNT(*) AS count
-    FROM all_logs
-    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where} AND response_type <> ''
-    GROUP BY response_type
-    ORDER BY count DESC
-  `, statisticalParams, start, { type: "responseTypes" })).map((row) => ({ value: row.value, count: Number(row.count || 0) }));
+    : (await read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }))
+      .map(row => ({ value: row.value, count: Number(row.count || 0) }))
+      // DuckDB's parallel GROUP BY can return tied types in either order.
+      .sort((a,b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
 
   const diagnosticRow = summary;
   const slowInsightRow = {
@@ -1667,9 +1671,12 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   `, [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
   // A full suffix already contains the global top 30. Sparse or quiet
   // intervals still use the complete range, including live exclusions.
-  const recentStart = key === "24h" && Number(summary.total) >= 100000
+  const recentStart = ["24h","1y"].includes(key) && Number(summary.total) >= 100000
     ? new Date(endDate.getTime() - 60000).toISOString() : start;
   let recentDiagnosticRows = await recentFrom(recentStart);
+  if (key === "1y" && recentStart !== start && recentDiagnosticRows.length < 30) {
+    recentDiagnosticRows = await recentFrom(new Date(endDate.getTime() - 3600000).toISOString());
+  }
   if (recentStart !== start && recentDiagnosticRows.length < 30) {
     recentDiagnosticRows = await recentFrom(start);
   }
@@ -3597,6 +3604,35 @@ export function createAppServer(options = {}) {
     }, target > ms ? target - ms : target + hourMs - ms);
     preparationTimer.unref();
   };
+  let annualTimer;
+  async function prepareAnnualDashboard() {
+    if (stoppingStorage || process.env.DASHBOARD_INCREMENTAL === "0" ||
+        process.env.DASHBOARD_ANNUAL === "0") return false;
+    const {startDate, endDate, trendBuckets:buckets} = dashboardWindow("1y");
+    const start = startDate.toISOString(), end = endDate.toISOString();
+    const exclusionFilter = statisticsExclusionFilter(database);
+    const params = [start, end, ...exclusionFilter.params];
+    const trend = buildDashboardTrendQuery(buckets, start, end, exclusionFilter);
+    const events = incidentQuery(database, {diagnostic:"severe", dashboardSummary:true}, start, end);
+    const stages = [
+      [{type:"summary"}, summarySql(exclusionFilter), params],
+      [{type:"trend", buckets}, trend.sql, trend.params],
+      [{type:"responseTypes"}, responseTypesSql(exclusionFilter), params],
+      [events.plan, events.sql, events.params]
+    ];
+    if (exclusionFilter.ruleCount) stages.push([{type:"rawTotal"}, rawTotalSql, [start,end]]);
+    // Let ingest and interactive reads run between closed calendar intervals.
+    const cut = Math.floor((endDate.getTime() - 1) / 300000) * 300000;
+    const cuts = buckets.map(bucket => Math.min(bucket.end.getTime(), cut));
+    for (const next of new Set(cuts)) {
+      const prepareCut = new Date(next).toISOString();
+      for (const [plan, sql, args] of stages) {
+        if (stoppingStorage || !await logs.call("prepareAnnual", sql, args,
+          {start, end, annual:true, prepareCut, snapshotPlan:{...plan, exclusionFilter}})) return false;
+      }
+    }
+    return true;
+  }
   const startupPreparation = logs.ready.then(async storage => {
     if (stoppingStorage || process.env.DASHBOARD_INCREMENTAL === "0" ||
         process.env.DASHBOARD_PREPARE === "0" || !(options.dashboardPreparation ??
@@ -3607,6 +3643,21 @@ export function createAppServer(options = {}) {
     return prepared;
   }).catch(() => false);
   void logs.ready.then(async storage => {
+    if (storage.total >= 1000000 && options.annualPreparation !== false &&
+        options.dashboardPreparation !== false && logDatabasePath !== ":memory:" &&
+        process.env.DASHBOARD_PREPARE !== "0") {
+      const scheduleYear = () => {
+        if (stoppingStorage) return;
+        if (maintenanceState.status === "running" || maintenanceState.status === "scheduled" || dashboardReaders) {
+          annualTimer = setTimeout(scheduleYear, 5000);
+          annualTimer.unref();
+          return;
+        }
+        void prepareAnnualDashboard().catch(() => false);
+      };
+      annualTimer = setTimeout(scheduleYear, 30000);
+      annualTimer.unref();
+    }
     operationalLog(`存储已就绪：${Number(storage.total || 0)} 条日志`);
     if (logDatabasePath === ":memory:") await runMaintenance();
     else scheduleMaintenance(12000);
@@ -4612,7 +4663,8 @@ export function createAppServer(options = {}) {
         const from = requestUrl.searchParams.get("from");
         const to = requestUrl.searchParams.get("to");
         const cacheKey = JSON.stringify([rangeKey, rangeKey === "custom" ? from : null, rangeKey === "custom" ? to : null,
-          rangeKey === "24h" ? Math.floor((new Date().getTime() - 1) / hourMs) : null]);
+          rangeKey === "24h" ? Math.floor((new Date().getTime() - 1) / hourMs) :
+            rangeKey === "1y" ? dashboardWindow("1y").startDate.toISOString() : null]);
         const started = performance.now();
         const dashboardResult = await dashboardCache.getOrCreate(cacheKey, async () => {
           dashboardReaders++;
@@ -5402,6 +5454,7 @@ export function createAppServer(options = {}) {
   server.database = database;
   server.logs = logs;
   server.startupPreparation = startupPreparation;
+  server.prepareAnnualDashboard = prepareAnnualDashboard;
   server.prepareNextDashboard = () => prepareDashboard(true);
   server.dqi = dqiManager;
   let storageClosePromise;
@@ -5409,6 +5462,7 @@ export function createAppServer(options = {}) {
     storageClosePromise ||= (async () => {
       stoppingStorage = true;
       clearTimeout(preparationTimer);
+      clearTimeout(annualTimer);
       await preparing;
       clearInterval(cleanupTimer);
       if (maintenanceTimer) clearTimeout(maintenanceTimer);

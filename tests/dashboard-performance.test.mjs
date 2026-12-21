@@ -447,3 +447,61 @@ test("oversized live rankings discard partial aggregates and use the SQL fallbac
   assert.equal(window.stats, null);
   assert.equal(await window.readSummary({}, "SELECT * FROM all_logs", [start,end], scope), null);
 });
+
+test("annual window retains exact counts across late writes, exclusions and the Shanghai month boundary", async t => {
+  t.mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-31T15:54:30Z")});
+  const live = await fixture(t);
+  const raw = await fixture(t);
+  for (const method of ["get","all"]) {
+    const read = raw.app.logs[method].bind(raw.app.logs);
+    raw.app.logs[method] = (sql, params) => read(sql, params);
+  }
+  const stages = new Set();
+  for (const method of ["get","all"]) {
+    const read = live.app.logs[method].bind(live.app.logs);
+    live.app.logs[method] = async (sql, params, scope) => {
+      if (!scope?.annual) return read(sql, params, scope);
+      const timed = await live.app.logs.queryTimed(method, sql, params, scope);
+      if (timed.timing.liveStage === "annual") stages.add(scope.snapshotPlan.type);
+      return timed.result;
+    };
+  }
+  const ingest = rows => Promise.all([live.ingest(rows), raw.ingest(rows)]);
+  const slow = (at,name) => ({...entry(at,name),responseRtt:2100});
+  async function compare() {
+    stages.clear();
+    const [a,b] = await Promise.all([live,raw].map(async ({base}) => {
+      const r = await fetch(base + "/api/dashboard?range=1y");
+      assert.equal(r.status,200);
+      assert.equal(r.headers.get("x-dns-cache"),"MISS");
+      return r.json();
+    }));
+    for (const field of ["summary","series","topClients","topDomains","topBlocked","responseTypes"]) {
+      assert.deepEqual(a[field],b[field],field);
+    }
+    assert.deepEqual(a.diagnostics.slowInsights,b.diagnostics.slowInsights);
+    for (const type of ["summary","trend","incidents"]) assert.ok(stages.has(type),type);
+    return a;
+  }
+  await ingest([entry("2026-01-01T00:00:00.000Z","expires.test","Blocked"),
+    entry("2026-10-01T00:00:00.000Z","other.test","Authoritative"),
+    slow("2026-12-31T15:35:00.000Z","bridge.test"),
+    slow("2026-12-31T15:53:00.000Z","bridge.test")]);
+  assert.equal(await live.app.prepareAnnualDashboard(),true);
+  assert.equal((await compare()).summary.total,4);
+  await ingest([slow("2026-12-31T15:44:00.000Z","bridge.test"),
+    entry("2026-12-31T15:54:45.000Z","other.test","Blocked")]);
+  t.mock.timers.tick(61000);
+  assert.equal((await compare()).summary.total,6);
+  for (const {base} of [live,raw]) {
+    const res = await fetch(base + "/api/stat-exclusions",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({type:"domain",value:"other.test"})});
+    assert.equal(res.status,201);
+  }
+  assert.equal((await compare()).summary.excluded,2);
+  assert.ok(stages.has("rawTotal"));
+  t.mock.timers.tick(267000);
+  await compare();
+  t.mock.timers.tick(3000);
+  assert.equal((await compare()).summary.total,3);
+});

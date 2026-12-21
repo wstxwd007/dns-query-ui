@@ -239,8 +239,7 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
   } catch(error) {db.close();throw error;}
   const watched=['candidate-bundle.json',...inventory].map(name=>{const file=safeFile(realpathSync(bundleRoot),name),s=statSync(file);return {file,bytes:s.size,mtime:s.mtimeMs,ino:s.ino};});
   let closed=false;const statements=new Map();
-  function lookup(name,asOf,includeEvidence) {
-    const normalized=normalizeDqiDomain(name);
+  function lookup(normalized,asOf,includeEvidence) {
     if(!normalized)return {domain:null,status:'invalid',primary_service:null,primary_category:null,purpose:'unknown',associated_services:[],strongest_services:[],matched_evidence_count:0,unique_service_count:0,threat_evidence_count:0,taxonomy_sha256:taxonomyHash,...(includeEvidence?{evidence:[]}: {})};
     const labels=normalized.split('.'),suffixes=labels.slice(0,-1).map((_,i)=>labels.slice(i).join('.'));
     const n=suffixes.length;
@@ -262,7 +261,16 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
       for(const old of watched){try{const s=lstatSync(old.file);if(!s.isFile()||s.isSymbolicLink()||s.size!==old.bytes||s.mtimeMs!==old.mtime||s.ino!==old.ino)deny('ACTIVE_ASSET_CHANGED');}catch{deny('ACTIVE_ASSET_CHANGED');}}
       if(!Array.isArray(names)||names.length>MAX_INPUT)deny('BATCH_LIMIT');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||!Number.isFinite(Date.parse(asOf))||new Date(asOf).toISOString().slice(0,10)!==asOf)deny('INVALID_DATE');
-      return names.map(name=>lookup(name,asOf,includeEvidence));
+      // Validation above runs for every batch. Keep duplicate results isolated
+      // and never carry a lookup across dates, readers or evidence modes.
+      const seen = new Map();
+      return names.map(name => {
+        const domain = normalizeDqiDomain(name);
+        if (seen.has(domain)) return structuredClone(seen.get(domain));
+        const result = lookup(domain, asOf, includeEvidence);
+        seen.set(domain, result);
+        return result;
+      });
     },close(){if(!closed){closed=true;db.close();}}
   });
 }

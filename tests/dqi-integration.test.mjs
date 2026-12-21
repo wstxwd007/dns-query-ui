@@ -50,7 +50,11 @@ test('reader is read-only, watches active assets and refuses >50k input',async t
   const reader=openCandidateForIsolatedTest({bundleRoot:root,profile:'full',isolated:true,allowUnsignedCandidate:true});t.after(()=>reader.close());
   assert.throws(()=>reader.matchBatch(Array(50001).fill('jd.com')),/DQI_BATCH_LIMIT/);
   assert.throws(()=>reader.matchBatch(['jd.com'],{asOf:'2026-02-31'}),/DQI_INVALID_DATE/);
-  assert.ok(reader.matchBatch(['youtube.com'],{includeEvidence:true})[0].evidence.length);
+  const [first,duplicate]=reader.matchBatch(['youtube.com','YOUTUBE.COM.'],{includeEvidence:true});
+  assert.ok(first.evidence.length);
+  assert.deepEqual(duplicate,first);
+  first.evidence[0].purpose='changed';
+  assert.notEqual(duplicate.evidence[0].purpose,'changed');
   assert.equal((await readdir(path.join(root,'candidate-db'))).some(n=>n.endsWith('-wal')||n.endsWith('-shm')),false);
   await writeFile(path.join(root,'profile/purposes.json'),'{}');
   assert.throws(()=>reader.matchBatch(['jd.com']),/DQI_ACTIVE_ASSET_CHANGED/);

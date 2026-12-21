@@ -63,7 +63,7 @@ if (mode === "seed" || mode === "seed-hot") {
 
 async function benchmark() {
   const launch = performance.now();
-  const app = createAppServer({ configPath: ":memory:", logDatabasePath: databasePath, archiveDirectory, learningEnabled: false });
+  const app = createAppServer({ configPath: ":memory:", logDatabasePath: databasePath, archiveDirectory, learningEnabled: false, annualPreparation:false });
   app.listen(0, "127.0.0.1");
   await once(app, "listening");
   const phases = [];
@@ -110,6 +110,43 @@ async function benchmark() {
     return result;
   };
   const base = `http://127.0.0.1:${app.address().port}`;
+  const addExclusions = async () => {
+    for (const [type, value] of [["domain", "host17.example.test"], ["raw_qname_exact", "host18.example.test"], ["client", "10.0.0.2"], ["qtype", "AAAA"], ["diagnostic", "blocked"]]) {
+      const response = await fetch(`${base}/api/stat-exclusions`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type, value }) });
+      if (!response.ok) throw new Error(`Exclusion rejected: ${type} ${response.status}`);
+    }
+  };
+  if (mode === "annual") {
+    if (!advanceClock) throw Error("Set DASHBOARD_BENCH_NOW to a fixed time");
+    const results = [];
+    try {
+      await app.logs.ready;
+      await app.startupPreparation;
+      if (process.env.DASHBOARD_BENCH_EXCLUSIONS === "1") await addExclusions();
+      const start = Date.now();
+      const prep = performance.now();
+      const prepared = await app.prepareAnnualDashboard?.() ?? false;
+      console.log(JSON.stringify({prepared, preparationMs:Math.round(performance.now()-prep)}));
+      for (const seconds of [0, 16, 32, 61, 181]) {
+        advanceClock(start + seconds * 1000);
+        phases.length = 0;
+        const t = performance.now();
+        const r = await fetch(base + "/api/dashboard?range=1y");
+        const data = await r.json();
+        const ms = +(performance.now()-t).toFixed(1);
+        if (!r.ok || r.headers.get("x-dns-cache") !== "MISS") throw Error("Expected annual MISS");
+        results.push({ms, cache:r.headers.get("x-dns-cache"), phases:[...phases], data});
+        console.log(JSON.stringify({seconds, ms, total:data.summary.total,
+          timing:phases.map(p=>[p.stage,p.ms,p.liveStage])}));
+      }
+      writeFileSync(path.join(root, "results-annual.json"), JSON.stringify(results));
+    } finally {
+      await new Promise(resolve => app.close(resolve));
+      await app.closeStorage();
+    }
+    return;
+  }
   if (mode === "handover" || mode === "immediate") {
     const results = {};
     const elapsed = () => +(performance.now() - launch).toFixed(1);
@@ -220,13 +257,7 @@ async function benchmark() {
     process.exit(0);
   }
   const output = {};
-  if (mode === "exclusion") {
-    for (const [type, value] of [["domain", "host17.example.test"], ["raw_qname_exact", "host18.example.test"], ["client", "10.0.0.2"], ["qtype", "AAAA"], ["diagnostic", "blocked"]]) {
-      const response = await fetch(`${base}/api/stat-exclusions`, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type, value }) });
-      if (!response.ok) throw new Error(`Exclusion rejected: ${type} ${response.status}`);
-    }
-  }
+  if (mode === "exclusion") await addExclusions();
   const ranges = process.env.DASHBOARD_BENCH_LARGE === "1" ? ["24h"] : ["1h", "24h", "7d", "30d", "1y", "custom"];
   const repeated = mode === "repeat" || mode === "append";
   let added = 0;

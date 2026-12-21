@@ -27,12 +27,12 @@ const selectFeed = (source, after = false) => `SELECT timestamp, client_ip, qnam
 // promote any key. Bound worker memory and use the original SQL on overflow.
 const MAX_KEYS = 60000;
 const MAX_KEY_BYTES = 4 * 1024 * 1024;
-const entitiesSql = where => `
+const entitiesSql = (where, source, maxKeys) => `
   WITH source AS (
     SELECT client_ip, qname, response_type = 'Blocked' AS denied,
       CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
         THEN substr(timestamp, 1, 16) END AS minute_key
-    FROM live_feed WHERE timestamp >= ? AND timestamp < ? AND ${where}
+    FROM ${source} WHERE timestamp >= ? AND timestamp < ? AND ${where}
   )
   SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'client'
               WHEN GROUPING(qname) = 0 THEN 'domain' ELSE 'minute' END AS kind,
@@ -40,7 +40,7 @@ const entitiesSql = where => `
     COUNT(*) FILTER (WHERE denied) AS blocked, COUNT(minute_key) AS slow
   FROM source GROUP BY GROUPING SETS ((client_ip), (qname), (minute_key))
   HAVING COALESCE(client_ip, qname, minute_key) <> ''
-  LIMIT ${MAX_KEYS + 1}`;
+  LIMIT ${maxKeys + 1}`;
 
 function addSummary(left, right) {
   // Distinct failure keys contain the timestamp and cannot straddle a cut.
@@ -69,7 +69,7 @@ function binaryOrder(a, b) {
 }
 
 function mergeStats(base, summary, rows, seal) {
-  if (rows.length > MAX_KEYS) return null;
+  if (rows.length > base.maxKeys) return null;
   const totals = addSummary(base.summary, summary);
   let {bytes, keys} = base;
   let clients = base.client.size, domains = base.domain.size, slowClients = base.slowClients;
@@ -77,10 +77,16 @@ function mergeStats(base, summary, rows, seal) {
     [kind, new Map(list.map(row => [row.value, row]))]));
   for (const row of rows) {
     const {kind, value} = row;
+    // A sealed five-minute boundary never splits a minute. Only its
+    // leading slow minute needs to survive into the next merge.
+    if (kind === "minute") {
+      ranks.slowPeak.set(value, {value, count:Number(row.n), blocked:0});
+      continue;
+    }
     const old = base[kind].get(value);
     if (!old) {
       bytes += Buffer.byteLength(value);
-      if (++keys > MAX_KEYS || bytes > MAX_KEY_BYTES) return null;
+      if (++keys > base.maxKeys || bytes > base.maxBytes) return null;
       if (kind === "client") clients++;
       if (kind === "domain") domains++;
     }
@@ -94,7 +100,7 @@ function mergeStats(base, summary, rows, seal) {
     } else if (kind === "domain") {
       if (blocked) ranks.topBlocked.set(value, {value, count:blocked, blocked});
       if (count > blocked) ranks.topDomains.set(value, {value, count:count - blocked, blocked:0});
-    } else ranks.slowPeak.set(value, {value, count, blocked:0});
+    }
   }
   // Untouched keys cannot overtake an old leader: counts only increase.
   const leaders = {};
@@ -213,21 +219,25 @@ export class LiveWindow {
     return store.all(sql.replace("FROM all_logs", "FROM live_recent AS all_logs"), params);
   }
 
+  source() { return "live_feed"; }
+
   async readSummary(store, sql, params, scope, prepareOnly = false) {
     // Re-read the open five minutes. Only completed buckets mutate the maps,
     // so repeated MISS requests never double count an unsealed write.
     const where = scope.snapshotPlan.exclusionFilter.where;
     const key = JSON.stringify([sql, params.slice(2)]);
     if (this.statsOverflow === key) return null;
-    const cut = boundary(scope.end);
+    const cut = scope.prepareCut ?? boundary(scope.end);
     const base = this.stats?.key === key && this.stats.cut <= cut ? this.stats : {
-      key, cut:this.start, client:new Map(), domain:new Map(), minute:new Map(),
+      key, cut:this.start, client:new Map(), domain:new Map(),
+      maxKeys:this.maxKeys ?? MAX_KEYS, maxBytes:this.maxBytes ?? MAX_KEY_BYTES,
       keys:0, bytes:0, slowClients:0, ranks:{topClients:[], topDomains:[], topBlocked:[], slowPeak:[]}
     };
     const read = async (end, seal) => {
       const args = [base.cut, end, ...params.slice(2)];
-      const totals = await store.get(sql.replace("FROM all_logs", "FROM live_feed"), args);
-      const rows = Number(totals.total) ? await store.all(entitiesSql(where), args) : [];
+      const source = this.source(store, base.cut, end);
+      const totals = await store.get(sql.replace("FROM all_logs", "FROM " + source), args);
+      const rows = Number(totals.total) ? await store.all(entitiesSql(where, source, base.maxKeys), args) : [];
       const result = mergeStats(base, totals, rows, seal);
       if (!result) {
         this.stats = null;
@@ -249,12 +259,12 @@ export class LiveWindow {
     const endIndex = scope.snapshotPlan.buckets.length;
     if (params[endIndex] !== scope.end) throw new Error("Unexpected trend parameter order");
     const key = JSON.stringify([sql, params.slice(0, endIndex), params.slice(endIndex + 1)]);
-    const cut = boundary(scope.end);
+    const cut = scope.prepareCut ?? boundary(scope.end);
     const read = (from, to) => {
       const args = [...params];
       args[endIndex - 1] = from;
       args[endIndex] = to;
-      return store.all(sql.replace("FROM all_logs", "FROM live_feed"), args);
+      return store.all(sql.replace("FROM all_logs", "FROM " + this.source(store, from, to)), args);
     };
     const merge = (left, right) => right.map((row, i) => Object.fromEntries(
       Object.entries(row).map(([field, value]) => [field, field === "bucket" ? value :
@@ -264,6 +274,7 @@ export class LiveWindow {
       const rows = await read(previous?.cut ?? this.start, cut);
       this.trend = { key, cut, rows: merge(previous?.rows, rows) };
     }
+    if (scope.prepareCut) return null;
     return merge(this.trend.rows, await read(cut, scope.end));
   }
 
@@ -274,14 +285,15 @@ export class LiveWindow {
     const signature = JSON.stringify([sql, params.slice(2)]);
     // Keep the latest five-minute bucket mutable. An earlier late arrival
     // invalidates the prefix, even if it joins two formerly separate clusters.
-    const nextCut = boundary(scope.end);
+    const nextCut = scope.prepareCut ?? boundary(scope.end);
     const previous = this.prefix?.signature === signature && this.prefix.cut <= nextCut ? this.prefix : null;
     if (previous?.cut !== nextCut) {
       this.prefix = null;
       const cut = nextCut;
+      const feed = this.source(store, previous?.cut ?? this.start, cut);
       const source = previous
-        ? `SELECT * FROM ${this.openTable} UNION ALL SELECT * FROM live_feed WHERE timestamp >= ? AND timestamp < ?`
-        : "SELECT * FROM live_feed WHERE timestamp < ?";
+        ? `SELECT * FROM ${this.openTable} UNION ALL SELECT ${fields} FROM ${feed} WHERE timestamp >= ? AND timestamp < ?`
+        : `SELECT ${fields} FROM ${feed} WHERE timestamp < ?`;
       const before = cluster.replace("FROM all_logs", `FROM (${source}) AS all_logs`);
       const bounds = previous ? [previous.cut, cut] : [cut];
       try {
@@ -297,9 +309,65 @@ export class LiveWindow {
         await store.connection.run("DROP TABLE IF EXISTS live_clusters");
       }
     }
+    if (scope.prepareCut) return null;
     const { cut, closed } = this.prefix;
-    const source = `(SELECT * FROM ${this.openTable} UNION ALL SELECT * FROM live_feed WHERE timestamp >= ?) AS all_logs`;
+    const source = `(SELECT * FROM ${this.openTable} UNION ALL SELECT ${fields} FROM ${this.source(store, cut, scope.end)} WHERE timestamp >= ?) AS all_logs`;
     const pending = await store.get(sql.replace("FROM all_logs", "FROM " + source), [cut, ...params]);
     return [addCounts(closed, pending)];
+  }
+}
+
+// One calendar window per worker. Unlike the 24h feed, never materialize
+// a year of raw DNS rows. Only read the open interval on subsequent calls.
+export class AnnualWindow extends LiveWindow {
+  constructor(start) {
+    super(start, "annual_open");
+    this.maxKeys = 300000;
+    this.maxBytes = 12 * 1024 * 1024;
+  }
+
+  source(store, start, end) {
+    // The hot path must recompute diagnostic_class just like all_logs.
+    if (!store.liveEligible({start, end})) return "all_logs";
+    const live = store.liveWindow;
+    if (live && !live.disabled && start >= live.start && end <= live.feedEnd) return "live_feed";
+    return `(SELECT * REPLACE (${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class) FROM dns_logs)`;
+  }
+
+  invalidateLate(buckets) {
+    super.invalidateLate(buckets);
+    for (const key of ["rawTotal", "responseTypes"]) {
+      if (this[key] && buckets.some(b => b.bucket_start >= this.start && b.bucket_start < this[key].cut)) {
+        this[key] = null;
+      }
+    }
+  }
+
+  async counts(store, sql, params, scope) {
+    const type = scope.snapshotPlan.type;
+    const raw = type === "rawTotal";
+    const key = JSON.stringify([sql, params.slice(2)]);
+    const cut = scope.prepareCut ?? boundary(scope.end);
+    const prev = this[type];
+    const base = prev?.key === key && prev.cut <= cut ? prev : {key, cut:this.start, counts:new Map()};
+    const read = async (end, counts) => {
+      const source = this.source(store, base.cut, end);
+      const rows = await store.all(sql.replace("FROM all_logs", "FROM " + source),
+        [base.cut, end, ...params.slice(2)]);
+      for (const row of rows) {
+        const name = raw ? "total" : row.value;
+        counts.set(name, (counts.get(name) ?? 0) + Number(raw ? row.total : row.count));
+      }
+    };
+    if (base.cut < cut) {
+      await read(cut, base.counts);
+      base.cut = cut;
+      this[type] = base;
+    }
+    if (scope.prepareCut) return null;
+    const counts = new Map(base.counts);
+    await read(scope.end, counts);
+    if (raw) return {total:counts.get("total")};
+    return Array.from(counts, ([value, count]) => ({value, count}));
   }
 }
