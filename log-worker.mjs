@@ -4,7 +4,7 @@ import { DuckLogStore } from "./duck-log-store.mjs";
 const store = new DuckLogStore(workerData);
 const foreground = [];
 const background = [];
-const maintenanceMethods = new Set(["maintenanceSlice", "buildArchiveSnapshots", "prepareLive", "prepareAnnual", "close"]);
+const maintenanceMethods = new Set(["maintenanceSlice", "buildArchiveSnapshots", "prepareLive", "prepareAnnual", "saveAnnual", "close"]);
 let draining = false;
 let cleaning = false;
 let parallelRead = null;
@@ -30,7 +30,7 @@ async function handle(message, hotOnly = false) {
       queueMs: Math.round(started - message.queuedAt),
       executionMs: Math.round(performance.now() - started),
       ...(hotOnly ? { archiveFilesBound: 0, archiveFilesAvailable: store.archiveFiles.length,
-        snapshotFilesUsed: 0, parallelCleanup: true } : method === "dashboardRead" ? { liveStage: store.liveStage, archiveFilesBound: store.dashboardFilesBound,
+        snapshotFilesUsed: 0, parallelCleanup: true } : method === "dashboardRead" ? { liveStage: store.liveStage, annualRestored: !!store.year?.restored, archiveFilesBound: store.dashboardFilesBound,
         archiveFilesAvailable: store.archiveFiles.length, snapshotFilesUsed: store.snapshotFilesUsed || 0 } : {})
     } } : {}) });
   } catch (error) {

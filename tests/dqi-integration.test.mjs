@@ -55,6 +55,20 @@ test('reader is read-only, watches active assets and refuses >50k input',async t
   assert.deepEqual(duplicate,first);
   first.evidence[0].purpose='changed';
   assert.notEqual(duplicate.evidence[0].purpose,'changed');
+  const mixed=['youtube.com','a.youtube.com','b.youtube.com','c.b.youtube.com','jd.com',
+    'abc.jd.com','unmatched.invalid','another.invalid','not a name'];
+  for (const includeEvidence of [false,true]) {
+    const results=reader.matchBatch(mixed,{includeEvidence});
+    assert.deepEqual(results,mixed.map(name=>reader.matchBatch([name],{includeEvidence})[0]));
+    results[1].associated_services.push('mutation');
+    assert.ok(!results[2].associated_services.includes('mutation'));
+    if(includeEvidence) {
+      assert.ok(results[2].evidence.length);
+      assert.ok(results[2].evidence.every(row=>row.purpose==='unknown'));
+      results[1].evidence[0].purpose='changed';
+      assert.notEqual(results[2].evidence[0].purpose,'changed');
+    }
+  }
   assert.equal((await readdir(path.join(root,'candidate-db'))).some(n=>n.endsWith('-wal')||n.endsWith('-shm')),false);
   await writeFile(path.join(root,'profile/purposes.json'),'{}');
   assert.throws(()=>reader.matchBatch(['jd.com']),/DQI_ACTIVE_ASSET_CHANGED/);

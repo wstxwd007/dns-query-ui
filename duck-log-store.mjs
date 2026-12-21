@@ -1,5 +1,6 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statfsSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { AnnualWindow, LiveWindow } from "./live-window.mjs";
 import { DuckDBInstance, StatementType } from "@duckdb/node-api";
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
@@ -1064,11 +1065,95 @@ export class DuckLogStore {
       });
   }
 
+  // A checkpoint lives in the same private DuckDB as the logs. Its source
+  // fingerprint ignores refresh timestamps (startup rebuilds recent rollups).
+  // Ingestion updates bucket totals in the same transaction as accepted rows.
+  async _annualSource(start, cut) {
+    const rollup = await this.get(`SELECT SUM(total) AS n,
+      CAST(bit_xor(hash(bucket_start, total, blocked, critical_slow, warning_slow,
+        upstream_failure, refused, protocol_error)) AS VARCHAR) AS fingerprint
+      FROM diagnostic_rollups_5m WHERE bucket_start >= ? AND bucket_start < ?`, [start, cut]);
+    const archives = this.archiveFiles.map(file => {
+      const info = statSync(file);
+      return [file, info.size, info.mtimeMs];
+    });
+    return JSON.stringify([start, cut, rollup, archives, DIAGNOSTIC_CLASS_SQL]);
+  }
+
+  async _discardAnnual() {
+    await this.connection.run("DELETE FROM log_store_meta WHERE key = 'annual_v1'; DROP TABLE IF EXISTS annual_saved_open; DROP TABLE IF EXISTS temp.annual_tail");
+  }
+
+  async _annualOpen(table) {
+    return this.get(`SELECT count(*) AS n, sum(strlen(raw_json) + strlen(qname) + strlen(client_ip)) AS bytes,
+      CAST(bit_xor(hash(timestamp, client_ip, qname, qtype, response_type, rcode, response_rtt,
+        diagnostic_class, raw_json)) AS VARCHAR) AS fingerprint FROM ${table}`);
+  }
+
+  async saveAnnual() {
+    const year = this.year;
+    if (!this.persistent || !year?.stats || this.archivePublication || this.archiveCleanup ||
+        process.env.DASHBOARD_ANNUAL_PERSIST === "0") return false;
+    const {start, stats, prefix, trend, diagnostics, rawTotal, responseTypes} = year;
+    const cut = stats.cut;
+    if (![prefix, trend, diagnostics].every(stage => stage?.cut === cut)) return false;
+    try {
+      const open = await this._annualOpen("annual_open");
+      if (open.n > 250000 || open.bytes > 32 * 1024 * 1024) return false;
+      const payload = JSON.stringify({start, cut, stats:{...stats, client:[...stats.client], domain:[...stats.domain]},
+        prefix, open, trend, diagnostics,
+        rawTotal:rawTotal?.cut === cut ? {...rawTotal, counts:[...rawTotal.counts]} : null,
+        responseTypes:responseTypes?.cut === cut ? {...responseTypes, counts:[...responseTypes.counts]} : null});
+      if (Buffer.byteLength(payload) > 32 * 1024 * 1024) return false;
+      const digest = createHash("sha256").update(await this._annualSource(start, cut)).update(payload).digest("hex");
+      await this.connection.run("BEGIN TRANSACTION");
+      try {
+        await this.connection.run("CREATE OR REPLACE TABLE annual_saved_open AS SELECT * FROM annual_open");
+        await this.connection.run(`INSERT INTO log_store_meta VALUES ('annual_v1', ?)
+          ON CONFLICT (key) DO UPDATE SET value = excluded.value`, [digest + payload]);
+        await this.connection.run("COMMIT");
+      } catch (error) {
+        await this.connection.run("ROLLBACK");
+        throw error;
+      }
+      return true;
+    } catch {
+      if (process.env.DASHBOARD_PROFILE === "1") console.error("Annual checkpoint skipped");
+      return false;
+    }
+  }
+
+  async _loadAnnual(scope) {
+    const {start, end} = scope;
+    const empty = new AnnualWindow(start);
+    if (!this.persistent || this.archiveCleanup || process.env.DASHBOARD_ANNUAL_PERSIST === "0") return empty;
+    try {
+      const row = await this.get("SELECT value FROM log_store_meta WHERE key = 'annual_v1'");
+      if (!row) return empty;
+      const payload = row.value.slice(64);
+      const {start:savedStart, cut, stats, prefix, open, trend, diagnostics, rawTotal, responseTypes} = JSON.parse(payload);
+      if (start !== savedStart || cut >= end || cut < start) return empty;
+      const digest = createHash("sha256").update(await this._annualSource(start, cut)).update(payload).digest("hex");
+      if (digest !== row.value.slice(0,64)) return empty;
+      // Open clusters may contain thousands of rows. Keep them columnar
+      // throughout save/restore rather than materialising JS objects.
+      if (JSON.stringify(await this._annualOpen("annual_saved_open")) !== JSON.stringify(open)) return empty;
+      await this.connection.run("CREATE OR REPLACE TEMP TABLE annual_open AS SELECT * FROM annual_saved_open");
+      stats.client = new Map(stats.client);
+      stats.domain = new Map(stats.domain);
+      for (const item of [rawTotal, responseTypes]) if (item) item.counts = new Map(item.counts);
+      return Object.assign(empty, {stats, prefix, trend, diagnostics, rawTotal, responseTypes, restored:true});
+    } catch {
+      return empty;
+    }
+  }
+
   async prepareAnnual(sql, params, scope) {
     // A foreground calculation may already have advanced this stage.
     const stage = scope.snapshotPlan.type;
-    const field = stage === "summary" ? "stats" : stage === "incidents" ? "prefix" : stage;
-    if (this.year?.start === scope.start && this.year[field]?.cut >= scope.prepareCut) return true;
+    const field = {summary:"stats", incidents:"prefix", recent:"diagnostics"}[stage] ?? stage;
+    if (stage === "summary" && this.year?.start !== scope.start) this.year = await this._loadAnnual(scope);
+    if (this.year?.start === scope.start && this.year[field]?.cut > scope.prepareCut) return true;
     await this.annualRead(sql, params, scope, true);
     return this.year?.start === scope.start && !this.year.statsOverflow;
   }
@@ -1076,11 +1161,13 @@ export class DuckLogStore {
   async annualRead(sql, params, scope, preparing = false) {
     const type = scope.snapshotPlan.type;
     if (process.env.DASHBOARD_INCREMENTAL === "0" || process.env.DASHBOARD_ANNUAL === "0") return null;
-    if (type === "summary" && this.year?.start !== scope.start) this.year = new AnnualWindow(scope.start);
+    if (type === "summary" && this.year?.start !== scope.start) this.year = await this._loadAnnual(scope);
     const year = this.year;
     if (!year || year.start !== scope.start) return null;
     try {
+      if (type === "summary" && !preparing) await year.ensureTail(this, scope.end);
       if (type === "summary") return await year.readSummary(this, sql, params, scope, preparing);
+      if (type === "recent") return await year.recent(this, sql, params, scope);
       if (type === "trend") return await year.readTrend(this, sql, params, scope);
       if (type === "incidents") return await year.incidents(this, sql, params, scope);
       if (type === "rawTotal" || type === "responseTypes") return await year.counts(this, sql, params, scope);
@@ -1216,6 +1303,7 @@ export class DuckLogStore {
 
   async exec(sql, params = []) {
     this.year = this.liveWindow = null;
+    await this._discardAnnual();
     await this.connection.run(sql, params);
     return { status: "ok" };
   }
@@ -1561,6 +1649,7 @@ export class DuckLogStore {
     this.snapshotSlowPeakMetaByDay.delete(day);
     this.snapshotSlowPeakExclusionMetaByDay.delete(day);
     if (buckets.length) this.year = null;
+    else if (this.year?.diagnostics) this.year.diagnostics = null;
     await this.refreshView(end);
     this.archivePublication = null;
   }
@@ -1675,6 +1764,7 @@ export class DuckLogStore {
 
   async deleteBefore(cutoff) {
     this.year = this.liveWindow = null;
+    await this._discardAnnual();
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
     const before = await this.status();
@@ -1700,6 +1790,7 @@ export class DuckLogStore {
 
   async clearAll() {
     this.year = this.liveWindow = null;
+    await this._discardAnnual();
     await this.connection.run("DROP TABLE IF EXISTS temp.annual_open; DROP TABLE IF EXISTS temp.live_open; DROP TABLE IF EXISTS temp.live_open_b; DROP TABLE IF EXISTS temp.live_feed; DROP TABLE IF EXISTS temp.live_recent");
     if (this.persistent) while (this.archiveCleanup) await this.cleanupArchivedBatch();
     this.clearBehaviorPlans();
@@ -1740,6 +1831,7 @@ export class DuckLogStore {
         const deleted = Number((await this.get("SELECT count(*) AS n FROM dns_logs WHERE timestamp >= ? AND timestamp < ?", args)).n);
         await this.connection.run("BEGIN TRANSACTION");
         try {
+          await this._discardAnnual();
           await this.connection.run("DELETE FROM dns_logs WHERE timestamp >= ? AND timestamp < ?", args);
           await this.connection.run("DELETE FROM diagnostic_rollups_5m WHERE bucket_start >= ? AND bucket_start < ?", args);
           await this.connection.run("COMMIT");
@@ -1754,6 +1846,7 @@ export class DuckLogStore {
         WHERE min_timestamp < ? ORDER BY min_timestamp LIMIT 1
       `, [retentionCutoff]);
       if (file) {
+        await this._discardAnnual();
         if (!existsSync(file.file_path) || file.max_timestamp < retentionCutoff) {
           await this.deleteArchiveFile(file.archive_day, file.file_path);
         } else {
@@ -2009,6 +2102,7 @@ export class DuckLogStore {
 
   async close() {
     if (!this.connection) return;
+    await this.saveAnnual();
     this.clearBehaviorPlans();
     try {
       await this.connection.run("CHECKPOINT");

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createAppServer } from "../server.mjs";
 import { LiveWindow } from "../live-window.mjs";
 import { DuckLogStore } from "../duck-log-store.mjs";
@@ -480,7 +483,8 @@ test("annual window retains exact counts across late writes, exclusions and the 
       assert.deepEqual(a[field],b[field],field);
     }
     assert.deepEqual(a.diagnostics.slowInsights,b.diagnostics.slowInsights);
-    for (const type of ["summary","trend","incidents"]) assert.ok(stages.has(type),type);
+    assert.deepEqual(a.diagnostics.recent,b.diagnostics.recent);
+    for (const type of ["summary","trend","incidents","recent"]) assert.ok(stages.has(type),type);
     return a;
   }
   await ingest([entry("2026-01-01T00:00:00.000Z","expires.test","Blocked"),
@@ -504,4 +508,73 @@ test("annual window retains exact counts across late writes, exclusions and the 
   await compare();
   t.mock.timers.tick(3000);
   assert.equal((await compare()).summary.total,3);
+});
+
+test("annual checkpoint restores sealed stages, rejects damaged and late data and clears retained rows", async t => {
+  t.mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-19T14:46:30Z")});
+  const root = await mkdtemp(join(tmpdir(), "annual-window-"));
+  const config = {databasePath:join(root,"test.duckdb")};
+  let store;
+  t.after(async () => {
+    await store?.close();
+    await rm(root, {recursive:true, force:true});
+  });
+  // Use the actual dashboard SQL, including the server's diagnostic rules.
+  const {app, base} = await fixture(t);
+  const plans = [];
+  for (const method of ["get","all"]) {
+    const read = app.logs[method].bind(app.logs);
+    app.logs[method] = async (sql, params, scope) => {
+      if (scope?.annual) plans.push([method,sql,params,scope]);
+      return read(sql,params,scope);
+    };
+  }
+  assert.equal((await fetch(base + "/api/dashboard?range=1y")).status,200);
+  const reopen = async () => {
+    await store?.close();
+    store = new DuckLogStore(config);
+    await store.init();
+  };
+  const run = async () => {
+    const results = {};
+    for (const plan of plans) results[plan[3].snapshotPlan.type] = await store.dashboardRead(...plan);
+    return results;
+  };
+  const row = (id, second) => ({
+    eventHash:String(id), timestamp:new Date(Date.parse("2026-12-19T14:44:25Z")+second*1000).toISOString(),
+    qname:"recent.test", clientIp:"10.0.0.1", responseType:"Recursive", responseRtt:2200,
+    rcode:"NoError", qtype:"A", answers:id===39 ? "x".repeat(4097) : "", rawJson:"{}"
+  });
+  await reopen();
+  await store.ingest(Array.from({length:40},(_,i) => row(i,i)));
+  const first = await run();
+  assert.equal(first.recent.length,30);
+  assert.equal(store.year.tail.complete,false);
+  assert.equal(first.recent[0].answers.length,4097);
+  assert.equal(first.summary.total,40);
+  assert.equal(await store.saveAnnual(),true);
+  await reopen();
+  assert.deepEqual(await run(),first);
+  assert.equal(store.year.restored,true);
+  await store.ingest([row(41,43),row(41,43)]);
+  assert.equal(store.year.tail,null);
+  const appended = await run();
+  assert.equal(appended.summary.total,41);
+  assert.equal(appended.recent[0].event_hash,"41");
+  await store.ingest([{...row(42,34), timestamp:"2026-12-19T14:44:59.500Z"}]);
+  // Simulate a restart before a replacement checkpoint can be written.
+  await reopen();
+  const afterLate = await run();
+  assert.ok(!store.year.restored);
+  assert.equal(afterLate.summary.total,42);
+  assert.equal(afterLate.recent[6].event_hash,"42");
+  assert.equal(await store.saveAnnual(),true);
+  store.year = null;
+  await store.connection.run("UPDATE log_store_meta SET value='truncated' WHERE key='annual_v1'");
+  await reopen();
+  assert.deepEqual(await run(),afterLate);
+  assert.ok(!store.year.restored);
+  await store.clearAll();
+  assert.equal(await store.get("SELECT value FROM log_store_meta WHERE key='annual_v1'"),null);
+  assert.equal((await run()).summary.total,0);
 });

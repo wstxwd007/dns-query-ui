@@ -1467,6 +1467,16 @@ const responseTypesSql = exclusionFilter => `
   `;
 const rawTotalSql = "SELECT COUNT(*) AS total FROM all_logs WHERE timestamp >= ? AND timestamp < ?";
 
+const recentDashboardSql = exclusionFilter => `
+    SELECT all_logs.*,
+      diagnostic_class AS diagnostic_reason
+    FROM all_logs
+    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+      AND ${ACTIONABLE_CLASS_SQL}
+    ORDER BY timestamp DESC
+    LIMIT 30
+  `;
+
 function summarySql(exclusionFilter) {
   return `
     SELECT
@@ -1660,23 +1670,12 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     LIMIT 1
   `, statisticalParams, start, { type: "slowPeak" });
 
-  const recentFrom = lowerBound => read.all(`
-    SELECT all_logs.*,
-      diagnostic_class AS diagnostic_reason
-    FROM all_logs
-    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-      AND ${ACTIONABLE_CLASS_SQL}
-    ORDER BY timestamp DESC
-    LIMIT 30
-  `, [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
+  const recentFrom = lowerBound => read.all(recentDashboardSql(exclusionFilter), [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
   // A full suffix already contains the global top 30. Sparse or quiet
   // intervals still use the complete range, including live exclusions.
-  const recentStart = ["24h","1y"].includes(key) && Number(summary.total) >= 100000
+  const recentStart = key === "24h" && Number(summary.total) >= 100000
     ? new Date(endDate.getTime() - 60000).toISOString() : start;
   let recentDiagnosticRows = await recentFrom(recentStart);
-  if (key === "1y" && recentStart !== start && recentDiagnosticRows.length < 30) {
-    recentDiagnosticRows = await recentFrom(new Date(endDate.getTime() - 3600000).toISOString());
-  }
   if (recentStart !== start && recentDiagnosticRows.length < 30) {
     recentDiagnosticRows = await recentFrom(start);
   }
@@ -3618,6 +3617,7 @@ export function createAppServer(options = {}) {
       [{type:"summary"}, summarySql(exclusionFilter), params],
       [{type:"trend", buckets}, trend.sql, trend.params],
       [{type:"responseTypes"}, responseTypesSql(exclusionFilter), params],
+      [{type:"recent"}, recentDashboardSql(exclusionFilter), params],
       [events.plan, events.sql, events.params]
     ];
     if (exclusionFilter.ruleCount) stages.push([{type:"rawTotal"}, rawTotalSql, [start,end]]);
@@ -3631,6 +3631,7 @@ export function createAppServer(options = {}) {
           {start, end, annual:true, prepareCut, snapshotPlan:{...plan, exclusionFilter}})) return false;
       }
     }
+    if (!stoppingStorage) await logs.call("saveAnnual");
     return true;
   }
   const startupPreparation = logs.ready.then(async storage => {
@@ -3653,7 +3654,13 @@ export function createAppServer(options = {}) {
           annualTimer.unref();
           return;
         }
-        void prepareAnnualDashboard().catch(() => false);
+        // Keep the previous prefix readable across the boundary. Yield to
+        // foreground jobs between stages, and never overlap two refreshes.
+        void prepareAnnualDashboard().catch(() => false).finally(() => {
+          if (stoppingStorage) return;
+          annualTimer = setTimeout(scheduleYear, 301000 - Date.now() % 300000);
+          annualTimer.unref();
+        });
       };
       annualTimer = setTimeout(scheduleYear, 30000);
       annualTimer.unref();

@@ -7,8 +7,9 @@ const MAX_ROWS = 2_000_000;
 const MAX_RECENT = 8192;
 // Only the recent-diagnostics list reads these columns. It never needs
 // raw_json. Refuse the projection rather than silently dropping any answer.
-const selectRecent = source => `SELECT event_hash, timestamp, client_ip, protocol, response_type,
+const selectRecent = (source, withIncident = false) => `SELECT event_hash, timestamp, client_ip, protocol, response_type,
   response_rtt, rcode, qname, qtype, qclass, created_at, FALSE AS archived,
+  ${withIncident ? "CASE WHEN rcode IN ('ServerFailure','Refused','FormatError','NotImplemented') THEN raw_json ELSE '' END AS raw_json," : ""}
   CASE WHEN length(answers) <= 4096 THEN answers END AS answers,
   ${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class FROM ${source}
   WHERE timestamp >= ? AND timestamp <= ? LIMIT ${MAX_RECENT + 1}`;
@@ -219,6 +220,8 @@ export class LiveWindow {
     return store.all(sql.replace("FROM all_logs", "FROM live_recent AS all_logs"), params);
   }
 
+  stageCut(scope) { return scope.prepareCut ?? boundary(scope.end); }
+
   source() { return "live_feed"; }
 
   async readSummary(store, sql, params, scope, prepareOnly = false) {
@@ -227,7 +230,7 @@ export class LiveWindow {
     const where = scope.snapshotPlan.exclusionFilter.where;
     const key = JSON.stringify([sql, params.slice(2)]);
     if (this.statsOverflow === key) return null;
-    const cut = scope.prepareCut ?? boundary(scope.end);
+    const cut = this.stageCut(scope, this.stats);
     const base = this.stats?.key === key && this.stats.cut <= cut ? this.stats : {
       key, cut:this.start, client:new Map(), domain:new Map(),
       maxKeys:this.maxKeys ?? MAX_KEYS, maxBytes:this.maxBytes ?? MAX_KEY_BYTES,
@@ -259,7 +262,7 @@ export class LiveWindow {
     const endIndex = scope.snapshotPlan.buckets.length;
     if (params[endIndex] !== scope.end) throw new Error("Unexpected trend parameter order");
     const key = JSON.stringify([sql, params.slice(0, endIndex), params.slice(endIndex + 1)]);
-    const cut = scope.prepareCut ?? boundary(scope.end);
+    const cut = this.stageCut(scope, this.trend);
     const read = (from, to) => {
       const args = [...params];
       args[endIndex - 1] = from;
@@ -285,7 +288,7 @@ export class LiveWindow {
     const signature = JSON.stringify([sql, params.slice(2)]);
     // Keep the latest five-minute bucket mutable. An earlier late arrival
     // invalidates the prefix, even if it joins two formerly separate clusters.
-    const nextCut = scope.prepareCut ?? boundary(scope.end);
+    const nextCut = this.stageCut(scope, this.prefix);
     const previous = this.prefix?.signature === signature && this.prefix.cut <= nextCut ? this.prefix : null;
     if (previous?.cut !== nextCut) {
       this.prefix = null;
@@ -326,9 +329,40 @@ export class AnnualWindow extends LiveWindow {
     this.maxBytes = 12 * 1024 * 1024;
   }
 
+  // An annual query may arrive before the 24h feed is ready. Read at most
+  // two buckets once for all stages. Discard this scratch slice on writes.
+  async ensureTail(store, end) {
+    const cut = boundary(end);
+    const start = new Date(Date.parse(cut) - interval).toISOString();
+    const limit = new Date(Date.parse(cut) + interval).toISOString();
+    if (this.tail?.start === start || this.skipTail === start ||
+        !store.liveEligible({start, end:limit})) return;
+    const live = store.liveWindow;
+    if (live && !live.disabled && start >= live.start && end <= live.feedEnd) return;
+    this.tail = null;
+    try {
+      await store.connection.run(`CREATE OR REPLACE TEMP TABLE annual_tail AS ${selectRecent("dns_logs",true)}`,
+        [start,limit]);
+      const {n, valid} = await store.get("SELECT count(*) AS n, count(answers) AS valid FROM annual_tail");
+      if (n <= MAX_RECENT) {
+        this.tail = {start,limit,complete:n === valid};
+        return;
+      }
+      await store.connection.run("DROP TABLE annual_tail");
+    } catch {
+      // All stages have an exact SQL fallback.
+    }
+    this.skipTail = start;
+  }
+
+  coversTail(start, end) {
+    return this.tail && start >= this.tail.start && end <= this.tail.limit;
+  }
+
   source(store, start, end) {
     // The hot path must recompute diagnostic_class just like all_logs.
     if (!store.liveEligible({start, end})) return "all_logs";
+    if (this.coversTail(start, end)) return "annual_tail";
     const live = store.liveWindow;
     if (live && !live.disabled && start >= live.start && end <= live.feedEnd) return "live_feed";
     return `(SELECT * REPLACE (${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class) FROM dns_logs)`;
@@ -336,18 +370,61 @@ export class AnnualWindow extends LiveWindow {
 
   invalidateLate(buckets) {
     super.invalidateLate(buckets);
-    for (const key of ["rawTotal", "responseTypes"]) {
+    if (this.tail && buckets.some(b => b.bucket_start >= this.tail.start && b.bucket_start <= this.tail.limit)) {
+      this.tail = null;
+    }
+    for (const key of ["rawTotal", "responseTypes", "diagnostics"]) {
       if (this[key] && buckets.some(b => b.bucket_start >= this.start && b.bucket_start < this[key].cut)) {
         this[key] = null;
       }
     }
   }
 
+  stageCut(scope, previous) {
+    const cut = super.stageCut(scope);
+    // During handover, read through the previous interval while background
+    // jobs advance each prefix. Writes remain visible right up to scope.end.
+    if (!scope.prepareCut && previous?.cut < cut &&
+        Date.parse(scope.end) - Date.parse(previous.cut) <= 2 * interval) return previous.cut;
+    return cut;
+  }
+
+  async recent(store, sql, params, scope) {
+    const key = JSON.stringify([sql, params.slice(2)]);
+    const cut = this.stageCut(scope, this.diagnostics);
+    const prior = this.diagnostics;
+    const base = prior?.key === key && prior.cut <= cut ? prior : {key, cut:this.start, rows:[]};
+    const read = async (from, end) => {
+      const args = [from, end, ...params.slice(2)];
+      if (this.coversTail(from,end) && this.tail.complete && store.liveEligible({start:from,end})) {
+        return store.all(sql.replace("FROM all_logs", "FROM annual_tail AS all_logs"),args);
+      }
+      const live = store.liveWindow;
+      if (live && !live.disabled && from >= live.start && end <= live.feedEnd &&
+          store.liveEligible({start:from, end})) {
+        const rows = await live.recent(store, sql, args, {start:from, end});
+        if (rows) return rows;
+      }
+      // Preserve full answers on overflow, but never retain the raw log body.
+      return store.all(sql.replace("all_logs.*", "all_logs.* EXCLUDE(raw_json)"), args);
+    };
+    // Disjoint time slices are already ordered. A new slice can only evict
+    // entries from the end of the previous top 30.
+    if (base.cut < cut) {
+      const rows = await read(base.cut, cut);
+      base.rows = rows.concat(base.rows).slice(0, 30);
+      base.cut = cut;
+    }
+    this.diagnostics = base;
+    if (scope.prepareCut) return null;
+    return (await read(cut, scope.end)).concat(base.rows).slice(0, 30);
+  }
+
   async counts(store, sql, params, scope) {
     const type = scope.snapshotPlan.type;
     const raw = type === "rawTotal";
     const key = JSON.stringify([sql, params.slice(2)]);
-    const cut = scope.prepareCut ?? boundary(scope.end);
+    const cut = this.stageCut(scope, this[type]);
     const prev = this[type];
     const base = prev?.key === key && prev.cut <= cut ? prev : {key, cut:this.start, counts:new Map()};
     const read = async (end, counts) => {

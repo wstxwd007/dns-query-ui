@@ -118,6 +118,8 @@ async function benchmark() {
     }
   };
   if (mode === "annual") {
+    const rolling = process.env.DASHBOARD_BENCH_ROLLING === "1";
+    if (process.env.DASHBOARD_BENCH_RESTORE === "1") process.env.DASHBOARD_PROFILE = "1";
     if (!advanceClock) throw Error("Set DASHBOARD_BENCH_NOW to a fixed time");
     const results = [];
     try {
@@ -126,9 +128,17 @@ async function benchmark() {
       if (process.env.DASHBOARD_BENCH_EXCLUSIONS === "1") await addExclusions();
       const start = Date.now();
       const prep = performance.now();
-      const prepared = await app.prepareAnnualDashboard?.() ?? false;
+      const restore = process.env.DASHBOARD_BENCH_RESTORE === "1";
+      const prepared = !restore && (await app.prepareAnnualDashboard?.() ?? false);
       console.log(JSON.stringify({prepared, preparationMs:Math.round(performance.now()-prep)}));
-      for (const seconds of [0, 16, 32, 61, 181]) {
+      // Exercise both sides of four five-minute boundaries. Simulate the
+      // background tick only after the first foreground read of each interval.
+      const first = 301 - Math.floor(start / 1000) % 300;
+      const steps = rolling ? [0, ...Array.from({length:4}, (_, i) =>
+        [-16, 0, 16, 60, 120, 220].map(offset => first + i * 300 + offset)).flat()
+        .filter(seconds => seconds > 10)] : [0, 16, 32, 61, 181];
+      let previous = start;
+      for (const seconds of steps) {
         advanceClock(start + seconds * 1000);
         phases.length = 0;
         const t = performance.now();
@@ -136,7 +146,18 @@ async function benchmark() {
         const data = await r.json();
         const ms = +(performance.now()-t).toFixed(1);
         if (!r.ok || r.headers.get("x-dns-cache") !== "MISS") throw Error("Expected annual MISS");
+        if (restore && !phases.some(p => p.stage === "summary" && p.annualRestored)) {
+          throw Error("Expected a restored annual prefix");
+        }
+        assert.equal(data.series.reduce((sum,row) => sum + row.total,0),data.summary.total);
+        assert.equal(data.responseTypes.reduce((sum,row) => sum + row.count,0),data.summary.total);
         results.push({ms, cache:r.headers.get("x-dns-cache"), phases:[...phases], data});
+        if (rolling && Math.floor(Date.now()/300000) > Math.floor(previous/300000)) {
+          const began = performance.now();
+          if (!await app.prepareAnnualDashboard()) throw Error("Annual preparation failed");
+          console.log(JSON.stringify({advanceMs:Math.round(performance.now()-began)}));
+        }
+        previous = Date.now();
         console.log(JSON.stringify({seconds, ms, total:data.summary.total,
           timing:phases.map(p=>[p.stage,p.ms,p.liveStage])}));
       }
