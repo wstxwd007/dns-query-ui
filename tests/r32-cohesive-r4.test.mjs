@@ -15,7 +15,7 @@ test('cohesive theme is imported after legacy CSS and tracked by build revision'
  assert.match(style,/\.dashboard-pulse/);
  assert.match(style,/\.portrait-kpi-disclosure/);
  assert.match(style,/\.settings-card/);
- assert.match(sourceFingerprint(new URL('..',import.meta.url).pathname).buildRevision,/^r41130-[0-9a-f]{12}$/);
+ assert.match(sourceFingerprint(new URL('..',import.meta.url).pathname).buildRevision,/^r41131-[0-9a-f]{12}$/);
 });
 test('semantic profile is above optional raw DNS composition',()=>{
  const behavior=read('src/components/BehaviorVisual.svelte');

@@ -5,7 +5,7 @@ umask 077
 R32_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 R32_CONTAINER=${R32_CONTAINER:-dns-query-ui}
 R32_SERVICE=${R32_SERVICE:-dns-query-ui}
-R32_IMAGE=${R32_IMAGE:-dns-query-ui:4.11.30-candidate-local}
+R32_IMAGE=${R32_IMAGE:-dns-query-ui:4.11.31-candidate-local}
 case "$R32_CONTAINER:$R32_SERVICE:$R32_IMAGE" in *[!A-Za-z0-9_.:/-]*) echo '名称或镜像标签含不支持字符' >&2; exit 1;; esac
 case "${1:-help}" in
  help)
@@ -26,7 +26,7 @@ case "${1:-help}" in
     'import {sourceFingerprint} from "./build-fingerprint.mjs";const v=sourceFingerprint(process.cwd());console.log(v.buildRevision+" "+v.uiRevision)')
   R32_REV=${R32_META%% *}
   R32_UI=${R32_META#* }
-  [ "${#R32_UI}" = 12 ] && [ "$R32_REV" = "r41130-$R32_UI" ] || { echo '无法从实际源码计算构建指纹，拒绝构建' >&2;exit 1; }
+  [ "${#R32_UI}" = 12 ] && [ "$R32_REV" = "r41131-$R32_UI" ] || { echo '无法从实际源码计算构建指纹，拒绝构建' >&2;exit 1; }
   docker build --pull=false --build-arg "DQI_BUILD_REVISION=$R32_REV" --build-arg "DQI_UI_REVISION=$R32_UI" -t "$R32_IMAGE" -f "$R32_ROOT/Dockerfile" "$R32_ROOT"
   # A successful /healthz is not enough: fail if native DuckDB is missing.
   docker run --rm --network none --entrypoint node "$R32_IMAGE" \

@@ -2,7 +2,7 @@ name: EM native verification
 
 on:
   push:
-    branches: [engineering/em-0-2, codex/dqi-ef-r6-preview, codex/j6-r3-joint, codex/v41129-private, codex/v41130-performance]
+    branches: [engineering/em-0-2, codex/dqi-ef-r6-preview, codex/j6-r3-joint, codex/v41129-private, codex/v41130-performance, codex/v41131-performance]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'

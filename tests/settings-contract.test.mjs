@@ -73,13 +73,13 @@ test("same-version Candidate assets use a source revision without changing their
   assert.match(vite, /name:'versioned-asset-revision'/);
   assert.match(vite, /createHash\('sha256'\)/);
   assert.match(vite, /sourceFingerprint/);
-  const jsRevision = index.match(/app-v4\.11\.30\.js\?rev=([a-f0-9]{12})/);
-  const cssRevision = index.match(/app-v4\.11\.30\.css\?rev=([a-f0-9]{12})/);
+  const jsRevision = index.match(/app-v4\.11\.31\.js\?rev=([a-f0-9]{12})/);
+  const cssRevision = index.match(/app-v4\.11\.31\.css\?rev=([a-f0-9]{12})/);
   assert.ok(jsRevision, "JS asset must carry a source revision");
   assert.ok(cssRevision, "CSS asset must carry a source revision");
   assert.equal(jsRevision[1], cssRevision[1]);
   const{sourceFingerprint}=await import('../build-fingerprint.mjs');const info=sourceFingerprint(root.pathname);
-  assert.equal(jsRevision[1],info.uiRevision);assert.equal(info.buildRevision,'r41130-'+jsRevision[1]);
+  assert.equal(jsRevision[1],info.uiRevision);assert.equal(info.buildRevision,'r41131-'+jsRevision[1]);
   const metadata=JSON.parse(await read('public/build.json'));assert.equal(metadata.buildRevision,info.buildRevision);
 
 });

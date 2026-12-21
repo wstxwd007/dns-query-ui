@@ -40,7 +40,7 @@ import { createDomainLearning, LEARNING_REFRESH_MILLISECONDS } from "./domain-le
 import { loadOrCreateBehaviorHmacKey, exportDqiBehaviorBuckets } from './dqi-behavior-export.mjs';
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_INDEX_CLAUSES, diagnosticReason } from "./diagnostic-rules.mjs";
 
-const APP_VERSION = "v4.11.30";
+const APP_VERSION = "v4.11.31";
 const API_VERSION = "1";
 const SETTINGS_BACKUP_VERSION = 4;
 const SETTINGS_SNAPSHOT_LIMIT = 10;
