@@ -1473,7 +1473,7 @@ const recentDashboardSql = exclusionFilter => `
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
       AND ${ACTIONABLE_CLASS_SQL}
-    ORDER BY timestamp DESC
+    ORDER BY timestamp DESC, event_hash DESC
     LIMIT 30
   `;
 
@@ -1524,6 +1524,44 @@ function summarySql(exclusionFilter) {
   `;
 }
 
+const liveRanksSql = exclusionFilter => `
+    WITH source_rows AS (
+      SELECT client_ip, qname, response_type = 'Blocked' AS denied,
+        CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+          THEN substr(timestamp, 1, 16) END AS slow_minute
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+    ), counts AS (
+      SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
+                  WHEN GROUPING(slow_minute) = 0 THEN 'slowPeak'
+                  WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
+        COALESCE(client_ip, qname, slow_minute) AS value,
+        COUNT(*) AS count, COUNT(*) FILTER (WHERE denied) AS blocked
+      FROM source_rows GROUP BY GROUPING SETS ((client_ip), (qname, denied), (slow_minute))
+    )
+    SELECT * FROM counts WHERE value <> ''
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC,
+      CASE WHEN kind = 'slowPeak' THEN value END DESC, value ASC)
+      <= CASE WHEN kind = 'slowPeak' THEN 1 ELSE 10 END
+    ORDER BY kind, count DESC, value ASC
+  `;
+
+// Construct all annual reads before yielding to another request, so even
+// a concurrent settings change cannot split the exclusion rules.
+function annualStages(database, start, end, buckets, exclusionFilter) {
+  const args = [start, end, ...exclusionFilter.params];
+  const trend = buildDashboardTrendQuery(buckets, start, end, exclusionFilter);
+  const events = incidentQuery(database, {diagnostic:"severe", dashboardSummary:true}, start, end);
+  return [
+    [{type:"summary", incrementalRanks:true}, summarySql(exclusionFilter), args],
+    ...(exclusionFilter.ruleCount ? [[{type:"rawTotal"}, rawTotalSql, [start,end]]] : []),
+    [{type:"trend", buckets}, trend.sql, trend.params],
+    [{type:"responseTypes"}, responseTypesSql(exclusionFilter), args],
+    [{type:"recent"}, recentDashboardSql(exclusionFilter), args],
+    [events.plan, events.sql, events.params]
+  ];
+}
+
 async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const window = dashboardWindow(rangeKey, customStart, customEnd);
   const { key, label, bucketUnit, startDate, endDate, trendBuckets: buckets } = window;
@@ -1535,9 +1573,12 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const params = [start, end];
   const exclusionFilter = statisticsExclusionFilter(database);
   const statisticalParams = [...params, ...exclusionFilter.params];
+  const batch = key === "1y" ? {
+    stages:annualStages(database, start, end, buckets, exclusionFilter), ranks:liveRanksSql(exclusionFilter)
+  } : null;
   const profile = process.env.DASHBOARD_PROFILE === "1";
   const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
-    const scope = { start: scopeStart, end, live24h: key === "24h", annual: key === "1y",
+    const scope = { start: scopeStart, end, live24h: key === "24h", annual: key === "1y", batch,
       ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
         where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
       } } } : {}) };
@@ -1547,7 +1588,8 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     try {
       const { result, timing } = await logs.queryTimed(method, sql, values, scope);
       console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
-        durationMs: Math.round(performance.now() - started), workerQueueMs: timing.queueMs,
+        durationMs: batch ? timing.queueMs + timing.executionMs + timing.repairMs : Math.round(performance.now() - started),
+        workerQueueMs: timing.queueMs, ...(batch ? {repairMs:timing.repairMs, lateRepair:timing.lateRepair, rawRetry:timing.rawRetry, annualRestored: timing.annualRestored, cut: timing.cut, liveStage:timing.liveStage} : {}),
         workerExecutionMs: timing.executionMs, archiveFilesBound: timing.archiveFilesBound,
         archiveFilesAvailable: timing.archiveFilesAvailable, snapshotFilesUsed: timing.snapshotFilesUsed,
         rows: Array.isArray(result) ? result.length : result ? 1 : 0 }));
@@ -1598,27 +1640,8 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
 
   // For the live 24-hour window scan the same filtered rows once. Keep
   // the per-entity archive projections for longer and custom ranges.
-  const liveRanks = summary._liveRanks ?? (key === "24h" && Number(summary.total) > 0 ? await read.all(`
-    WITH source_rows AS (
-      SELECT client_ip, qname, response_type = 'Blocked' AS denied,
-        CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
-          THEN substr(timestamp, 1, 16) END AS slow_minute
-      FROM all_logs
-      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-    ), counts AS (
-      SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
-                  WHEN GROUPING(slow_minute) = 0 THEN 'slowPeak'
-                  WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
-        COALESCE(client_ip, qname, slow_minute) AS value,
-        COUNT(*) AS count, COUNT(*) FILTER (WHERE denied) AS blocked
-      FROM source_rows GROUP BY GROUPING SETS ((client_ip), (qname, denied), (slow_minute))
-    )
-    SELECT * FROM counts WHERE value <> ''
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC,
-      CASE WHEN kind = 'slowPeak' THEN value END DESC, value ASC)
-      <= CASE WHEN kind = 'slowPeak' THEN 1 ELSE 10 END
-    ORDER BY kind, count DESC, value ASC
-  `, statisticalParams, start, { type: "liveRanks" }) : null);
+  const liveRanks = summary._liveRanks ?? (key === "24h" && Number(summary.total) > 0
+    ? await read.all(liveRanksSql(exclusionFilter), statisticalParams, start, { type: "liveRanks" }) : null);
   const ranked = async (select, where = "", snapshotPlan = null) => (liveRanks
     ? liveRanks.filter(row => row.kind === snapshotPlan.type) : await read.all(`
     SELECT ${select} AS value,
@@ -1985,7 +2008,7 @@ function incidentQuery(database, input, start, end) {
       SELECT *, SUM(CASE
         WHEN previous_at IS NULL OR date_diff('second', CAST(previous_at AS TIMESTAMP), CAST(timestamp AS TIMESTAMP)) > ${INCIDENT_LIMITS.clusterGapSeconds} THEN 1
         ELSE 0 END
-      ) OVER (PARTITION BY fingerprint ORDER BY timestamp ROWS UNBOUNDED PRECEDING) AS cluster_id
+      ) OVER (PARTITION BY fingerprint ORDER BY timestamp RANGE UNBOUNDED PRECEDING) AS cluster_id
       FROM sequenced
     )
     `;
@@ -3610,25 +3633,17 @@ export function createAppServer(options = {}) {
     const {startDate, endDate, trendBuckets:buckets} = dashboardWindow("1y");
     const start = startDate.toISOString(), end = endDate.toISOString();
     const exclusionFilter = statisticsExclusionFilter(database);
-    const params = [start, end, ...exclusionFilter.params];
-    const trend = buildDashboardTrendQuery(buckets, start, end, exclusionFilter);
-    const events = incidentQuery(database, {diagnostic:"severe", dashboardSummary:true}, start, end);
-    const stages = [
-      [{type:"summary"}, summarySql(exclusionFilter), params],
-      [{type:"trend", buckets}, trend.sql, trend.params],
-      [{type:"responseTypes"}, responseTypesSql(exclusionFilter), params],
-      [{type:"recent"}, recentDashboardSql(exclusionFilter), params],
-      [events.plan, events.sql, events.params]
-    ];
-    if (exclusionFilter.ruleCount) stages.push([{type:"rawTotal"}, rawTotalSql, [start,end]]);
-    // Let ingest and interactive reads run between closed calendar intervals.
-    const cut = Math.floor((endDate.getTime() - 1) / 300000) * 300000;
+    const stages = annualStages(database, start, end, buckets, exclusionFilter);
+    // Keep the previous complete five minutes mutable too. The collection
+    // agent commonly delivers the last seconds after the wall-clock cut.
+    const cut = Math.max(startDate.getTime(), Math.floor((endDate.getTime() - 1) / 300000) * 300000 - 300000);
     const cuts = buckets.map(bucket => Math.min(bucket.end.getTime(), cut));
     for (const next of new Set(cuts)) {
       const prepareCut = new Date(next).toISOString();
       for (const [plan, sql, args] of stages) {
         if (stoppingStorage || !await logs.call("prepareAnnual", sql, args,
-          {start, end, annual:true, prepareCut, snapshotPlan:{...plan, exclusionFilter}})) return false;
+          {start, end, annual:true, prepareCut, snapshotPlan:{...plan, exclusionFilter},
+            repairStages:next === cuts[0] && plan.type === "summary" ? stages : undefined})) return false;
       }
     }
     if (!stoppingStorage) await logs.call("saveAnnual");
@@ -3658,7 +3673,7 @@ export function createAppServer(options = {}) {
         // foreground jobs between stages, and never overlap two refreshes.
         void prepareAnnualDashboard().catch(() => false).finally(() => {
           if (stoppingStorage) return;
-          annualTimer = setTimeout(scheduleYear, 301000 - Date.now() % 300000);
+          annualTimer = setTimeout(scheduleYear, 300000 - (Date.now() - 45000) % 300000);
           annualTimer.unref();
         });
       };

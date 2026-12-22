@@ -243,10 +243,42 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
   } catch(error) {db.close();throw error;}
   const watched=['candidate-bundle.json',...inventory].map(name=>{const file=safeFile(realpathSync(bundleRoot),name),s=statSync(file);return {file,bytes:s.size,mtime:s.mtimeMs,ino:s.ino};});
   let closed=false;const statements=new Map();
+  // Only verified rule data is shared between calls. Index neither client
+  // inputs nor decisions. Large bundles stay on the prepared SQL path.
+  let evidenceIndex = null, directHits = 0;
+  function buildEvidenceIndex() {
+    const columns = 'domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref';
+    const provenance = reviewed ? ',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256' : '';
+    const join = reviewed ? ' JOIN indicator_provenance p ON p.indicator_id=indicators.id' : '';
+    const index = new Map();
+    let budget = 4 * 1024 * 1024;
+    for (const row of db.prepare(`SELECT ${columns}${provenance} FROM indicators${join}
+        ORDER BY domain,evidence_kind,source_id`).iterate()) {
+      for (const field of Object.values(row)) if (typeof field === 'string') budget -= Buffer.byteLength(field);
+      if (budget < 0) return null;
+      if (!index.has(row.domain)) index.set(row.domain, []);
+      index.get(row.domain).push(row);
+    }
+    return index;
+  }
   function lookup(normalized,asOf,includeEvidence,possible) {
     if(!normalized)return {domain:null,status:'invalid',primary_service:null,primary_category:null,purpose:'unknown',associated_services:[],strongest_services:[],matched_evidence_count:0,unique_service_count:0,threat_evidence_count:0,taxonomy_sha256:taxonomyHash,...(includeEvidence?{evidence:[]}: {})};
     if (!possible) return {...resolveDqiEvidence(normalized, [], taxonomy), ...(includeEvidence ? {evidence:[]} : {})};
     const labels=normalized.split('.'),suffixes=labels.slice(0,-1).map((_,i)=>labels.slice(i).join('.'));
+    if (rules.has(normalized) && ++directHits === 512 && bundle.record_count <= 12000) {
+      evidenceIndex = buildEvidenceIndex();
+    }
+    if (evidenceIndex) {
+      const evidence = [];
+      for (const name of suffixes) {
+        for (const row of evidenceIndex.get(name) ?? []) {
+          if (row.expires_at !== null && row.expires_at < asOf) continue;
+          if (row.match_mode !== 'suffix' && !(name === normalized && row.match_mode === 'exact')) continue;
+          evidence.push({...row,purpose:name === normalized ? row.purpose : 'unknown'});
+        }
+      }
+      return {...resolveDqiEvidence(normalized,evidence,taxonomy),...(includeEvidence ? {evidence} : {})};
+    }
     const n=suffixes.length;
     const key=n+':'+(includeEvidence?'raw':'resolution');
     const provenance=reviewed?(includeEvidence?',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256':',p.origin_group,p.entity_type,p.provider'):'',join=reviewed?' JOIN indicator_provenance p ON p.indicator_id=indicators.id':'';
@@ -291,7 +323,7 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
         seen.set(key, result);
         return result;
       });
-    },close(){if(!closed){closed=true;db.close();}}
+    },close(){if(!closed){closed=true;evidenceIndex=null;db.close();}}
   });
 }
 

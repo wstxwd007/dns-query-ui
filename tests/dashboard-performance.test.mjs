@@ -451,6 +451,40 @@ test("oversized live rankings discard partial aggregates and use the SQL fallbac
   assert.equal(await window.readSummary({}, "SELECT * FROM all_logs", [start,end], scope), null);
 });
 
+test("annual dashboard keeps one commit boundary when ingest overlaps a five-minute handover", async t => {
+  t.mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-21T23:24:40Z")});
+  const {app, base, ingest} = await fixture(t);
+  const add = (time, name) => ingest([entry("2026-12-21T23:"+time+".000Z",name)]);
+  const get = async () => {
+    const response = await fetch(base + "/api/dashboard?range=1y");
+    assert.equal(response.headers.get("x-dns-cache"),"MISS");
+    const d = await response.json();
+    return [d.summary.total,d.series.reduce((n,x)=>n+x.total,0),
+      d.responseTypes.reduce((n,x)=>n+x.count,0),d.topClients[0].count];
+  };
+  await add("22:00","initial.test");
+  assert.equal(await app.prepareAnnualDashboard(),true);
+  assert.deepEqual(await get(),[1,1,1,1]);
+  t.mock.timers.tick(21000);
+  assert.equal(await app.prepareAnnualDashboard(),true);
+  await add("24:59","late.test");
+  t.mock.timers.tick(10000);
+  const read = app.logs.get.bind(app.logs);
+  let inject = true;
+  app.logs.get = async (sql,args,scope) => {
+    const result = await read(sql,args,scope);
+    if (inject && scope?.annual && scope.snapshotPlan?.type === "summary") {
+      inject = false;
+      await add("25:04","during.test");
+    }
+    return result;
+  };
+  assert.deepEqual(await get(),[2,2,2,2]);
+  assert.equal(inject,false);
+  t.mock.timers.tick(12000);
+  assert.deepEqual(await get(),[3,3,3,3]);
+});
+
 test("annual window retains exact counts across late writes, exclusions and the Shanghai month boundary", async t => {
   t.mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-31T15:54:30Z")});
   const live = await fixture(t);
@@ -460,12 +494,14 @@ test("annual window retains exact counts across late writes, exclusions and the 
     raw.app.logs[method] = (sql, params) => read(sql, params);
   }
   const stages = new Set();
+  let repaired;
   for (const method of ["get","all"]) {
     const read = live.app.logs[method].bind(live.app.logs);
     live.app.logs[method] = async (sql, params, scope) => {
       if (!scope?.annual) return read(sql, params, scope);
       const timed = await live.app.logs.queryTimed(method, sql, params, scope);
       if (timed.timing.liveStage === "annual") stages.add(scope.snapshotPlan.type);
+      if (scope.snapshotPlan.type === "summary") repaired = timed.timing.lateRepair;
       return timed.result;
     };
   }
@@ -497,6 +533,7 @@ test("annual window retains exact counts across late writes, exclusions and the 
     entry("2026-12-31T15:54:45.000Z","other.test","Blocked")]);
   t.mock.timers.tick(61000);
   assert.equal((await compare()).summary.total,6);
+  assert.equal(repaired,true);
   for (const {base} of [live,raw]) {
     const res = await fetch(base + "/api/stat-exclusions",{method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({type:"domain",value:"other.test"})});
@@ -504,10 +541,26 @@ test("annual window retains exact counts across late writes, exclusions and the 
   }
   assert.equal((await compare()).summary.excluded,2);
   assert.ok(stages.has("rawTotal"));
-  t.mock.timers.tick(267000);
+  const failed = entry("2026-12-31T13:33:00.000Z","same.test","Recursive","ServerFailure");
+  await ingest([failed,slow("2026-12-31T13:33:17.000Z","new.test")]);
+  t.mock.timers.tick(12000);
+  await compare();
+  assert.equal(repaired,true);
+  await ingest([failed,{...failed,clientIp:"192.0.2.1"},
+    slow("2026-12-31T13:33:19.000Z","new.test"),
+    entry("2026-12-31T13:33:23.000Z","other.test")]);
+  t.mock.timers.tick(12000);
+  assert.equal((await compare()).summary.excluded,3);
+  assert.equal(repaired,true);
+  await ingest([entry("2026-12-31T13:33:27.000Z","other.test")]);
+  assert.equal(await live.app.prepareAnnualDashboard(),true);
+  t.mock.timers.tick(12000);
+  assert.equal((await compare()).summary.excluded,4);
+  assert.equal(repaired,false);
+  t.mock.timers.tick(231000);
   await compare();
   t.mock.timers.tick(3000);
-  assert.equal((await compare()).summary.total,3);
+  assert.equal((await compare()).summary.total,7);
 });
 
 test("annual checkpoint restores sealed stages, rejects damaged and late data and clears retained rows", async t => {
@@ -557,16 +610,26 @@ test("annual checkpoint restores sealed stages, rejects damaged and late data an
   assert.deepEqual(await run(),first);
   assert.equal(store.year.restored,true);
   await store.ingest([row(41,43),row(41,43)]);
-  assert.equal(store.year.tail,null);
+  assert.equal(store.year.tail.complete,false);
+  assert.equal((await store.get("SELECT count(*) AS n FROM annual_tail")).n,41);
   const appended = await run();
   assert.equal(appended.summary.total,41);
   assert.equal(appended.recent[0].event_hash,"41");
   await store.ingest([{...row(42,34), timestamp:"2026-12-19T14:44:59.500Z"}]);
+  // The previous complete interval is still mutable. A new event there
+  // must not invalidate the sealed checkpoint.
+  await reopen();
+  const mutable = await run();
+  assert.ok(store.year.restored);
+  assert.equal(mutable.summary.total,42);
+  assert.equal(mutable.recent[6].event_hash,"42");
+  await store.ingest([row(43,-600)]);
+  assert.ok(store.year.pending);
   // Simulate a restart before a replacement checkpoint can be written.
   await reopen();
   const afterLate = await run();
   assert.ok(!store.year.restored);
-  assert.equal(afterLate.summary.total,42);
+  assert.equal(afterLate.summary.total,43);
   assert.equal(afterLate.recent[6].event_hash,"42");
   assert.equal(await store.saveAnnual(),true);
   store.year = null;

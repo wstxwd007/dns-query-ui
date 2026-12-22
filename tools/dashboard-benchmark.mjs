@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { performance } from "node:perf_hooks";
 import { DuckLogStore } from "../duck-log-store.mjs";
 if (!process.env.INGEST_TOKEN) throw new Error("请通过环境变量 INGEST_TOKEN 提供采集 Token");
-const { createAppServer } = await import(process.env.DASHBOARD_BENCH_SERVER
+const { createAppServer, statisticsExclusionFilter } = await import(process.env.DASHBOARD_BENCH_SERVER
   ? pathToFileURL(path.resolve(process.env.DASHBOARD_BENCH_SERVER)).href : "../server.mjs");
 
 // Isolated fixture only. Never point this script at a live /data directory.
@@ -104,7 +104,10 @@ async function benchmark() {
     const index = ++sqlIndex;
     const start = performance.now();
     const result = await originalTimed(method, sql, params, scope);
-    phases.push({ index, ms: +(performance.now() - start).toFixed(1), ...result.timing,
+    const elapsed = scope?.batch
+      ? result.timing.executionMs + result.timing.queueMs + result.timing.repairMs
+      : +(performance.now() - start).toFixed(1);
+    phases.push({ index, ms:elapsed, ...result.timing,
       rows: Array.isArray(result.result) ? result.result.length : result.result ? 1 : 0, stage: scope?.snapshotPlan?.type || classify(sql) });
     await explain(sql, params, scope, phases.at(-1));
     return result;
@@ -117,6 +120,123 @@ async function benchmark() {
       if (!response.ok) throw new Error(`Exclusion rejected: ${type} ${response.status}`);
     }
   };
+  if (mode === "annual-stream") {
+    process.env.DASHBOARD_PROFILE = "1";
+    // Use a disposable seed-hot copy. Every read overlaps an HTTP ingest.
+    // The known fixture counts and the worker enqueue order give an exact
+    // reference, including writes accepted before versus during the read.
+    if (!advanceClock || !process.env.DASHBOARD_BENCH_EXCLUSIONS) throw Error("Set clock and exclusions");
+    try {
+      await app.logs.ready;
+      await app.startupPreparation;
+      const initial = Date.now();
+      const iso = value => new Date(value).toISOString();
+      const first = Math.ceil((initial+15000)/300000)*300000;
+      const times = Array.from({length:4},(_,i) => [-12,1,12,24,40,55,80,125,200,260]
+        .map(s => first + i*300000 + s*1000)).flat();
+      const from = iso(initial);
+      const until = iso(times.at(-1)+60000);
+      const size = await app.logs.get("SELECT count(*) AS n FROM all_logs");
+      assert.equal(size.n,10000000,"Use a fresh synthetic ten-million-row fixture");
+      await addExclusions();
+      const filter = statisticsExclusionFilter(app.database);
+      const before = await app.logs.get(`SELECT count(*) AS n, count(*) FILTER(WHERE ${filter.where}) AS included
+        FROM all_logs WHERE timestamp < ?`,[...filter.params,from]);
+      const existing = await app.logs.all(`SELECT substr(timestamp,1,19) AS second, count(*) AS n,
+        count(*) FILTER(WHERE ${filter.where}) AS included FROM all_logs
+        WHERE timestamp >= ? AND timestamp < ? GROUP BY second`,[...filter.params,from,until]);
+      const rawAt = ms => existing.filter(r => r.second < iso(ms).slice(0,19))
+        .reduce((v,r) => ({n:v.n+r.n,included:v.included+r.included}),before);
+      const prep = performance.now();
+      assert.equal(await app.prepareAnnualDashboard(),true);
+      console.log(JSON.stringify({initialRows:size.n,prepMs:Math.round(performance.now()-prep)}));
+      const results = [], writes = [];
+      let inserted = 0;
+      const write = async (ms, delay) => {
+        const events = Array.from({length:16},(_,i)=>{
+          const timestamp = iso(ms-delay+i);
+          const log = {timestamp,clientIp:"192.0.2.34",protocol:"Udp",responseType:i%4?"Recursive":"Authoritative",
+            responseCode:"NoError",responseRtt:i%3?55:2200,question:{questionName:"stream"+i+".example.test",questionType:"A",questionClass:"IN"},answers:[]};
+          return {Timestamp:timestamp,RenderedMessage:JSON.stringify(log),Properties:{}};
+        });
+        const t = performance.now();
+        const response = await fetch(base+"/api/ingest",{method:"POST",headers:{
+          "content-type":"application/json",authorization:"Bearer "+process.env.INGEST_TOKEN
+        },body:JSON.stringify({events:[...events,events[0]]})});
+        const payload = await response.json();
+        assert.equal(response.status,200);
+        assert.equal(payload.accepted,events.length);
+        assert.equal(payload.duplicates,1);
+        writes.push(+(performance.now()-t).toFixed(1));
+        inserted += payload.accepted;
+      };
+      const call = app.logs.call.bind(app.logs);
+      let inFlight, lastArgs;
+      app.logs.call = (method,...args) => {
+        const read = call(method,...args);
+        if (method === "annualDashboard") {
+          lastArgs = args;
+          inFlight = write(Date.now(),750).catch(e=>e);
+        }
+        return read;
+      };
+      for (const now of times) {
+        advanceClock(now);
+        const offset = (now%300000)/1000;
+        // +12 and +24 deliver the previous bucket after its boundary.
+        // Also exercise a one-hour delayed batch while the writer is live.
+        const delay = offset === 12 || offset === 24 ? (offset+(offset===12?2:4))*1000 :
+          offset === 125 ? 3605000 : 8500;
+        await write(now,delay);
+        const expected = rawAt(now);
+        const committed = inserted;
+        phases.length = 0;
+        inFlight = null;
+        const t = performance.now();
+        const response = await fetch(base+"/api/dashboard?range=1y");
+        const d = await response.json();
+        const ms = +(performance.now()-t).toFixed(1);
+        assert.equal(response.status,200);
+        assert.equal(response.headers.get("x-dns-cache"),"MISS");
+        assert.ok(inFlight);
+        const error = await inFlight;
+        if (error) throw error;
+        assert.equal(d.summary.total,expected.included+committed);
+        assert.equal(d.summary.total+d.summary.excluded,expected.n+committed);
+        assert.equal(d.series.reduce((n,x)=>n+x.total,0),d.summary.total);
+        assert.equal(d.responseTypes.reduce((n,x)=>n+x.count,0),d.summary.total);
+        const summary = phases.find(p=>p.stage === "summary");
+        assert.equal(summary.lateRepair, offset === 125);
+        assert.ok(phases.every(p=>!p.rawRetry && p.liveStage === "annual"));
+        const sample = {at:iso(now),offset,ms,cache:"MISS",delay,committed,total:d.summary.total,phases:[...phases]};
+        console.log(JSON.stringify({offset,ms,delay,committed,total:d.summary.total}));
+        results.push(sample);
+        if (offset === 40) assert.equal(await app.prepareAnnualDashboard(),true);
+      }
+      assert.equal((await app.logs.get("SELECT count(*) AS n FROM all_logs")).n,size.n+inserted);
+      // Compare the last fully committed state at the same time bounds.
+      // The independent raw scan is intentionally outside the latency samples.
+      const fast = await call("annualDashboard",...lastArgs);
+      const raw = await call("annualDashboard",...lastArgs,true);
+      for (const type of ["trend","incidents","rawTotal"]) assert.deepEqual(fast[type].result,raw[type].result,type);
+      const byValue = rows => [...rows].sort((a,b)=>a.value.localeCompare(b.value));
+      assert.deepEqual(byValue(fast.responseTypes.result),byValue(raw.responseTypes.result));
+      const hashes = rows => rows.map(row=>row.event_hash);
+      assert.deepEqual(hashes(fast.recent.result),hashes(raw.recent.result));
+      const normalize = ({_liveRanks,...summary}) => ({
+        summary, ranks:[..._liveRanks].sort((a,b)=>a.kind.localeCompare(b.kind)||a.value.localeCompare(b.value))
+      });
+      assert.deepEqual(normalize(fast.summary.result),normalize(raw.summary.result));
+      const report = {inserted,duplicates:writes.length,writes,results,rawVerified:true};
+      writeFileSync(path.join(root,"results-annual-stream.json"),JSON.stringify(report,null,2));
+      console.log(JSON.stringify({inserted,duplicates:writes.length,reads:results.length,
+        max:Math.max(...results.map(x=>x.ms)),under500:results.filter(x=>x.ms<=500).length}));
+    } finally {
+      await new Promise(resolve=>app.close(resolve));
+      await app.closeStorage();
+    }
+    return;
+  }
   if (mode === "annual") {
     const rolling = process.env.DASHBOARD_BENCH_ROLLING === "1";
     if (process.env.DASHBOARD_BENCH_RESTORE === "1") process.env.DASHBOARD_PROFILE = "1";

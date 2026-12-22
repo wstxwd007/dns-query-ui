@@ -5,6 +5,8 @@ import { DIAGNOSTIC_CLASS_SQL } from "./diagnostic-rules.mjs";
 // each original query's time predicate (the incident endpoint is inclusive).
 const MAX_ROWS = 2_000_000;
 const MAX_RECENT = 8192;
+// Up to three five-minute slices can be visible during a handover.
+const MAX_ANNUAL_TAIL = MAX_RECENT * 3;
 // Only the recent-diagnostics list reads these columns. It never needs
 // raw_json. Refuse the projection rather than silently dropping any answer.
 const selectRecent = (source, withIncident = false) => `SELECT event_hash, timestamp, client_ip, protocol, response_type,
@@ -12,7 +14,7 @@ const selectRecent = (source, withIncident = false) => `SELECT event_hash, times
   ${withIncident ? "CASE WHEN rcode IN ('ServerFailure','Refused','FormatError','NotImplemented') THEN raw_json ELSE '' END AS raw_json," : ""}
   CASE WHEN length(answers) <= 4096 THEN answers END AS answers,
   ${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class FROM ${source}
-  WHERE timestamp >= ? AND timestamp <= ? LIMIT ${MAX_RECENT + 1}`;
+  WHERE timestamp >= ? AND timestamp <= ? LIMIT ${(withIncident ? MAX_ANNUAL_TAIL : MAX_RECENT) + 1}`;
 const HOUR = 3600000;
 const interval = 300000;
 const boundary = end => new Date(Math.floor((Date.parse(end) - 1) / interval) * interval).toISOString();
@@ -329,13 +331,13 @@ export class AnnualWindow extends LiveWindow {
     this.maxBytes = 12 * 1024 * 1024;
   }
 
-  // An annual query may arrive before the 24h feed is ready. Read at most
-  // two buckets once for all stages. Discard this scratch slice on writes.
+  // An annual query may arrive before the 24h feed is ready. Read
+  // the mutable tail once for all stages. Discard this slice on writes.
   async ensureTail(store, end) {
     const cut = boundary(end);
-    const start = new Date(Date.parse(cut) - interval).toISOString();
+    const start = this.stageCut({end}, this.stats);
     const limit = new Date(Date.parse(cut) + interval).toISOString();
-    if (this.tail?.start === start || this.skipTail === start ||
+    if ((this.tail?.start === start && this.tail.limit >= end) || this.skipTail === start ||
         !store.liveEligible({start, end:limit})) return;
     const live = store.liveWindow;
     if (live && !live.disabled && start >= live.start && end <= live.feedEnd) return;
@@ -344,7 +346,7 @@ export class AnnualWindow extends LiveWindow {
       await store.connection.run(`CREATE OR REPLACE TEMP TABLE annual_tail AS ${selectRecent("dns_logs",true)}`,
         [start,limit]);
       const {n, valid} = await store.get("SELECT count(*) AS n, count(answers) AS valid FROM annual_tail");
-      if (n <= MAX_RECENT) {
+      if (n <= MAX_ANNUAL_TAIL) {
         this.tail = {start,limit,complete:n === valid};
         return;
       }
@@ -380,13 +382,198 @@ export class AnnualWindow extends LiveWindow {
     }
   }
 
+  // Keep only committed, de-duplicated rows behind a sealed boundary.
+  // A batch can overlap stages at different cuts during background preparation.
+  async committed(store, buckets, accepted) {
+    if (!accepted) return;
+    const tail = this.tail;
+    if (tail && buckets.some(b => b.bucket_start >= tail.start && b.bucket_start <= tail.limit)) {
+      // Append only rows committed by this transaction. Re-reading dns_logs
+      // on every write becomes expensive once hot row groups overlap.
+      await store.connection.run(`INSERT INTO annual_tail ${selectRecent("accepted_batch",true)}`,
+        [tail.start,tail.limit]);
+      const {n, valid} = await store.get("SELECT count(*) AS n, count(answers) AS valid FROM annual_tail");
+      if (n > MAX_ANNUAL_TAIL) {
+        this.tail = null;
+        this.skipTail = tail.start;
+        await store.connection.run("DROP TABLE annual_tail");
+      } else tail.complete = n === valid;
+    }
+    const cut = [this.stats,this.trend,this.diagnostics,this.prefix,this.rawTotal,this.responseTypes]
+      .map(item => item?.cut).filter(Boolean).sort().at(-1);
+    const late = buckets.filter(b => b.bucket_start >= this.start && b.bucket_start < cut);
+    if (!late.length) return;
+    if ((this.pending?.size ?? 0) + accepted > MAX_RECENT) {
+      this.dropPending();
+      this.invalidateLate(late);
+      return;
+    }
+    const insert = this.pending ? "INSERT INTO annual_delta" : "CREATE OR REPLACE TEMP TABLE annual_delta AS";
+    await store.connection.run(`${insert} SELECT * REPLACE (${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class),
+      false AS archived FROM accepted_batch WHERE timestamp >= ? AND timestamp < ?`, [this.start,cut]);
+    this.pending ??= {size:0, buckets:[]};
+    this.pending.size += accepted;
+    this.pending.buckets.push(...late);
+  }
+
+  dropPending() {
+    if (this.pending) this.invalidateLate(this.pending.buckets);
+    this.pending = null;
+  }
+
+  async repair(store, stages, filter) {
+    const pending = this.pending;
+    if (!pending) return;
+    const first = pending.buckets.map(b => b.bucket_start).sort()[0];
+    const last = pending.buckets.map(b => b.bucket_start).sort().at(-1);
+    // Each stage consumes exactly its own sealed subset. Never execute SQL
+    // read from a checkpoint. Changed rules are rebuilt by the normal path.
+    if (!stages.some(([plan]) => plan.type === "rawTotal")) this.rawTotal = null;
+    for (const [plan,sql,params] of stages) {
+      const type = plan.type;
+      const field = {summary:"stats", incidents:"prefix", recent:"diagnostics"}[type] ?? type;
+      const base = this[field];
+      if (!base || first >= base.cut) continue;
+      const idx = type === "trend" ? plan.buckets.length : 1;
+      const key = type === "trend"
+        ? JSON.stringify([sql,params.slice(0,idx),params.slice(idx+1)])
+        : JSON.stringify([sql,params.slice(2)]);
+      if (key !== (base.key ?? base.signature)) {
+        this[field] = null;
+        continue;
+      }
+      const args = [...params];
+      args[idx] = base.cut;
+      const delta = sql.replace("FROM all_logs", "FROM annual_delta AS all_logs");
+      if (type === "summary") {
+        const totals = await store.get(delta,args);
+        if (!Number(totals.total)) continue;
+        const rows = await store.all(entitiesSql(filter.where,"annual_delta",base.maxKeys),args);
+        const until = new Date(Math.min(Date.parse(last)+interval, Date.parse(base.cut))).toISOString();
+        // Re-evaluate only touched minutes and failure keys: neither the
+        // slow-minute peak nor a distinct recursive failure is additive.
+        if (rows.some(r => r.kind === "minute")) {
+          const minutes = await store.all(`SELECT substr(timestamp,1,16) AS minute, count(*) AS n
+            FROM ${this.source(store,first,until)} WHERE timestamp >= ? AND timestamp < ? AND ${filter.where}
+            AND response_type <> 'Blocked' AND rcode='NoError' AND response_rtt >= 500
+            AND substr(timestamp,1,16) IN (SELECT substr(timestamp,1,16) FROM annual_delta)
+            GROUP BY minute`,[first,until,...filter.params]);
+          const counts = new Map(minutes.map(r => [r.minute,r.n]));
+          for (const row of rows) if (row.kind === "minute") row.n = counts.get(row.value);
+        }
+        if (Number(totals.failure_incidents)) {
+          const expression = "lower(qname) || '|' || qtype || '|' || timestamp";
+          const prior = await store.get(`SELECT count(*) AS n FROM (
+            SELECT ${expression} AS failure_key FROM all_logs
+            WHERE timestamp >= ? AND timestamp < ? AND ${filter.where}
+              AND response_type='Recursive' AND rcode='ServerFailure'
+            GROUP BY failure_key
+            HAVING bool_or(event_hash IN (SELECT event_hash FROM annual_delta))
+               AND bool_or(event_hash NOT IN (SELECT event_hash FROM annual_delta))
+          )`, [first,until,...filter.params]);
+          totals.failure_incidents -= Number(prior.n);
+        }
+        if (!mergeStats(base,totals,rows,true)) this.stats = null;
+      } else if (type === "trend") {
+        const rows = await store.all(delta,args);
+        for (const row of rows) {
+          const target = base.rows[Number(row.bucket)];
+          for (const k of Object.keys(row)) if (k !== "bucket") target[k] += Number(row[k]);
+        }
+      } else if (type === "recent") {
+        const rows = await store.all(delta.replace("all_logs.*","all_logs.* EXCLUDE(raw_json)"),args);
+        base.rows = base.rows.concat(rows).sort((a,b) => binaryOrder(b.timestamp,a.timestamp) || binaryOrder(b.event_hash,a.event_hash)).slice(0,30);
+      } else if (type === "incidents") {
+        if (!await this.patchIncidents(store,plan,sql,params)) this.prefix = null;
+      } else {
+        for (const row of await store.all(delta,args)) {
+          const name = type === "rawTotal" ? "total" : row.value;
+          base.counts.set(name,(base.counts.get(name) ?? 0)+Number(row.count ?? row.total));
+        }
+      }
+    }
+    this.pending = null;
+    await store.connection.run("DROP TABLE annual_delta");
+  }
+
+  async patchIncidents(store,plan,sql,params) {
+    const {cut,closed} = this.prefix;
+    const {clusterLength,gapSeconds} = plan;
+    const cluster = sql.slice(0,clusterLength);
+    const counts = sql.slice(clusterLength);
+    // Slow successes in live_feed omit raw bodies. Normalize both sides
+    // before multiset subtraction. All other incident metadata is retained.
+    const projection = fields.replace("raw_json",
+      "CASE WHEN diagnostic_class='critical_slow' THEN '' ELSE raw_json END AS raw_json");
+
+    // A new event can join several old clusters. Select whole *new* clusters
+    // containing a delta, then replay them without the delta to find exactly
+    // which closed counts and open rows they replace. Expand if a cluster
+    // could extend beyond either edge of the local slice.
+    const sealed = `date_diff('second',
+      CAST(MAX(timestamp) OVER (PARTITION BY fingerprint,cluster_id) AS TIMESTAMP),
+      CAST(? AS TIMESTAMP)) > ${gapSeconds}`;
+    try {
+      const added = cluster.replace("FROM all_logs",
+        "FROM (SELECT * FROM annual_delta WHERE timestamp < ?) AS all_logs");
+      await store.connection.run(`CREATE OR REPLACE TEMP TABLE annual_touched AS
+        ${added} SELECT ${projection}, fingerprint FROM fingerprinted`, [cut,...params]);
+      const touched = await store.get("SELECT min(timestamp) AS lo, max(timestamp) AS hi FROM annual_touched");
+      if (!touched.lo) return true;
+      let complete = false;
+      for (const padding of [2, 6, 24]) {
+        const pad = (gapSeconds+1)*1000*padding;
+        const lo = Math.max(Date.parse(this.start),Date.parse(touched.lo)-pad);
+        const hi = Math.min(Date.parse(cut),Date.parse(touched.hi)+pad);
+        if (hi-lo > 24*HOUR) break;
+        const from = new Date(lo).toISOString(), to = new Date(hi).toISOString();
+        const source = this.source(store,from,to);
+        const clipped = cluster.replace("FROM all_logs",
+          `FROM (SELECT ${fields} FROM ${source} WHERE timestamp >= ? AND timestamp < ?) AS all_logs`)
+          .replace("FROM fingerprinted","FROM fingerprinted WHERE fingerprint IN (SELECT fingerprint FROM annual_touched)");
+        // Tied timestamps share one cluster. Remove only the actual new
+        // multiplicity below, even if other clients reported the same event.
+        await store.connection.run(`CREATE OR REPLACE TEMP TABLE annual_changed AS
+          ${clipped}, marked AS (
+            SELECT *, (fingerprint,timestamp) IN (SELECT (fingerprint,timestamp) FROM annual_touched) AS added
+            FROM clustered
+          ) SELECT *, ${sealed} AS sealed FROM marked
+            QUALIFY bool_or(added) OVER (PARTITION BY fingerprint,cluster_id)`,
+          [from,to,...params,cut]);
+        const span = await store.get("SELECT min(timestamp) AS lo, max(timestamp) AS hi FROM annual_changed");
+        if (span.lo && (lo === Date.parse(this.start) || Date.parse(span.lo)-lo > (gapSeconds+1)*1000) &&
+            (hi === Date.parse(cut) || hi-Date.parse(span.hi) > (gapSeconds+1)*1000)) {
+          complete = true;
+          break;
+        }
+      }
+      if (!complete) return false;
+      const old = cluster.replace("FROM all_logs",
+        `FROM (SELECT ${projection} FROM annual_changed EXCEPT ALL SELECT ${fields} FROM annual_touched) AS all_logs`);
+      await store.connection.run(`CREATE OR REPLACE TEMP TABLE annual_prior AS
+        ${old} SELECT *, ${sealed} AS sealed FROM clustered`, [...params,cut]);
+      const count = table => store.get(`WITH clustered AS (SELECT * FROM ${table} WHERE sealed) ${counts}`);
+      const before = await count("annual_prior");
+      const after = await count("annual_changed");
+      await store.connection.run(`CREATE OR REPLACE TEMP TABLE annual_open AS
+        (SELECT ${projection} FROM annual_open EXCEPT ALL
+         SELECT ${projection} FROM annual_prior WHERE NOT sealed)
+        UNION ALL SELECT ${projection} FROM annual_changed WHERE NOT sealed`);
+      for (const key of Object.keys(closed)) closed[key] += Number(after[key])-Number(before[key]);
+      return true;
+    } finally {
+      await store.connection.run("DROP TABLE IF EXISTS temp.annual_touched; DROP TABLE IF EXISTS temp.annual_changed; DROP TABLE IF EXISTS temp.annual_prior");
+    }
+  }
+
   stageCut(scope, previous) {
-    const cut = super.stageCut(scope);
-    // During handover, read through the previous interval while background
-    // jobs advance each prefix. Writes remain visible right up to scope.end.
-    if (!scope.prepareCut && previous?.cut < cut &&
-        Date.parse(scope.end) - Date.parse(previous.cut) <= 2 * interval) return previous.cut;
-    return cut;
+    if (scope.prepareCut) return scope.prepareCut;
+    const cut = Date.parse(boundary(scope.end)) - interval;
+    // For the first minute after rollover let background preparation catch
+    // up. A delayed tick cannot grow the foreground tail without bound.
+    if (previous?.cut && Date.parse(previous.cut) === cut - interval &&
+        Date.parse(scope.end) - cut <= interval + 60000) return previous.cut;
+    return new Date(Math.max(Date.parse(this.start),cut)).toISOString();
   }
 
   async recent(store, sql, params, scope) {

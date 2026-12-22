@@ -1081,7 +1081,7 @@ export class DuckLogStore {
   }
 
   async _discardAnnual() {
-    await this.connection.run("DELETE FROM log_store_meta WHERE key = 'annual_v1'; DROP TABLE IF EXISTS annual_saved_open; DROP TABLE IF EXISTS temp.annual_tail");
+    await this.connection.run("DELETE FROM log_store_meta WHERE key = 'annual_v1'; DROP TABLE IF EXISTS annual_saved_open; DROP TABLE IF EXISTS temp.annual_tail; DROP TABLE IF EXISTS temp.annual_delta");
   }
 
   async _annualOpen(table) {
@@ -1092,7 +1092,7 @@ export class DuckLogStore {
 
   async saveAnnual() {
     const year = this.year;
-    if (!this.persistent || !year?.stats || this.archivePublication || this.archiveCleanup ||
+    if (!this.persistent || !year?.stats || year.pending || this.archivePublication || this.archiveCleanup ||
         process.env.DASHBOARD_ANNUAL_PERSIST === "0") return false;
     const {start, stats, prefix, trend, diagnostics, rawTotal, responseTypes} = year;
     const cut = stats.cut;
@@ -1148,7 +1148,62 @@ export class DuckLogStore {
     }
   }
 
+  // The storage worker serializes this job with all ingestion, retention,
+  // preparation and archive changes. No network wait or lock spans requests.
+  async _repairAnnual(stages, filter) {
+    try {
+      await this.year.repair(this, stages, filter);
+      return true;
+    } catch (error) {
+      this.year = null;
+      if (process.env.DASHBOARD_PROFILE === "1") console.error("Annual repair fallback",error.code || "QUERY_ERROR");
+      return false;
+    }
+  }
+
+  async annualDashboard(start, end, exclusionFilter, stages, ranks, queuedAt, raw = false) {
+    const began = performance.now();
+    const results = {};
+    const repairing = this.year?.start === start && !!this.year.pending;
+    const repaired = repairing && await this._repairAnnual(stages,exclusionFilter);
+    const repairMs = repairing ? Math.round(performance.now() - began) : 0;
+    for (const [plan, sql, params] of stages) {
+      const type = plan.type;
+      const started = performance.now();
+      const method = type === "summary" || type === "rawTotal" ? "get" : "all";
+      const scope = {start, end, annual:true, snapshotPlan:{...plan,exclusionFilter}};
+      const result = raw ? await this[method](sql, params) : await this.dashboardRead(method, sql, params, scope);
+      if (type === "summary" && !result._liveRanks) {
+        // Overflow and disabled projections still use this same read point.
+        result._liveRanks = Number(result.total) ? await this.all(ranks, params) : [];
+      }
+      results[type] = {result, timing:{
+        executionMs:Math.round(performance.now()-started),
+        queueMs:type === "summary" ? Math.round(began-queuedAt) : 0,
+        repairMs:type === "summary" ? repairMs : 0, lateRepair:repaired, rawRetry:raw,
+        liveStage:raw ? "raw" : this.liveStage, annualRestored:!!this.year?.restored, cut:this.year?.stats?.cut,
+        archiveFilesBound:this.dashboardFilesBound, archiveFilesAvailable:this.archiveFiles.length,
+        snapshotFilesUsed:this.snapshotFilesUsed || 0
+      }};
+    }
+    const total = Number(results.summary.result.total);
+    if (results.trend.result.reduce((n,row) => n + Number(row.total), 0) !== total ||
+        (results.rawTotal && Number(results.rawTotal.result.total) < total)) {
+      this.year = null;
+      // Retry once against the source within this same serialized job.
+      if (!raw) return this.annualDashboard(start,end,exclusionFilter,stages,ranks,queuedAt,true);
+      throw new Error("Inconsistent annual statistics");
+    }
+    return results;
+  }
+
   async prepareAnnual(sql, params, scope) {
+    if (this.year?.pending && this.year.start === scope.start) {
+      // Use the current server plans even when no foreground reader arrived
+      // after a late commit. Never persist an uncorrected checkpoint.
+      if (!scope.repairStages) return false;
+      await this._repairAnnual(scope.repairStages, scope.snapshotPlan.exclusionFilter);
+    }
     // A foreground calculation may already have advanced this stage.
     const stage = scope.snapshotPlan.type;
     const field = {summary:"stats", incidents:"prefix", recent:"diagnostics"}[stage] ?? stage;
@@ -1164,6 +1219,7 @@ export class DuckLogStore {
     if (type === "summary" && this.year?.start !== scope.start) this.year = await this._loadAnnual(scope);
     const year = this.year;
     if (!year || year.start !== scope.start) return null;
+    if (year.pending) year.dropPending();
     try {
       if (type === "summary" && !preparing) await year.ensureTail(this, scope.end);
       if (type === "summary") return await year.readSummary(this, sql, params, scope, preparing);
@@ -1503,7 +1559,11 @@ export class DuckLogStore {
       await this.connection.run("COMMIT");
       const accepted = Number(acceptedRow?.total || 0);
       try {
-        this.year?.invalidateLate(affectedBuckets);
+        await this.year?.committed(this,affectedBuckets,accepted);
+      } catch {
+        this.year = null;
+      }
+      try {
         await this.liveWindow?.append(this, accepted, affectedBuckets);
       } catch {
         this.liveWindow = null;

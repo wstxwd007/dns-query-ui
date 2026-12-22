@@ -38,10 +38,24 @@ export class LogWorkerClient {
     });
   }
 
+  // Keep the result only on the object created for this HTTP request.
+  // The worker executes the entire batch before admitting another writer.
+  async annualStage(scope) {
+    const {batch, start, end, snapshotPlan} = scope;
+    if (!batch.results) {
+      batch.results = await this.call("annualDashboard", start, end, snapshotPlan.exclusionFilter,
+        batch.stages, batch.ranks, performance.now());
+    }
+    const stage = batch.results[snapshotPlan.type];
+    if (!stage) throw new Error("Missing annual dashboard stage");
+    return stage;
+  }
+
   async queryTimed(method, sql, params = [], scope = null) {
     if (method !== "get" && method !== "all" && method !== "behaviorAll") throw new Error("Only read queries can be profiled");
     if (method === "behaviorAll" && scope) throw new Error("Behavior read cannot change the Dashboard view");
     await this.ready;
+    if (scope?.batch) return this.annualStage(scope);
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject, timed: true });
@@ -62,6 +76,7 @@ export class LogWorkerClient {
       if (scope) throw new Error("Bounded read cannot change the Dashboard view");
       return this.boundedAll(sql, params, bounded);
     }
+    if (scope?.batch) return (await this.annualStage(scope)).result;
     return scope ? this.call("dashboardRead", "all", sql, params, scope) : this.call("all", sql, params);
   }
 
@@ -96,6 +111,7 @@ export class LogWorkerClient {
 
   async get(sql, params = [], scope = null) {
     await this.ready;
+    if (scope?.batch) return (await this.annualStage(scope)).result;
     return scope ? this.call("dashboardRead", "get", sql, params, scope) : this.call("get", sql, params);
   }
 
