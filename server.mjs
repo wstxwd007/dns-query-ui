@@ -1870,9 +1870,11 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     type: "ptr_nxdomain", severity: "info", count: ptrNxDomain,
     title: "PTR 反向解析未命中", hint: "内网 IP 没有 PTR 记录时很常见，通常不需要拦截或处理"
   });
+  const deviceTypes = clientDeviceTypes(database);
   const topClients = (await ranked("client_ip", "AND client_ip <> ''", { type: "topClients" })).map((item) => ({
     ...item,
-    note: String(noteForClient.get(item.value)?.note || "")
+    note: String(noteForClient.get(item.value)?.note || ""),
+    deviceType: deviceTypes[item.value] || "auto"
   }));
   return {
     range: {
@@ -3167,6 +3169,7 @@ async function diagnosticAnalysisData(database, logs, diagnostic, startInput, en
     topClients: topClientRows.map((row) => ({
       value: String(row.value || ""),
       note: String(noteForClient.get(row.value)?.note || ""),
+      deviceType: clientDeviceTypes(database)[row.value] || "auto",
       count: Number(row.count || 0),
       rate: total ? Number(row.count || 0) / total : 0,
       averageRtt: finiteNumber(row.average_rtt),
@@ -5510,7 +5513,8 @@ export function createAppServer(options = {}) {
         const responseTypeItems = mapFacetRows(responseTypeFacetRows);
 
         const displayRules=behaviorSettings(database).guardian.customRules;
-        const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomainWithAnswers(row.domain,row.answers,displayRules)}));
+        const logDeviceTypes=clientDeviceTypes(database);
+        const displayRows=rows.map(row=>({...row,clientDeviceType:logDeviceTypes[row.clientIp]||"auto",serviceDisplay:describeDomainWithAnswers(row.domain,row.answers,displayRules)}));
         const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
           ...(knowledgeAvailable() ? { knowledgeAvailable: true } : {}),

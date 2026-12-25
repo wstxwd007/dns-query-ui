@@ -1,5 +1,7 @@
 <script lang="ts">
   import ServiceLabel from "./ui/ServiceLabel.svelte";
+  import DeviceGlyph from "./DeviceGlyph.svelte";
+  import { inferredDeviceType } from "../lib/device-type-display";
   import UiMetric from "./ui/UiMetric.svelte";
   import DashboardPulse from "./DashboardPulse.svelte";
   import PageHeading from "./ui/PageHeading.svelte";
@@ -63,7 +65,7 @@
   let appliedRange = "";
   let appliedRefreshToken = -1;
   let trendScroller: HTMLDivElement | null = $state(null);
-  let trendVisible = $state(false);
+  let trendVisible = $state(true);
 
   const ranges = [["1h", "1 小时"], ["24h", "1 天"], ["7d", "1 周"], ["30d", "1 月"], ["1y", "1 年"], ["custom", "自定义"]];
   const customFromStorageKey = "dns-query-dashboard-custom-from";
@@ -634,7 +636,15 @@
                   title="查看对应 DNS 日志"
                 >
                   <b class="hotspot-position">{index + 1}</b>
-                  <span class="hotspot-item-label">{#if block.type!=="client"}<ServiceLabel descriptor={item.serviceDisplay} {privacy}/>{/if}{rankingLabel(block.type, item)}</span>
+                  <span class="hotspot-item-label">
+                    {#if block.type === "client"}
+                      <span class="hotspot-client-device-icon" title={inferredDeviceType({ deviceType: item.deviceType, note: item.note })}><DeviceGlyph kind={inferredDeviceType({ deviceType: item.deviceType, note: item.note })} /></span>
+                      <span class="hotspot-domain-text">{rankingLabel(block.type, item)}</span>
+                    {:else}
+                      <ServiceLabel descriptor={item.serviceDisplay} {privacy}/>
+                      <span class="hotspot-domain-text">{rankingLabel(block.type, item)}</span>
+                    {/if}
+                  </span>
                   <strong>{number(item.count)}<small>{rankingShare(block.type, Number(item.count)).toFixed(1)}%</small></strong>
                   <i class="hotspot-bar" aria-hidden="true"><em style={`width:${Math.min(100, Math.max(0, Number(item.count) / categoryMax * 100))}%`}></em></i>
                 </button>

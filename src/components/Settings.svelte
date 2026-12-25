@@ -968,7 +968,7 @@
             <div class="settings-card compact-settings-card behavior-settings-card collapsible-settings-card">
               <div class="subsection-heading with-action">
                 <div><h4>设备行为与儿童守护</h4><p>{behavior.enabled ? "行为分析已开启 · 页面支持 6 小时 / 24 小时 / 3 天 / 7 天" : "行为分析已关闭"} · 儿童守护{behavior.guardian.enabled ? "已开启" : "已关闭"}</p></div>
-                <button onclick={() => behaviorSettingsExpanded = !behaviorSettingsExpanded}>{behaviorSettingsExpanded ? "收起" : "编辑设置"}</button>
+                <button type="button" class="secondary-action-btn" onclick={() => behaviorSettingsExpanded = !behaviorSettingsExpanded}>{behaviorSettingsExpanded ? "收起" : "编辑设置"}</button>
               </div>
               {#if behaviorSettingsExpanded}
               <div class="collapsible-settings-body behavior-settings-editor">

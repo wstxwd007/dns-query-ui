@@ -26,7 +26,13 @@
   let logFilters: Record<string, unknown> = $state({});
   let logRequestKey = $state(0);
   let logSource = $state<"" | "dashboard" | "behavior" | "maintenance">("");
-  let dashboardRange = $state("24h");
+  const initialDashboardRange = (() => {
+    try {
+      const saved = typeof localStorage !== "undefined" ? localStorage.getItem("dns-query-dashboard-range") : null;
+      return saved && ["1h", "24h", "7d", "30d", "1y", "custom"].includes(saved) ? saved : "24h";
+    } catch { return "24h"; }
+  })();
+  let dashboardRange = $state(initialDashboardRange);
   let dashboardRangePickerOpen = $state(false);
   let dashboardRefreshToken = $state(0);
   let behaviorRefreshToken = $state(0);
@@ -42,7 +48,7 @@
   let drawerOpen = $state(false);
   let viewport = $state(initialViewport);
   let sidebarPreference = $state<boolean | null>(null);
-  const sidebarCollapsed = $derived(sidebarPreference ?? viewport.compactRail);
+  const sidebarCollapsed = $derived(viewport.stackedLogs ? true : (sidebarPreference ?? viewport.compactRail));
   let connection = $state("checking");
   let theme = $state<"system" | "light" | "dark">("system");
   let settingsDirty = $state(false);

@@ -85,7 +85,8 @@
 
   const percent = (value: unknown, digits = 1) => `${(Number(value || 0) * 100).toFixed(digits)}%`;
   const points = (value: unknown) => {
-    const amount = Number(value || 0) * 100;
+    const raw = Number(value || 0) * 100;
+    const amount = Math.abs(raw) < 0.05 ? 0 : raw;
     return `${amount > 0 ? "+" : ""}${amount.toFixed(1)}pp`;
   };
   const ratio = (value: unknown) => Number(value || 0) > 0 ? `${Number(value).toFixed(1)}×` : "—";
@@ -394,7 +395,7 @@
             <button class="behavior-row" class:guardian-attention={item.guardian.attention} class:selected={selected?.clientIp === item.clientIp} aria-selected={selected?.clientIp === item.clientIp} onclick={(event) => openDetail(item, event.currentTarget)} role="row">
               <span class="behavior-client"><span class="behavior-client-device-icon" title={inferredDeviceType(item)}><DeviceGlyph kind={inferredDeviceType(item)} /></span><span class="behavior-client-identity"><strong>{clientLabel(item, privacy)}</strong><small>{item.guardianEnabled ? item.guardian.attention ? "儿童守护 · 有关注项" : "儿童守护 · 未见关注项" : mainServices(item) ? privacy ? "主要服务：已隐藏" : `主要：${mainServices(item)}` : `${number(item.current.total)} 次查询`}</small></span></span>
               <span><i class={`behavior-status ${statusMeta[item.status].tone}`}>{statusMeta[item.status].label}</i><small>{item.score === null ? "样本不足" : `偏移 ${item.score}`}</small></span>
-              <span><strong>{ratio(item.changes.volumeRatio)}</strong><small>历史可比日均 {number(item.baseline.dailyActualQueries)}</small></span>
+              <span><strong>{ratio(item.changes.volumeRatio)}</strong><small>历史可比日均 {number(Math.round(Number(item.baseline.dailyActualQueries || 0) * 10) / 10)}</small></span>
               <span><strong>{percent(behaviorNewDomainRate(item))}</strong><small>实际新 / 实际唯一 {number(behaviorNewDomainNumerator(item))} / {number(behaviorNewDomainDenominator(item))}</small></span>
               <span><strong class:attention={item.changes.failureDelta >= .01}>{points(item.changes.failureDelta)}</strong><small>当前 {percent(item.current.failureRate)}</small></span>
               <span><strong class:attention={item.changes.nxDomainDelta >= .03}>{points(item.changes.nxDomainDelta)}</strong><small>当前 {percent(item.current.nxDomainRate)}</small></span>
