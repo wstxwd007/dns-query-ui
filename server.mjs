@@ -1496,6 +1496,7 @@ function summarySql(exclusionFilter) {
       COALESCE(SUM(CASE WHEN response_type = 'Recursive' THEN 1 ELSE 0 END), 0) AS recursive_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Cached' THEN 1 ELSE 0 END), 0) AS cached_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Forwarded' THEN 1 ELSE 0 END), 0) AS forwarded_queries,
+      COALESCE(SUM(CASE WHEN response_type = 'Authoritative' THEN 1 ELSE 0 END), 0) AS authoritative_queries,
       COUNT(DISTINCT CASE
         WHEN response_type = 'Recursive' AND rcode = 'ServerFailure'
         THEN lower(qname) || '|' || qtype || '|' || timestamp
@@ -1578,7 +1579,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   } : null;
   const profile = process.env.DASHBOARD_PROFILE === "1";
   const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
-    const scope = { start: scopeStart, end, live24h: key === "24h", annual: key === "1y", batch,
+    const scope = { start: scopeStart, end, live1h: key === "1h", live24h: key === "24h", annual: key === "1y", batch,
       ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
         where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
       } } } : {}) };
@@ -1638,9 +1639,9 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     };
   });
 
-  // For the live 24-hour window scan the same filtered rows once. Keep
+  // For live 1h/24h windows scan the same filtered rows once. Keep
   // the per-entity archive projections for longer and custom ranges.
-  const liveRanks = summary._liveRanks ?? (key === "24h" && Number(summary.total) > 0
+  const liveRanks = summary._liveRanks ?? ((key === "1h" || key === "24h") && Number(summary.total) > 0
     ? await read.all(liveRanksSql(exclusionFilter), statisticalParams, start, { type: "liveRanks" }) : null);
   const ranked = async (select, where = "", snapshotPlan = null) => (liveRanks
     ? liveRanks.filter(row => row.kind === snapshotPlan.type) : await read.all(`
@@ -1661,11 +1662,13 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   // Only skip GROUP BY when the disjoint summary counts cover every row.
   const knownTypes = [
     ["Blocked", summary.blocked], ["Cached", summary.cached_queries],
-    ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries]
-  ].map(([value, count]) => ({ value, count: Number(count) }));
+    ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries],
+    ["Authoritative", summary.authoritative_queries]
+  ].map(([value, count]) => ({ value, count: Number(count || 0) }));
   const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
   const responseTypes = complete
-    ? knownTypes.filter(row => row.count > 0).sort((a, b) => b.count - a.count)
+    ? knownTypes.filter(row => row.count > 0)
+      .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
     : (await read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }))
       .map(row => ({ value: row.value, count: Number(row.count || 0) }))
       // DuckDB's parallel GROUP BY can return tied types in either order.
@@ -2926,6 +2929,7 @@ async function homepageMetricsData(database, logs, now = new Date()) {
       COALESCE(SUM(CASE WHEN response_type = 'Recursive' THEN 1 ELSE 0 END), 0) AS recursive_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Cached' THEN 1 ELSE 0 END), 0) AS cached_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Forwarded' THEN 1 ELSE 0 END), 0) AS forwarded_queries,
+      COALESCE(SUM(CASE WHEN response_type = 'Authoritative' THEN 1 ELSE 0 END), 0) AS authoritative_queries,
       AVG(response_rtt) AS average_rtt
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
@@ -3662,6 +3666,10 @@ export function createAppServer(options = {}) {
     if (storage.total >= 1000000 && options.annualPreparation !== false &&
         options.dashboardPreparation !== false && logDatabasePath !== ":memory:" &&
         process.env.DASHBOARD_PREPARE !== "0") {
+      // Immediately attempt lightweight checkpoint restoration on startup so
+      // restarts serve the first annual read without waiting for the timer.
+      const { startDate, endDate } = dashboardWindow("1y");
+      void logs.call("restoreAnnual", startDate.toISOString(), endDate.toISOString()).catch(() => false);
       const scheduleYear = () => {
         if (stoppingStorage) return;
         if (maintenanceState.status === "running" || maintenanceState.status === "scheduled" || dashboardReaders) {
@@ -3677,7 +3685,7 @@ export function createAppServer(options = {}) {
           annualTimer.unref();
         });
       };
-      annualTimer = setTimeout(scheduleYear, 30000);
+      annualTimer = setTimeout(scheduleYear, 3000);
       annualTimer.unref();
     }
     operationalLog(`存储已就绪：${Number(storage.total || 0)} 条日志`);

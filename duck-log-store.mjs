@@ -930,29 +930,47 @@ export class DuckLogStore {
         ON e.archive_day = g.archive_day AND e.bucket_start = g.bucket_start
       WHERE g.archive_day IN (${daySql}) AND g.bucket_start >= ? AND g.bucket_start < ?`, [cut.fullStart, cut.fullEnd]) || {};
 
-    const countEntities = async ({ entityType, measure = "total", rawValue, rawCondition }) => {
-      const row = await this.get(`SELECT COUNT(DISTINCT value) AS count FROM (
-        SELECT ${rawValue} AS value FROM dashboard_snapshot_raw
-        WHERE timestamp >= ? AND timestamp < ? AND (${exclusionFilter.where}) AND ${rawCondition}
+    const entityRows = await this.all(`WITH raw_filtered AS (
+        SELECT client_ip, qname, qtype, timestamp, response_type, rcode, response_rtt
+        FROM dashboard_snapshot_raw
+        WHERE timestamp >= ? AND timestamp < ? AND (${exclusionFilter.where})
+      ), raw_entities AS (
+        SELECT 'client' AS kind, client_ip AS value FROM raw_filtered WHERE client_ip <> ''
         UNION ALL
-        SELECT value FROM (
-          SELECT g.value, SUM(g.${measure} - COALESCE(e.${measure}, 0)) AS included_count
-          FROM archive_dashboard_entity_5m g LEFT JOIN archive_dashboard_entity_excluded_5m e
-            ON e.archive_day = g.archive_day AND e.bucket_start = g.bucket_start
-              AND e.entity_type = g.entity_type AND e.value = g.value
-          WHERE g.archive_day IN (${daySql}) AND g.bucket_start >= ? AND g.bucket_start < ?
-            AND g.entity_type = ${sqlString(entityType)}
-          GROUP BY g.value HAVING SUM(g.${measure} - COALESCE(e.${measure}, 0)) > 0
-        ) cached_values
-      ) values_union`, [scope.start, scope.end, ...exclusionFilter.params, cut.fullStart, cut.fullEnd]);
-      return Number(row?.count || 0);
-    };
-    const clients = await countEntities({ entityType: "client", rawValue: "client_ip", rawCondition: "client_ip <> ''" });
-    const domains = await countEntities({ entityType: "domain", rawValue: "qname", rawCondition: "qname <> ''" });
-    const slowClients = await countEntities({ entityType: "client", measure: "slow", rawValue: "client_ip",
-      rawCondition: "client_ip <> '' AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500" });
-    const failureIncidents = await countEntities({ entityType: "failure_incident", rawValue: "lower(qname) || '|' || qtype || '|' || timestamp",
-      rawCondition: "response_type = 'Recursive' AND rcode = 'ServerFailure'" });
+        SELECT 'domain' AS kind, qname AS value FROM raw_filtered WHERE qname <> ''
+        UNION ALL
+        SELECT 'slow_client' AS kind, client_ip AS value FROM raw_filtered
+          WHERE client_ip <> '' AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+        UNION ALL
+        SELECT 'failure_incident' AS kind, lower(qname) || '|' || qtype || '|' || timestamp AS value FROM raw_filtered
+          WHERE response_type = 'Recursive' AND rcode = 'ServerFailure'
+      ), cached_agg AS (
+        SELECT g.entity_type, g.value,
+          SUM(g.total - COALESCE(e.total, 0)) AS total_n,
+          SUM(g.slow - COALESCE(e.slow, 0)) AS slow_n
+        FROM archive_dashboard_entity_5m g LEFT JOIN archive_dashboard_entity_excluded_5m e
+          ON e.archive_day = g.archive_day AND e.bucket_start = g.bucket_start
+            AND e.entity_type = g.entity_type AND e.value = g.value
+        WHERE g.archive_day IN (${daySql}) AND g.bucket_start >= ? AND g.bucket_start < ?
+          AND g.entity_type IN ('client', 'domain', 'failure_incident')
+        GROUP BY g.entity_type, g.value
+        HAVING SUM(g.total - COALESCE(e.total, 0)) > 0 OR SUM(g.slow - COALESCE(e.slow, 0)) > 0
+      ), cached_entities AS (
+        SELECT entity_type AS kind, value FROM cached_agg WHERE total_n > 0
+        UNION ALL
+        SELECT 'slow_client' AS kind, value FROM cached_agg WHERE entity_type = 'client' AND slow_n > 0
+      ), combined AS (
+        SELECT kind, value FROM raw_entities
+        UNION ALL
+        SELECT kind, value FROM cached_entities
+      )
+      SELECT kind, COUNT(DISTINCT value) AS count FROM combined GROUP BY kind`,
+      [scope.start, scope.end, ...exclusionFilter.params, cut.fullStart, cut.fullEnd]);
+    const entityCounts = new Map(entityRows.map((row) => [row.kind, Number(row.count || 0)]));
+    const clients = entityCounts.get("client") || 0;
+    const domains = entityCounts.get("domain") || 0;
+    const slowClients = entityCounts.get("slow_client") || 0;
+    const failureIncidents = entityCounts.get("failure_incident") || 0;
 
     const merged = { ...raw };
     const additive = ["total", "blocked", "no_error", "original_failure_queries", "cached_failure_responses",
@@ -1021,7 +1039,11 @@ export class DuckLogStore {
   preferLiveDuringCleanup(scope) {
     if (scope?.annual && this.year?.start === scope.start) return true;
     const window = this.liveWindow;
-    if (!scope?.live24h || !window || window.disabled || !this.liveEligible(scope)) return false;
+    if (!window || window.disabled || !this.liveEligible(scope)) return false;
+    if (scope?.live1h) {
+      return scope.snapshotPlan?.type !== "recent" && scope.start >= window.start && scope.end <= window.limit;
+    }
+    if (!scope?.live24h) return false;
     if (scope.snapshotPlan?.type === "recent") {
       return scope.start >= window.start && scope.end <= window.limit &&
         Date.parse(scope.end) - Date.parse(scope.start) === 60000;
@@ -1197,6 +1219,17 @@ export class DuckLogStore {
     return results;
   }
 
+  async restoreAnnual(start, end) {
+    if (process.env.DASHBOARD_INCREMENTAL === "0" || process.env.DASHBOARD_ANNUAL === "0") return false;
+    if (this.year?.start === start && this.year.stats) return true;
+    const loaded = await this._loadAnnual({ start, end });
+    if (loaded.restored) {
+      this.year = loaded;
+      return true;
+    }
+    return false;
+  }
+
   async prepareAnnual(sql, params, scope) {
     if (this.year?.pending && this.year.start === scope.start) {
       // Use the current server plans even when no foreground reader arrived
@@ -1279,6 +1312,20 @@ export class DuckLogStore {
         this.dashboardFilesBound = 0;
         this.liveStage = "annual";
         return result;
+      }
+    }
+    if (scope?.live1h && plan && plan.type !== "recent" && this.liveEligible(scope)) {
+      const window = this.liveWindow;
+      if (window && !window.disabled && scope.start >= window.start && scope.end <= window.limit) {
+        try {
+          this.snapshotFilesUsed = this.dashboardFilesBound = 0;
+          this.liveStage = "projection";
+          return await this[method](sql.replace(/\ball_logs\b/g, "live_feed"), params);
+        } catch (error) {
+          this.liveWindow = null;
+          this.liveStage = "fallback";
+          if (process.env.DASHBOARD_PROFILE === "1") console.error("Dashboard 1h projection fallback", error.code || "QUERY_ERROR");
+        }
       }
     }
     if ((scope?.live24h || (scope?.annual && plan?.type === "recent")) && plan && this.liveEligible(scope)) {

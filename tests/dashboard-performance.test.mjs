@@ -208,11 +208,16 @@ test("Dashboard uses summary counts only for complete coverage and shares storag
   assert.deepEqual(first.responseTypes, [{ value: "Recursive", count: 1 }]);
   assert.deepEqual(first.topBlocked, []);
   for (const plan of ["responseTypes", "slowPeak", "topBlocked"]) assert.ok(!plans.includes(plan), plan);
-  await ingest([entry(at, "other.test", "Authoritative"), entry(at, "blocked.test", "Blocked")]);
-  const next = await read("dashboard?range=24h");
-  assert.ok(plans.includes("responseTypes"));
-  assert.ok(next.responseTypes.some(row => row.value === "Authoritative" && row.count === 1));
-  assert.equal(next.topBlocked[0].value, "blocked.test");
+  assert.ok(plans.includes("liveRanks"), "1h should use consolidated liveRanks scan");
+  await ingest([entry(at, "auth.test", "Authoritative"), entry(at, "blocked.test", "Blocked")]);
+  const auth = await read("dashboard?range=24h");
+  assert.ok(!plans.includes("responseTypes"), "Authoritative is covered by summary without extra GROUP BY");
+  assert.ok(auth.responseTypes.some(row => row.value === "Authoritative" && row.count === 1));
+  assert.equal(auth.topBlocked[0].value, "blocked.test");
+  await ingest([entry(at, "other.test", "CustomType")]);
+  const next = await read("dashboard?range=7d");
+  assert.ok(plans.includes("responseTypes"), "unknown response types fall back to GROUP BY");
+  assert.ok(next.responseTypes.some(row => row.value === "CustomType" && row.count === 1));
 });
 
 test("24h grouped rankings, exclusions and latest tied slow minute match independent reads", async t => {
@@ -607,8 +612,10 @@ test("annual checkpoint restores sealed stages, rejects damaged and late data an
   assert.equal(first.summary.total,40);
   assert.equal(await store.saveAnnual(),true);
   await reopen();
-  assert.deepEqual(await run(),first);
-  assert.equal(store.year.restored,true);
+  assert.equal(await store.restoreAnnual(plans[0][3].start, plans[0][3].end), true);
+  assert.equal(store.year.restored, true);
+  assert.deepEqual(await run(), first);
+  assert.equal(store.year.restored, true);
   await store.ingest([row(41,43),row(41,43)]);
   assert.equal(store.year.tail.complete,false);
   assert.equal((await store.get("SELECT count(*) AS n FROM annual_tail")).n,41);
@@ -640,4 +647,36 @@ test("annual checkpoint restores sealed stages, rejects damaged and late data an
   await store.clearAll();
   assert.equal(await store.get("SELECT value FROM log_store_meta WHERE key='annual_v1'"),null);
   assert.equal((await run()).summary.total,0);
+});
+
+test("1h range reuses live_feed projection when liveWindow covers it and matches raw reads", async t => {
+  const { app, base, ingest } = await fixture(t);
+  const now = Date.now();
+  const rows = [
+    entry(new Date(now - 20 * 60000).toISOString(), "alpha.test", "Recursive"),
+    entry(new Date(now - 10 * 60000).toISOString(), "beta.test", "Authoritative"),
+    entry(new Date(now - 5 * 60000).toISOString(), "ads.test", "Blocked"),
+    { ...entry(new Date(now - 2 * 60000).toISOString(), "slow.test", "Recursive"), responseRtt: 650 }
+  ];
+  await ingest(rows);
+  // Warm 24h liveWindow so live_feed is populated.
+  const res24 = await fetch(base + "/api/dashboard?range=24h");
+  assert.equal(res24.status, 200);
+  const res1h = await fetch(base + "/api/dashboard?range=1h");
+  assert.equal(res1h.status, 200);
+  const data1h = await res1h.json();
+  assert.equal(data1h.summary.total, 4);
+  assert.equal(data1h.summary.blocked, 1);
+  assert.ok(data1h.responseTypes.some(r => r.value === "Authoritative" && r.count === 1));
+  assert.equal(data1h.topBlocked[0].value, "ads.test");
+  // Compare against raw path with DASHBOARD_INCREMENTAL=0.
+  process.env.DASHBOARD_INCREMENTAL = "0";
+  t.after(() => { delete process.env.DASHBOARD_INCREMENTAL; });
+  const raw1h = await (await fetch(base + "/api/dashboard?range=1h&refresh=1")).json();
+  assert.equal(raw1h.summary.total, data1h.summary.total);
+  assert.deepEqual(raw1h.responseTypes, data1h.responseTypes);
+  assert.deepEqual(raw1h.topClients, data1h.topClients);
+  assert.deepEqual(raw1h.topDomains, data1h.topDomains);
+  assert.deepEqual(raw1h.topBlocked, data1h.topBlocked);
+  assert.deepEqual(raw1h.slowInsight, data1h.slowInsight);
 });
