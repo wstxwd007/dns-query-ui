@@ -47,3 +47,11 @@ test("describeDomainWithAnswers infers protocol infrastructure and CNAME targets
   assert.equal(neutral.known, false);
   assert.equal(neutral.source, "unknown");
 });
+
+test("createDqiManager.lookupDomains returns empty map safely when disabled", async () => {
+  const { createDqiManager } = await import("../dqi-manager.mjs");
+  const mgr = createDqiManager({ paths: [] });
+  const hits = await mgr.lookupDomains(["example.com", "unknown.test"]);
+  assert.equal(hits.size, 0);
+  await mgr.close();
+});

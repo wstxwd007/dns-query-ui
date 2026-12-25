@@ -1,5 +1,5 @@
 import {validateReleaseAssets} from './release-assets.mjs';
-import {describeDomain, describeDomainWithAnswers} from './domain-intelligence.mjs';
+import {describeDomain, describeDomainWithAnswers, DOMAIN_CATEGORY_LABELS} from './domain-intelligence.mjs';
 import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
 import http from "node:http";
@@ -4776,8 +4776,42 @@ export function createAppServer(options = {}) {
           durationMs: Math.round(performance.now() - started)
         }));
         const displayRules=behaviorSettings(database).guardian.customRules;
-        const decorate=items=>(items||[]).map(item=>({...item,serviceDisplay:describeDomain(item.value,displayRules)}));
-        sendJson(response, 200, {...dashboardResult.value,topDomains:decorate(dashboardResult.value.topDomains),topBlocked:decorate(dashboardResult.value.topBlocked)});
+        const decorateRaw=items=>(items||[]).map(item=>({...item,serviceDisplay:describeDomain(item.value,displayRules)}));
+        const topDomainsDecorated=decorateRaw(dashboardResult.value.topDomains);
+        const topBlockedDecorated=decorateRaw(dashboardResult.value.topBlocked);
+        const unknownTop=[...topDomainsDecorated,...topBlockedDecorated]
+          .filter(item=>!item.serviceDisplay?.known && item.value)
+          .map(item=>item.value);
+        if (unknownTop.length && dqiManager.status().enabled) {
+          const dqiHits=await dqiManager.lookupDomains(unknownTop);
+          if (dqiHits.size) {
+            const applyDqi=items=>items.map(item=>{
+              if (item.serviceDisplay?.known) return item;
+              const hit=dqiHits.get(String(item.value||"").trim().toLowerCase().replace(/^\.+|\.+$/g,""));
+              if (!hit?.primary_service) return item;
+              const rawCat=String(hit.primary_category||"").trim().toLowerCase();
+              const cat=Object.hasOwn(DOMAIN_CATEGORY_LABELS, rawCat) ? rawCat : "general";
+              return {
+                ...item,
+                serviceDisplay:{
+                  ...item.serviceDisplay,
+                  serviceId:`dqi:${hit.primary_service}`,
+                  service:hit.primary_service,
+                  vendor:hit.primary_provider||hit.primary_service,
+                  category:cat,
+                  categoryLabel:DOMAIN_CATEGORY_LABELS[cat]||"常规服务",
+                  known:true,
+                  source:"dqi",
+                  confidence:"inferred",
+                  categorySource:"dqi"
+                }
+              };
+            });
+            sendJson(response, 200, {...dashboardResult.value,topDomains:applyDqi(topDomainsDecorated),topBlocked:applyDqi(topBlockedDecorated)});
+            return;
+          }
+        }
+        sendJson(response, 200, {...dashboardResult.value,topDomains:topDomainsDecorated,topBlocked:topBlockedDecorated});
         return;
       }
 

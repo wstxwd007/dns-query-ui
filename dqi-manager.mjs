@@ -145,6 +145,40 @@ export function createDqiManager({paths,storageRoot,sources={},eligible=false,gi
       })().catch(async e=>{const code=safeCode(e.code);if(!['DQI_BUSY','DQI_STATE_CHANGED'].includes(code)){lastError=code;void stop(code);}return {...payload,dqiOverlay:{enabled:true,status:'unavailable',reasonCode:code,enrichedDomains:0}};});
       overlayCache.set(payload,{key,value});return value;
     },
+    async lookupDomains(domains=[]){
+      expire();
+      if(!enabled||!active||!Array.isArray(domains)||!domains.length)return new Map();
+      const identity=active.classificationId,day=new Date().toISOString().slice(0,10);
+      const unique=[];
+      const seen=new Set();
+      for(const raw of domains){
+        const normalized=normalizeDqiDomain(raw);
+        if(!normalized||seen.has(normalized))continue;
+        seen.add(normalized);
+        unique.push(normalized);
+        if(unique.length>=50)break;
+      }
+      if(!unique.length)return new Map();
+      const key=identity+'|lookup|'+day;
+      const missing=[];
+      for(const name of unique){if(!cache.has(name+'|'+key))missing.push(name);}
+      try{
+        if(missing.length){
+          const batch=await call('match',[missing,day]);
+          if(identity!==active?.classificationId||!enabled)return new Map();
+          for(let i=0;i<missing.length;i++){
+            cache.set(missing[i]+'|'+key,batch[i]);
+            if(cache.size>10000)cache.delete(cache.keys().next().value);
+          }
+        }
+        const hits=new Map();
+        for(const name of unique){
+          const hit=cache.get(name+'|'+key);
+          if(hit&&hit.status==='resolved'&&hit.primary_service)hits.set(name,hit);
+        }
+        return hits;
+      }catch{return new Map();}
+    },
     async evidence(domain){
       expire();
       if(!enabled||!active)throw error('DQI_NOT_ACTIVE');
