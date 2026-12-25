@@ -5,6 +5,7 @@
 
   let unified:any=$state(null), unifiedRemote:any=$state(null), legacy:any=$state(null);
   let unifiedError=$state(""), unifiedChecking=$state(false), unifiedSyncing=$state(false), refreshing=$state(false);
+  let checkFailed = $state(false);
   const githubIndexUrl="https://github.com/wstxwd007/dns-query-intelligence/releases/tag/dqi-publisher-channel";
   const isoTime=(v:string|undefined|null)=>v?localTime(v):"未记录";
   async function refreshUnified(){
@@ -14,11 +15,23 @@
     finally{refreshing=false;}
   }
   async function refreshLegacy(){try{legacy=await apiWithTimeout<any>("/api/dqi/status",undefined,4000);}catch{}}
+  let checkRequest = 0;
   async function checkUnified(){
-    unifiedChecking=true;unifiedError="";
-    try{unifiedRemote=await apiWithTimeout<any>("/api/dqi/unified/remote-check",undefined,30000);}
-    catch(e:any){unifiedError=e?.message||"远端 Release 检测失败";}
-    finally{unifiedChecking=false;}
+    const request = ++checkRequest;
+    unifiedChecking = true;
+    unifiedError = "";
+    checkFailed = false;
+    unifiedRemote = null;
+    try {
+      const remote = await apiWithTimeout<any>("/api/dqi/unified/remote-check", undefined, 30000);
+      if (request === checkRequest) unifiedRemote = remote;
+    } catch (e:any) {
+      if (request !== checkRequest) return;
+      checkFailed = true;
+      unifiedError = e?.message || "远端 Release 检测失败";
+    } finally {
+      if (request === checkRequest) unifiedChecking = false;
+    }
   }
   async function syncUnified(){
     unifiedSyncing=true;unifiedError="";
@@ -53,8 +66,26 @@
       <button type="button" class="primary" onclick={syncUnified} disabled={unifiedSyncing||!unified?.manualSyncAvailable}>{unifiedSyncing ? "下载验证中…" : "下载 / 更新统一库"}</button>
       <button type="button" onclick={refreshUnified} disabled={refreshing}>{refreshing ? "刷新中…" : "刷新状态"}</button>
     </div>
-    {#if unifiedRemote}
-      <div class="dqi-online-result" role="status"><strong>在线版本 {unifiedRemote.releaseTag}</strong><span>发布时间 {isoTime(unifiedRemote.createdAt)} · {unifiedRemote.downloaded ? (unifiedRemote.pointerRefreshNeeded ? "数据库未变，仅需刷新签名" : "签名及数据库均未变") : "检测到可下载版本"}</span></div>
+    {#if unifiedChecking || checkFailed || (unifiedRemote && !unifiedSyncing)}
+      <div class="dqi-online-result" role="status" aria-atomic="true">
+        {#if unifiedChecking}
+          <strong>检查中 · 正在获取远端版本…</strong>
+        {:else if checkFailed}
+          <strong class="failed">检查失败</strong>
+        {:else if unifiedRemote.downloaded}
+          <strong class="current">已是最新 · {unifiedRemote.releaseTag}</strong>
+          <span>{unifiedRemote.pointerRefreshNeeded ? "数据库未变，仅需刷新签名" : "签名及数据库均未变"}</span>
+        {:else if !unified?.manualSyncAvailable || !unified?.configured}
+          <strong class="blocked">发现新版本 · 暂不可安装</strong>
+          <span>{unifiedRemote.releaseTag}</span>
+        {:else}
+          <strong class="available">发现新版本 · {unifiedRemote.releaseTag}</strong>
+          <b>可通过“下载 / 更新统一库”安装</b>
+        {/if}
+        {#if unifiedRemote && !unifiedChecking && !checkFailed}
+          <span>发布时间 {isoTime(unifiedRemote.createdAt)}</span>
+        {/if}
+      </div>
     {/if}
     {#if unified?.lastOnlineSuccess}
       <p class="dqi-neutral">本地版本：<code>{unified.lastOnlineSuccess.releaseTag}</code> · 最后成功 {isoTime(unified.lastOnlineSuccess.at)} · 下次自动检测 {isoTime(unified?.nextCheckAt)}</p>
@@ -79,3 +110,19 @@
   {#if legacy?.github?.databaseLoaded}<details class="dqi-timeline"><summary>旧 DQI 已加载（离线缓存）</summary><p>上次在线成功 {isoTime(legacy.github.lastOnlineSuccess?.at)}</p>{#if legacy.github.lastAttempt?.status==='failed'}<p>网络连接 · {legacy.github.lastAttempt.errorCode}</p><p>{legacy.github.lastAttempt.stage==='tls' ? '核对 NAS 时间和 CA 信任链' : '核对出站网络、代理和防火墙'}</p>{/if}<p>未签名候选只读回退</p></details>{/if}
   <details class="dqi-policy-disclosure"><summary>数据来源与安全边界</summary><p>V2Fly 服务域名（经当前映射和质量审核）与本地审核过来源的 OAF App 元信息融合发布；外部 DPI 特征不能直接当作 DNS 请求证据。</p><p>发布者签名状态与分类审核分开验证；签名不代表分类准确或获得儿童守护授权，候选 App 规则不参与儿童守护或自动风险评分。GitHub Release 的版本、哈希、双库结构和 DNS 核心语义必须全部验证，失败时保留上一版。</p></details>
 </section>
+
+<style>
+  .dqi-online-result {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    border-inline-start: 4px solid var(--tone, var(--primary));
+    overflow-wrap: anywhere;
+  }
+  .dqi-online-result:has(.current) { --tone: var(--status-healthy); background: var(--status-healthy-soft); }
+  .dqi-online-result:has(.blocked) { --tone: var(--status-warning); background: var(--amber-soft); }
+  .dqi-online-result:has(.failed) { --tone: var(--status-critical); background: var(--red-soft); }
+  .dqi-online-result:has(.available) { background: var(--primary-soft); }
+  .dqi-online-result strong { color: color-mix(in srgb, var(--tone, var(--primary)) 55%, var(--text)); }
+  .dqi-online-result .available { font-size: 15px; }
+</style>

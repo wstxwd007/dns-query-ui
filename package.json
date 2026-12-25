@@ -1,9 +1,9 @@
 {
   "name": "dns-query-ui",
-  "version": "4.11.28",
+  "version": "4.11.35",
   "private": true,
   "type": "module",
-  "description": "Technitium DNS 中文查询台 v4.11.28（发布者验签、动态图标与守护可读性；正式验收待完成）",
+  "description": "Technitium DNS 中文查询台 v4.11.35（性能与稳定性专项优化；正式验收待完成）",
   "scripts": {
     "build": "vite build",
     "start": "node server.mjs",

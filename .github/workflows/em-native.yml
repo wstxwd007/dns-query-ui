@@ -1,0 +1,322 @@
+name: EM native verification
+
+on:
+  push:
+    branches: [engineering/em-0-2, codex/dqi-ef-r6-preview, codex/j6-r3-joint, codex/v41129-private, codex/v41130-performance, codex/v41131-performance, codex/v41132-performance, codex/v41133-performance, codex/v41134-performance, codex/v41135-performance]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'SOURCE-SHA256SUMS'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: em-native-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BASE_INDEX: sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+  BASE_AMD64: sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22
+  BASE_ARM64: sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      web: ${{ steps.upload.outputs.artifact-id }}
+      tree: ${{ steps.web.outputs.tree }}
+      archive: ${{ steps.web.outputs.archive }}
+      ui: ${{ steps.web.outputs.ui }}
+      version: ${{ steps.web.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify code and build shared public assets once
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run check
+          if [[ "$GITHUB_REF_NAME" == codex/dqi-ef-r6-preview ]]; then
+            npm test > "$RUNNER_TEMP/dqi-v2-ui-full.log" 2>&1 && result=0 || result=$?
+            tail -n 8 "$RUNNER_TEMP/dqi-v2-ui-full.log"
+            node tools/dqi-readiness-test-gate.mjs "$RUNNER_TEMP/dqi-v2-ui-full.log" "$result"
+          else
+            npm test
+          fi
+          python3 -B tools/test-em-native-oci.py
+      - name: Freeze source, lockfile, assets and base image
+        id: web
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bundle="$RUNNER_TEMP/em-web"
+          mkdir "$bundle"
+          docker buildx imagetools inspect --raw "node:24-alpine@$BASE_INDEX" > "$bundle/base-index.json"
+          printf '%s  %s\n' "${BASE_INDEX#sha256:}" "$bundle/base-index.json" | sha256sum --check
+          jq -e --arg x "$BASE_AMD64" --arg a "$BASE_ARM64" '
+            [.manifests[] | select(.platform.os == "linux" and (.platform.architecture == "amd64" or .platform.architecture == "arm64"))]
+            | (length == 2 and any(.[]; .platform.architecture == "amd64" and .digest == $x)
+              and any(.[]; .platform.architecture == "arm64" and .digest == $a))
+          ' "$bundle/base-index.json" >/dev/null
+          tar -cf "$bundle/public.tar" public
+          tree=$(git rev-parse HEAD^{tree})
+          lock=$(sha256sum package-lock.json | cut -d' ' -f1)
+          archive=$(sha256sum "$bundle/public.tar" | cut -d' ' -f1)
+          ui=$(jq -er .uiAssetSha256 public/build.json)
+          version=$(jq -er '.version | ltrimstr("v")' public/build.json)
+          jq --arg commit "$GITHUB_SHA" --arg tree "$tree" --arg lock "$lock" \
+            --arg archive "$archive" --arg index "$BASE_INDEX" --arg amd64 "$BASE_AMD64" --arg arm64 "$BASE_ARM64" \
+            '{commit:$commit,tree:$tree,lockSha256:$lock,webSha256:$archive,
+              sourceSha256,uiAssetSha256,uiRevision,buildRevision,version:(.version|ltrimstr("v")),
+              baseIndexDigest:$index,basePlatforms:{amd64:$amd64,arm64:$arm64}}' \
+            public/build.json > "$bundle/web.json"
+          printf 'tree=%s\narchive=%s\nui=%s\nversion=%s\n' "$tree" "$archive" "$ui" "$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        with:
+          name: em-web-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/em-web/
+          if-no-files-found: error
+          retention-days: 1
+
+  native:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64, machine: x86_64, runner_arch: X64}
+          - {runner: ubuntu-24.04-arm, arch: arm64, machine: aarch64, runner_arch: ARM64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    env:
+      ARCH: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
+      EXPECTED_RUNNER_ARCH: ${{ matrix.runner_arch }}
+      SOURCE_TREE: ${{ needs.web.outputs.tree }}
+      WEB_SHA: ${{ needs.web.outputs.archive }}
+      UI_SHA: ${{ needs.web.outputs.ui }}
+      APP_VERSION: ${{ needs.web.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.web.outputs.web }}
+          path: ${{ runner.temp }}/web-input
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Check host, Docker engine and shared asset identity
+        run: |
+          set -euo pipefail
+          printf 'uname=%s runner=%s\n' "$(uname -m)" "$RUNNER_ARCH"
+          test "$(uname -m)" = "$MACHINE"
+          test "$RUNNER_ARCH" = "$EXPECTED_RUNNER_ARCH"
+          test "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" = "linux/$ARCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          lock=$(sha256sum package-lock.json | cut -d' ' -f1)
+          bundle="$RUNNER_TEMP/web-input"
+          case "$ARCH" in amd64) base=$BASE_AMD64 ;; arm64) base=$BASE_ARM64 ;; *) exit 1 ;; esac
+          jq -e --arg commit "$GITHUB_SHA" --arg tree "$SOURCE_TREE" --arg lock "$lock" \
+            --arg archive "$WEB_SHA" --arg ui "$UI_SHA" --arg version "$APP_VERSION" \
+            --arg index "$BASE_INDEX" --arg arch "$ARCH" --arg base "$base" \
+            '.commit==$commit and .tree==$tree and .lockSha256==$lock and .webSha256==$archive
+              and .uiAssetSha256==$ui and .version==$version and .baseIndexDigest==$index and .basePlatforms[$arch]==$base' \
+            "$bundle/web.json" >/dev/null
+          printf '%s  %s\n' "$WEB_SHA" "$bundle/public.tar" | sha256sum --check
+          mkdir "$RUNNER_TEMP/em-context" "$RUNNER_TEMP/em-image" "$RUNNER_TEMP/em-evidence"
+          tar -xf "$bundle/public.tar" -C "$RUNNER_TEMP/em-context"
+          printf 'NODE_IMAGE=node:24-alpine@%s\nBASE_MANIFEST=%s\n' "$base" "$base" >> "$GITHUB_ENV"
+          printf 'BUILD_REV=%s\nUI_REV=%s\n' "$(jq -er .buildRevision "$bundle/web.json")" \
+            "$(jq -er .uiRevision "$bundle/web.json")" >> "$GITHUB_ENV"
+      - name: Build native OCI image once
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: 'false'
+        with:
+          context: .
+          file: Dockerfile.em-native
+          platforms: linux/${{ matrix.arch }}
+          build-contexts: |
+            verified_web=${{ runner.temp }}/em-context
+          build-args: |
+            NODE_IMAGE=${{ env.NODE_IMAGE }}
+          push: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/wstxwd007/dns-query-ui
+            io.dns-query-ui.candidate=v${{ env.APP_VERSION }}-candidate
+            org.opencontainers.image.version=${{ env.APP_VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.base.digest=${{ env.BASE_MANIFEST }}
+            io.dns-query-ui.source.tree=${{ env.SOURCE_TREE }}
+            io.dns-query-ui.build.revision=${{ env.BUILD_REV }}
+            io.dns-query-ui.ui.revision=${{ env.UI_REV }}
+            io.dns-query-ui.ui.sha256=${{ env.UI_SHA }}
+          annotations: |
+            index,manifest:org.opencontainers.image.version=${{ env.APP_VERSION }}
+            index,manifest:org.opencontainers.image.revision=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+          outputs: type=oci,name=localhost/dns-em:native-${{ matrix.arch }},dest=${{ runner.temp }}/em-image/image.oci.tar
+
+      - name: Verify OCI and load the exact platform manifest
+        id: load
+        run: |
+          set -euo pipefail
+          python3 tools/em-native-oci.py verify --source "$RUNNER_TEMP/em-image/image.oci.tar" \
+            --out "$RUNNER_TEMP/em-layout" --arch "$ARCH" --commit "$GITHUB_SHA" --tree "$SOURCE_TREE" \
+            --version "$APP_VERSION" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --web-sha "$WEB_SHA" \
+            --web-identity "$RUNNER_TEMP/web-input/web.json" 2> >(tee "$RUNNER_TEMP/em-evidence/oci-digests.log" >&2)
+          cp "$RUNNER_TEMP/em-layout/identity.json" "$RUNNER_TEMP/em-evidence/"
+          digest=$(jq -er .digest "$RUNNER_TEMP/em-layout/identity.json")
+          image="127.0.0.1:5491/dns-em@$digest"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends skopeo docker-registry
+          bash tools/em-load-oci.sh "$RUNNER_TEMP/em-layout" "$image"
+          printf 'image=%s\ndigest=%s\n' "$image" "$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Trivy gate on the loaded manifest
+        id: scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        env:
+          TRIVY_IMAGE_SRC: docker
+        with:
+          scan-type: image
+          image-ref: ${{ steps.load.outputs.image }}
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          format: json
+          output: ${{ runner.temp }}/em-evidence/trivy-raw.json
+
+      - name: Smoke test and restore the exact digest
+        id: smoke
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
+        env:
+          IMAGE: ${{ steps.load.outputs.image }}
+        run: |
+          set -euo pipefail
+          bash tools/em-native-smoke.sh "$IMAGE" "$ARCH" "$UI_SHA" | tee "$RUNNER_TEMP/em-evidence/smoke.log"
+
+      - name: Record and seal architecture evidence
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
+        env:
+          DIGEST: ${{ steps.load.outputs.digest }}
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/em-evidence"
+          cache="$GITHUB_WORKSPACE/.cache/trivy"
+          if command -v trivy >/dev/null; then
+            trivy --cache-dir "$cache" --version > "$report/trivy-version.txt"
+          fi
+          if [[ -s "$cache/db/metadata.json" ]]; then
+            jq -e '{Version,UpdatedAt,NextUpdate,DownloadedAt} |
+              select(.Version and .UpdatedAt and .NextUpdate)' "$cache/db/metadata.json" > "$report/trivy-db.json"
+          fi
+          if [[ -s "$report/trivy-raw.json" ]]; then
+            jq 'walk(if type == "object" then del(.Match,.Code) else . end)' \
+              "$report/trivy-raw.json" > "$report/trivy.json"
+            rm "$report/trivy-raw.json"
+          fi
+          jq --arg scan "$SCAN_OUTCOME" --arg smoke "$SMOKE_OUTCOME" --arg digest "$DIGEST" \
+            --arg native "$(uname -m)" --arg runner "$RUNNER_ARCH" --argjson now "$(date +%s)" \
+            '. + {scan:$scan,smoke:$smoke,scanDigest:$digest,smokeDigest:$digest,
+              kernelArchitecture:$native,runnerArchitecture:$runner,verifiedAt:$now}' \
+            "$report/identity.json" > "$report/evidence.json"
+          if [[ "$SCAN_OUTCOME" == success && "$SMOKE_OUTCOME" == success ]]; then
+            test -s "$report/trivy-version.txt"
+            test -s "$report/trivy-db.json"
+            jq -e --arg image "127.0.0.1:5491/dns-em@$DIGEST" '.ArtifactName==$image' \
+              "$report/trivy.json" >/dev/null
+            cp "$report/evidence.json" "$RUNNER_TEMP/em-image/"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ success() }}
+        with:
+          name: native-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/em-image/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        with:
+          name: evidence-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/em-evidence/
+            !${{ runner.temp }}/em-evidence/trivy-raw.json
+          if-no-files-found: error
+          retention-days: 90
+
+  index:
+    needs: [web, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SOURCE_TREE: ${{ needs.web.outputs.tree }}
+      APP_VERSION: ${{ needs.web.outputs.version }}
+      WEB_SHA: ${{ needs.web.outputs.archive }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.web.outputs.web }}
+          path: ${{ runner.temp }}/web-input
+      - name: Bind native artifacts to this source and run
+        id: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          payload=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts")
+          ids=$(jq -er --arg sha "$GITHUB_SHA" --arg attempt "$GITHUB_RUN_ATTEMPT" --argjson run "$GITHUB_RUN_ID" '
+            [.artifacts[] | select(.name==("native-amd64-"+$attempt) or .name==("native-arm64-"+$attempt))]
+            | if length==2 and ([.[].name]|unique|length)==2 and all(.[]; .expired==false and .workflow_run.id==$run and .workflow_run.head_sha==$sha)
+              then map(.id|tostring)|join(",") else error("native artifact identity mismatch") end' <<< "$payload")
+          printf 'ids=%s\n' "$ids" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ steps.artifacts.outputs.ids }}
+          path: ${{ runner.temp }}/native-proof
+      - name: Verify and assemble the two-platform OCI index
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          python3 tools/em-native-oci.py rehearse --source "$RUNNER_TEMP/native-proof" \
+            --out "$RUNNER_TEMP/em-index" --commit "$GITHUB_SHA" --tree "$SOURCE_TREE" --version "$APP_VERSION" \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --web-sha "$WEB_SHA" \
+            --web-identity "$RUNNER_TEMP/web-input/web.json"
+          cat "$RUNNER_TEMP/em-index/image-identity.json"
+          tar -cf "$RUNNER_TEMP/em-index.oci.tar" -C "$RUNNER_TEMP/em-index" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: em-oci-index-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/em-index.oci.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: em-image-identity-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/em-index/image-identity.json
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,116 @@
+{
+  "repository": "wstxwd007/dns-query-ui",
+  "commit": "2d588439767de3567b906b15d5dc2adf33e8e2e0",
+  "tree": "86f2eed2d09a6eee64f0c5984e506f2bb0bc11c2",
+  "remoteMain": "2559052280a7afca9cea200c642a2281bf3bd3fb",
+  "buildRevision": "r41128-9bc90d8e4062",
+  "schema": 4111,
+  "acceptedImageConfigId": "sha256:fabe46f783ab8646212285abbb448f9c9b3439ddde6446cdfc9779747413c520",
+  "baselineRuns": {
+    "node24": 47137874679,
+    "docker": 47361740398,
+    "conclusion": "success"
+  },
+  "dqiJ3Tree": "f2eac34c4868c3fead698ba1db375754938be904",
+  "local": {
+    "platform": "windows-x64",
+    "node": "v24.19.0",
+    "check": "pass",
+    "test": "failed on Windows (347 executed, 67 failed at J2; includes Windows pathname and POSIX permissions)",
+    "performance": {
+      "script": "tools/v41128-paired-benchmark.mjs",
+      "parameters": "20 pairs per window, 2 warmups, alternating AB/BA, temporary filesystem path adaptation; DQI default off",
+      "limitations": "Behavior calculation uses the same Worker/page cache, no cold OS cache or browser measurements. J2 output matched normalized reference for all measured windows.",
+      "run": [
+        {
+          "fixture": {
+            "synthetic": true,
+            "count": 10000,
+            "asOf": "2026-11-03T04:00:00Z",
+            "input_sha256": "8bec7b09098b97862cd8a26bbd2afcdb50c39ff2f485b8558664de1467b98a37",
+            "contains_private_household_data": false
+          },
+          "schema": 4111,
+          "workerPending": 3,
+          "count": 10000,
+          "measuredFiles": {
+            "server.mjs": "7ffd4ea31463d1532be598faf8f7f300f5c3ea6bf8ba1bc80843290c552a55aa",
+            "behavior-analytics.mjs": "6d62f0f1a799f046ce26a451b08c6feb1159191d77dfd59b35f24c5b3e7d0e8a",
+            "duck-log-store.mjs": "07d3cc7e153edcc6921e2e294b82260704d5436f3b8164424ff020d7bfecf89b",
+            "log-worker-client.mjs": "928f173b747802d37bd9faf36da453b01067062ae8fa4c668406ed64d273cbb2",
+            "log-worker.mjs": "b5c8d120ae808db4be3b082e8bd1f28694c034ceb4bbfcebf5672ecb2c7a3c67"
+          },
+          "archive": true,
+          "windows": [
+            {
+              "workerQueueMax": 80,
+              "p95": 139.32,
+              "window": "6h",
+              "business": "a7e34f86ab88a8d030886ffc70f156afbd5d9f34e1e595b2bad10067becaf70c",
+              "p50": 123.08
+            },
+            {
+              "workerQueueMax": 69,
+              "p95": 142.05,
+              "window": "24h",
+              "business": "e1bf5e1a5464aa0c5b7279ccdec6d935471edcded982fec7088f96ad215bade1",
+              "p50": 121.86
+            },
+            {
+              "workerQueueMax": 118,
+              "p95": 144.78,
+              "window": "3d",
+              "business": "5b23bdb2b3dc0c080be66e6a0234e450188e93b10cd7981f9096edade98d6852",
+              "p50": 125.53
+            },
+            {
+              "workerQueueMax": 72,
+              "p95": 150.04,
+              "window": "7d",
+              "business": "2482505e3dc16451bd228c8e6044d3f789f21840517d3ed0cd7459db125aa98f",
+              "p50": 130.31
+            }
+          ],
+          "rss": 262598656
+        },
+        {
+          "fixture": {
+            "synthetic": true,
+            "count": 100000,
+            "asOf": "2026-11-03T04:00:00Z",
+            "input_sha256": "c5638836e150631530eb53422e817c03a4625f9affb47184fd50d7b5ec63085c",
+            "contains_private_household_data": false
+          },
+          "schema": 4111,
+          "workerPending": 3,
+          "count": 100000,
+          "measuredFiles": {
+            "server.mjs": "7ffd4ea31463d1532be598faf8f7f300f5c3ea6bf8ba1bc80843290c552a55aa",
+            "behavior-analytics.mjs": "6d62f0f1a799f046ce26a451b08c6feb1159191d77dfd59b35f24c5b3e7d0e8a",
+            "duck-log-store.mjs": "07d3cc7e153edcc6921e2e294b82260704d5436f3b8164424ff020d7bfecf89b",
+            "log-worker-client.mjs": "928f173b747802d37bd9faf36da453b01067062ae8fa4c668406ed64d273cbb2",
+            "log-worker.mjs": "b5c8d120ae808db4be3b082e8bd1f28694c034ceb4bbfcebf5672ecb2c7a3c67"
+          },
+          "archive": true,
+          "windows": [
+            {
+              "workerQueueMax": 140,
+              "p95": 218,
+              "window": "3d",
+              "business": "fdb6ece5e78b52b751637cc9e4b550540a00305c56d8876d0f47e5948a72bf20",
+              "p50": 197.73
+            },
+            {
+              "workerQueueMax": 134,
+              "p95": 218.4,
+              "window": "7d",
+              "business": "4b324a845b2e9249d63be4c6e3f90ec15c2615dda36c1d3de2c57c50ddb1ac0b",
+              "p50": 207.44
+            }
+          ],
+          "rss": 299630592
+        }
+      ]
+    }
+  }
+}

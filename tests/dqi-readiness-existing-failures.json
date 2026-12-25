@@ -1,0 +1,122 @@
+{
+  ">=1000 stratified public/synthetic samples match original Python match/resolve, including IDNA and ambiguity": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-oracle.test.mjs"
+  },
+  "HTTP activation cannot bypass R1 gate and evidence is bounded/authenticated": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "R31 >=1000 Python/Node v040 comparisons preserve include origin, roles and exact/suffix boundaries": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r31.test.mjs"
+  },
+  "R31 offline verifier needs no fake isolation flags and cannot enable a trusted classifier": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r31.test.mjs"
+  },
+  "R31 one-shot token consumed before existing aggregate projection; frozen weighted comparison and no replay": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r31.test.mjs"
+  },
+  "R32 full-app loopback preview serves real production assets and synthetic APIs then exits cleanly": {
+    "category": "历史前端实现断言",
+    "test_file": "tests/r32-tools.test.mjs"
+  },
+  "R32 local QNAP helper uses image-only overrides, verifies backup and refuses missing prerequisites": {
+    "category": "历史 OCI 与 Shell 契约",
+    "test_file": "tests/r32-tools.test.mjs"
+  },
+  "R32 v041 Python/Node 1331 oracle and projection preserve all raw evidence and boundaries": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r32.test.mjs"
+  },
+  "R8 only adds page-scoped presentation CSS after the R7 stylesheet": {
+    "category": "历史前端实现断言",
+    "test_file": "tests/r32-unified-preview-r8.test.mjs"
+  },
+  "R8-R1 preview colors are the last CSS import and preserve user theme preference": {
+    "category": "历史前端实现断言",
+    "test_file": "tests/r32-preview-colors-r8-r1.test.mjs"
+  },
+  "SQLite view/trigger injection is rejected even after all unsigned hashes are rewritten": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-hardening.test.mjs"
+  },
+  "Settings rendering and every navigation surface share the App canonical tab": {
+    "category": "历史前端实现断言",
+    "test_file": "tests/settings-contract.test.mjs"
+  },
+  "all Behavior windows retain original business JSON, query count, exclusion counts and snapshot state": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "approved candidate bundles open read-only in explicit isolated mode": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-adapter-reference.test.mjs"
+  },
+  "candidate overlay cannot outlive the original R1 thirty-minute session": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "corrupted local database is never reused, even with matching artifact ID and receipt": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r8-db-sync.test.mjs"
+  },
+  "failed new source leaves the previous reader usable, not a half-switched pointer": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "final Docker stage copies all root ESM files, not a stale hand-maintained list": {
+    "category": "历史 OCI 与 Shell 契约",
+    "test_file": "tests/docker-runtime-imports.test.mjs"
+  },
+  "frozen R3.2 business reference has the original supplied implementation SHA": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/behavior-performance.test.mjs"
+  },
+  "implicit same-profile downgrade refuses an older timestamp and preserves pointer": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "live WAL sidecars are refused without opening them": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-hardening.test.mjs"
+  },
+  "never reuse database for a new remote artifact, mismatched version or modified receipt identity": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r8-db-sync.test.mjs"
+  },
+  "online success, offline cache and disabled states preserve original business fields and independent sync metadata": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r3-sync.test.mjs"
+  },
+  "reader is read-only, watches active assets and refuses >50k input": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "restart retains private releases but defaults OFF; explicit rollback revalidates previous library": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "semantic identity is recomputed independently of unsigned SQLite file hash": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-hardening.test.mjs"
+  },
+  "staging, atomic pointer, active/previous reader lifecycle, rollback and disable preserve payload": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-integration.test.mjs"
+  },
+  "themes and container-responsive columns are defined after shared design CSS": {
+    "category": "历史前端实现断言",
+    "test_file": "tests/r32-dashboard-unified-r7.test.mjs"
+  },
+  "unsafe paths and symlinked mandatory files are rejected before SQLite opens": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-hardening.test.mjs"
+  },
+  "v041 same GitHub artifact reuses a fully verified, pinned local SQLite without rewriting the bundle": {
+    "category": "冻结 R3/旧 DQI 夹具与发布身份",
+    "test_file": "tests/dqi-r8-db-sync.test.mjs"
+  }
+}

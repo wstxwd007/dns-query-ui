@@ -127,13 +127,16 @@ function pythonRowJSON(row, confidenceIndex=-1) {
     return JSON.stringify(value);
   }).join(',')+']';
 }
-function semanticIdentity(db,pslHash,reviewed=false) {
+function semanticIdentity(db,pslHash,reviewed,rules) {
   const hash=createHash('sha256').update((reviewed?'DQI-SEMANTIC-IDENTITY-V3\n':'DQI-SEMANTIC-IDENTITY-V2\n')+pslHash+'\n');
   for(const row of db.prepare('SELECT source_id,upstream_url,license_id,redistributable,upstream_version FROM sources ORDER BY source_id').iterate()) {
     hash.update('S'+pythonRowJSON(Object.values(row))+'\n');
   }
   for(const row of db.prepare(`SELECT domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref
       FROM indicators ORDER BY domain,match_mode,evidence_kind,category,service,purpose,source_id,upstream_ref`).iterate()) {
+    // Collect only domain membership during the mandatory verified pass.
+    // A domain may carry both exact and suffix evidence.
+    rules.set(row.domain, row.match_mode === 'suffix' || rules.get(row.domain) === true);
     hash.update('R'+pythonRowJSON(Object.values(row),7)+'\n');
   }
   if(reviewed)for(const row of db.prepare('SELECT i.domain,i.match_mode,i.service,i.upstream_ref,p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256 FROM indicators i JOIN indicator_provenance p ON p.indicator_id=i.id ORDER BY i.domain,i.match_mode,i.evidence_kind,i.category,i.service,i.purpose,i.source_id,i.upstream_ref').iterate())hash.update('P'+pythonRowJSON(Object.values(row))+'\n');
@@ -207,6 +210,7 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
   const {bundle,manifest,dbFile,taxonomy,reviewed,inventory}=inspectCandidateBundle(bundleRoot,profile,{allowUnpinned});
   if(localGitHub){const expected=realRoot.startsWith('/data/dqi-github/v041/')?'0.4.1-candidate':realRoot.startsWith('/data/dqi-github/v040/')?'0.4.0-candidate':'0.3.3-candidate';if(manifest.version!==expected)deny('GITHUB_PROFILE_VERSION_MISMATCH');}
   const taxonomyHash=taxonomy.taxonomy_sha256;
+  const rules = new Map();
   const db=new DatabaseSync(dbFile,{readOnly:true,allowExtension:false});
   try {
     db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;');
@@ -234,15 +238,47 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
       for(const row of provenance){provenanceCount++;const role=registry.services[row.service];if(!role||role.entity_type!==row.entity_type||role.provider!==row.provider||!row.reviewed_at||!row.review_note||!HEX64.test(row.rule_sha256)||inventory.files['data/'+row.origin_group]?.sha256!==row.source_sha256)deny('SOURCE_IDENTITY_MISMATCH');}
       if(provenanceCount!==count)deny('SQLITE_SCHEMA');
     }
-    const content=semanticIdentity(db,manifest.psl_sha256,reviewed);
+    const content=semanticIdentity(db,manifest.psl_sha256,reviewed,rules);
     if(content!==manifest.content_sha256||'dqi-'+content.slice(0,20)!==manifest.build_id)deny('CONTENT_IDENTITY_MISMATCH');
   } catch(error) {db.close();throw error;}
   const watched=['candidate-bundle.json',...inventory].map(name=>{const file=safeFile(realpathSync(bundleRoot),name),s=statSync(file);return {file,bytes:s.size,mtime:s.mtimeMs,ino:s.ino};});
   let closed=false;const statements=new Map();
-  function lookup(name,asOf,includeEvidence) {
-    const normalized=normalizeDqiDomain(name);
+  // Only verified rule data is shared between calls. Index neither client
+  // inputs nor decisions. Large bundles stay on the prepared SQL path.
+  let evidenceIndex = null, directHits = 0;
+  function buildEvidenceIndex() {
+    const columns = 'domain,match_mode,evidence_kind,category,service,purpose,source_id,confidence,first_seen,expires_at,upstream_ref';
+    const provenance = reviewed ? ',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256' : '';
+    const join = reviewed ? ' JOIN indicator_provenance p ON p.indicator_id=indicators.id' : '';
+    const index = new Map();
+    let budget = 4 * 1024 * 1024;
+    for (const row of db.prepare(`SELECT ${columns}${provenance} FROM indicators${join}
+        ORDER BY domain,evidence_kind,source_id`).iterate()) {
+      for (const field of Object.values(row)) if (typeof field === 'string') budget -= Buffer.byteLength(field);
+      if (budget < 0) return null;
+      if (!index.has(row.domain)) index.set(row.domain, []);
+      index.get(row.domain).push(row);
+    }
+    return index;
+  }
+  function lookup(normalized,asOf,includeEvidence,possible) {
     if(!normalized)return {domain:null,status:'invalid',primary_service:null,primary_category:null,purpose:'unknown',associated_services:[],strongest_services:[],matched_evidence_count:0,unique_service_count:0,threat_evidence_count:0,taxonomy_sha256:taxonomyHash,...(includeEvidence?{evidence:[]}: {})};
+    if (!possible) return {...resolveDqiEvidence(normalized, [], taxonomy), ...(includeEvidence ? {evidence:[]} : {})};
     const labels=normalized.split('.'),suffixes=labels.slice(0,-1).map((_,i)=>labels.slice(i).join('.'));
+    if (rules.has(normalized) && ++directHits === 512 && bundle.record_count <= 12000) {
+      evidenceIndex = buildEvidenceIndex();
+    }
+    if (evidenceIndex) {
+      const evidence = [];
+      for (const name of suffixes) {
+        for (const row of evidenceIndex.get(name) ?? []) {
+          if (row.expires_at !== null && row.expires_at < asOf) continue;
+          if (row.match_mode !== 'suffix' && !(name === normalized && row.match_mode === 'exact')) continue;
+          evidence.push({...row,purpose:name === normalized ? row.purpose : 'unknown'});
+        }
+      }
+      return {...resolveDqiEvidence(normalized,evidence,taxonomy),...(includeEvidence ? {evidence} : {})};
+    }
     const n=suffixes.length;
     const key=n+':'+(includeEvidence?'raw':'resolution');
     const provenance=reviewed?(includeEvidence?',p.origin_group,p.entity_type,p.provider,p.reviewed_at,p.review_note,p.rule_sha256,p.source_sha256':',p.origin_group,p.entity_type,p.provider'):'',join=reviewed?' JOIN indicator_provenance p ON p.indicator_id=indicators.id':'';
@@ -262,8 +298,32 @@ export function openCandidateForIsolatedTest({bundleRoot,profile,isolated=false,
       for(const old of watched){try{const s=lstatSync(old.file);if(!s.isFile()||s.isSymbolicLink()||s.size!==old.bytes||s.mtimeMs!==old.mtime||s.ino!==old.ino)deny('ACTIVE_ASSET_CHANGED');}catch{deny('ACTIVE_ASSET_CHANGED');}}
       if(!Array.isArray(names)||names.length>MAX_INPUT)deny('BATCH_LIMIT');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||!Number.isFinite(Date.parse(asOf))||new Date(asOf).toISOString().slice(0,10)!==asOf)deny('INVALID_DATE');
-      return names.map(name=>lookup(name,asOf,includeEvidence));
-    },close(){if(!closed){closed=true;db.close();}}
+      // Validation above runs for every batch. Keep duplicate results isolated
+      // and never carry a lookup across dates, readers or evidence modes.
+      const seen = new Map();
+      return names.map(name => {
+        const domain = normalizeDqiDomain(name);
+        // Siblings without a direct rule share exactly the same inherited
+        // evidence. Keep direct matches distinct: purposes never inherit.
+        let key = domain;
+        if (domain && !rules.has(domain)) {
+          key = "";
+          for (let i = domain.indexOf("."); i >= 0; i = domain.indexOf(".", i + 1)) {
+            const parent = domain.slice(i + 1);
+            if (!parent.includes(".")) break;
+            if (rules.get(parent)) { key = "." + parent; break; }
+          }
+        }
+        const hit = seen.get(key);
+        if (hit) return {...hit, domain, associated_services:[...hit.associated_services],
+          strongest_services:[...hit.strongest_services],
+          ...(hit.origin_groups ? {origin_groups:[...hit.origin_groups]} : {}),
+          ...(includeEvidence ? {evidence:hit.evidence.map(row => ({...row}))} : {})};
+        const result = lookup(domain, asOf, includeEvidence, !!key);
+        seen.set(key, result);
+        return result;
+      });
+    },close(){if(!closed){closed=true;evidenceIndex=null;db.close();}}
   });
 }
 

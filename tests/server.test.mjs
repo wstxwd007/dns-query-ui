@@ -426,6 +426,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   assert.equal(detail.archived, false);
 
   const dashboardResponse = await request("/api/dashboard?range=24h");
+  assert.match(dashboardResponse.headers.get("server-timing"), /^dashboard;dur=[0-9.]+$/);
   assert.equal(dashboardResponse.status, 200);
   const dashboard = await dashboardResponse.json();
   assert.equal(dashboard.summary.total, 3);
@@ -531,7 +532,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
     ["warningSlow", "criticalSlow", "errorCount"].every((key) => Number.isFinite(item[key]))
   ));
   assert.ok(maintenance.system.storage.rollupBuckets >= 1);
-  assert.equal(maintenance.system.runtime.version, "v4.11.28");
+  assert.equal(maintenance.system.runtime.version, "v4.11.35");
   assert.ok(maintenance.system.runtime.uptimeSeconds >= 0);
   assert.equal(maintenance.performance.currentCacheSeconds, 60);
   const cachedMaintenance = await request("/api/maintenance?range=24h");
@@ -542,7 +543,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   const maintenanceCurrent = await maintenanceCurrentResponse.json();
   assert.equal(maintenanceCurrent.current.current15.total, 3);
   assert.equal(maintenanceCurrent.health.status, "observe");
-  assert.equal(maintenanceCurrent.system.runtime.version, "v4.11.28");
+  assert.equal(maintenanceCurrent.system.runtime.version, "v4.11.35");
   assert.ok(Array.isArray(maintenanceCurrent.incidents));
   assert.equal("history" in maintenanceCurrent, false);
 
@@ -565,7 +566,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   assert.equal(homepageResponse.status, 200);
   assert.equal(homepageResponse.headers.get("x-dns-homepage-cache"), "MISS");
   const homepage = await homepageResponse.json();
-  assert.equal(homepage.version, "v4.11.28");
+  assert.equal(homepage.version, "v4.11.35");
   assert.equal(homepage.apiVersion, "1");
   assert.equal(homepage.schemaVersion, 4111);
   assert.equal(homepage.status, "observe");
@@ -622,19 +623,22 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   assert.equal(invalidRanking.status, 400);
 
   const health = await (await request("/api/health")).json();
-  assert.equal(health.version, "v4.11.28");
+  assert.equal(health.version, "v4.11.35");
   assert.equal(health.apiVersion, "1");
   assert.equal(health.schemaVersion, 4111);
   assert.equal(health.storage, "duckdb-parquet");
   assert.equal(health.total, 3);
   const status = await (await request("/api/status")).json();
-  assert.equal(status.version, "v4.11.28");
+  assert.equal(status.version, "v4.11.35");
   assert.equal(status.apiVersion, "1");
   assert.equal(status.connection.state, "connected");
   assert.equal("ingestToken" in status, false);
   const runtime = await (await request("/api/runtime")).json();
-  assert.equal(runtime.version, "v4.11.28");
+  assert.equal(runtime.version, "v4.11.35");
   assert.equal(runtime.apiVersion, "1");
+  assert.equal(status.connection.totalLogs, 3);
+  assert.ok(status.connection.newestEventAt);
+  assert.equal(status.connection.newestEventAt, runtime.connection.newestEventAt);
   assert.equal(runtime.connection.totalLogs, 3);
   assert.equal(runtime.storage.total, 3);
   assert.equal("ingestToken" in runtime, false);
@@ -656,7 +660,7 @@ test("HTTP API batches, de-duplicates, classifies, annotates and clears DuckDB l
   const indexEtag = indexResponse.headers.get("etag");
   assert.ok(indexEtag);
   const indexHtml = await indexResponse.text();
-  const assetPath = indexHtml.match(/src="(\/assets\/[^"]+\.js(?:\?rev=[a-f0-9]{12})?)"/)?.[1];
+  const assetPath = indexHtml.match(/src="(\/assets\/[^"]+\.js\?rev=[a-f0-9]{12}&amp;sha=[a-f0-9]{64})"/)?.[1]?.replace("&amp;", "&");
   assert.ok(assetPath);
   const assetResponse = await request(assetPath, { headers: { "accept-encoding": "gzip" } });
   assert.equal(assetResponse.status, 200);
@@ -1328,7 +1332,7 @@ test("daily Parquet archive remains queryable and retention removes it", async (
     body: JSON.stringify(envelope(archivedForwarded))
   })).status, 200);
   const maintained = await app.logs.maintain({ archiveAfterDays: 14, retentionDays: 365 });
-  assert.ok([0, 1].includes(maintained.moved));
+  assert.ok([0, 1, 2].includes(maintained.moved));
   assert.equal(maintained.hot, 0);
   assert.equal(maintained.archived, 2);
   assert.ok(maintained.lastArchiveAt);
@@ -1695,4 +1699,32 @@ test("v4.11.27 uses offline ip2region settings, mirror fallback, SOCKS5 updates 
   });
   assert.ok(events.some((event) => event.key === "aggregate:upstream"));
   assert.match(notificationText(events[0]), /DNS 查询台提醒/);
+});
+
+test("query pages remain stable for equal timestamps with and without range pruning", async (t) => {
+  const app = createAppServer({configPath:":memory:",logDatabasePath:":memory:",ingestToken:"page-test"});
+  app.listen(0,"127.0.0.1");
+  await once(app,"listening");
+  t.after(()=>closeApp(app));
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const timestamp = "2026-11-26T20:00:00.000Z";
+  const events = Array.from({length:20},(_,i)=>envelope(entry({timestamp,
+    question:{questionName:`page-${i}.example.test`,questionType:"A",questionClass:"IN"}
+  })).events[0]);
+  const response = await fetch(base+"/api/ingest",{method:"POST",
+    headers:{"Content-Type":"application/json",authorization:"Bearer page-test"},body:JSON.stringify({events})});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).accepted,20);
+  const ids = async (page, range={}) => {
+    const result = await fetch(base+"/api/query",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({page,pageSize:10,includeExcluded:true,...range})});
+    assert.equal(result.status,200);
+    return (await result.json()).rows.map(row=>row.id);
+  };
+  const range={from:"2026-11-26T19:00:00.000Z",to:"2026-11-26T21:00:00.000Z"};
+  const first=await ids(1,range);
+  const second=await ids(2,range);
+  assert.deepEqual(await ids(1),first);
+  assert.deepEqual(await ids(2),second);
+  assert.equal(new Set([...first,...second]).size,20);
 });

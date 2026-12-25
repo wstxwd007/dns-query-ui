@@ -7,7 +7,7 @@ export function refreshIconRevision():Promise<void>{
  if(pending)return pending;
  pending=apiWithTimeout<any>('/api/dqi/unified/status',undefined,6000).then(status=>{
   const id=status?.current?.unifiedId;
-  if(typeof id==='string'&&/^dqi-unified-[a-f0-9]{64}$/.test(id))iconRevision.set(id);
+  iconRevision.set(typeof id==='string'&&/^dqi-unified-[a-f0-9]{64}$/.test(id) ? id : '');
  }).catch(()=>{}).finally(()=>{pending=null;});
  return pending;
 }

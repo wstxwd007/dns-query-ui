@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { createHash } from 'node:crypto';
-import { sourceFingerprint } from './build-fingerprint.mjs';
+import { publicInventory, readBuildInfo, sourceFingerprint, uiAssetHash } from './build-fingerprint.mjs';
 import { fileURLToPath } from "node:url";
 
 export function validateReleaseAssets(root = process.cwd()) {
@@ -32,11 +31,23 @@ export function validateReleaseAssets(root = process.cwd()) {
   const bundle = readFileSync(path.join(publicDirectory, "assets", expected.js), "utf8");
   if (!bundle.includes(`v${version}`)) throw new Error(`production JS 未包含运行版本 v${version}`);
   if(existsSync(path.join(root,'build-fingerprint.mjs'))){
-    const info=JSON.parse(readFileSync(path.join(publicDirectory,'build.json'),'utf8'));
-    if(info.version!=='v'+version||!/^r41128-[a-f0-9]{12}$/.test(info.buildRevision)||info.buildRevision!=='r41128-'+info.uiRevision)throw Error('构建指纹无效');
-    for(const name of ['index.html','assets/'+expected.js,'assets/'+expected.css])if(createHash('sha256').update(readFileSync(path.join(publicDirectory,name))).digest('hex')!==info.assets[name])throw Error('构建资产 SHA 不一致：'+name);
-    if(!index.includes('?rev='+info.uiRevision)||!bundle.includes(info.buildRevision))throw Error('UI 与健康元数据构建身份不一致');
-    if(existsSync(path.join(root,'src'))&&sourceFingerprint(root).buildRevision!==info.buildRevision)throw Error('public/ 与实际源码指纹不一致');
+    const info = readBuildInfo(root);
+    if (info.buildRevision === 'unbuilt') throw Error('构建指纹无效');
+    const assets = publicInventory(publicDirectory);
+    if (!info.assets || Object.keys(assets).length !== Object.keys(info.assets).length ||
+        Object.entries(assets).some(([name, hash]) => hash !== info.assets[name]) ||
+        uiAssetHash(assets) !== info.uiAssetSha256) throw Error('构建资产 SHA 不一致');
+    for (const file of Object.values(expected)) {
+      const hash = assets['assets/' + file];
+      const sri = Buffer.from(hash, 'hex').toString('base64');
+      if (!index.includes('"/assets/' + file + '?rev=' + info.uiRevision + '&amp;sha=' + hash +
+          '" integrity="sha256-' + sri + '"')) throw Error('入口资产身份不一致：' + file);
+    }
+    if (!index.includes('name="dns-ui-assets" content="' + info.uiAssetSha256 + '"') ||
+        !bundle.includes(info.buildRevision)) throw Error('UI 与健康元数据构建身份不一致');
+    if (existsSync(path.join(root, 'src')) && sourceFingerprint(root).sourceSha256 !== info.sourceSha256) {
+      throw Error('public/ 与实际源码指纹不一致');
+    }
   }
   return { version, ...expected };
 }

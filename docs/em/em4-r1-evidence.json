@@ -1,0 +1,3948 @@
+{
+  "commit": "3abd6839f19f72854303f46e528f3f0d971daf1c",
+  "tree": "420cab56bcbe51abd0b3c1f749b6aeae1fec9120",
+  "run": "47629097661",
+  "buildRevision": "r41128-1d9a5f2a7629",
+  "oci": {
+    "identity": {
+      "attempt": "1",
+      "baseIndexDigest": "sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54",
+      "basePlatforms": {
+        "amd64": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22",
+        "arm64": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+      },
+      "buildRevision": "r41128-1d9a5f2a7629",
+      "commit": "3abd6839f19f72854303f46e528f3f0d971daf1c",
+      "indexDigest": "sha256:0e81425b96c9ad880407cb07f54b169051ef5c0f0c87b51d9e04ca8c4de18e5f",
+      "lockSha256": "3eee8335964dd1688f289388b65b7fa9f86af66a8ba52a377724297ffabf643e",
+      "platforms": [
+        {
+          "archiveSha256": "1fa1837495ab12015aedc060e69a3283af4057c99afa799a07348d14eec75a79",
+          "attestationDigests": [
+            "sha256:829851de1360733c47fde3415bc904d1d4b9adae6dd1e07d4510aac89cf3cd25"
+          ],
+          "kernelArchitecture": "x86_64",
+          "manifestDigest": "sha256:69e5ef292ec9164837998972b09c2e5f742af08b105bf1ca3cd67ac3b82a2b08",
+          "platform": "linux/amd64",
+          "runnerArchitecture": "X64",
+          "scan": "success",
+          "smoke": "success"
+        },
+        {
+          "archiveSha256": "f936a9bcd5eb6ad3d6dd03a3f685410443327546c000f132fc2a706fafc1a725",
+          "attestationDigests": [
+            "sha256:93f850ab8e91eb3ebf04edd06aae8308c6e8aa1a1a6f3c60ca7c44fc57717fff"
+          ],
+          "kernelArchitecture": "aarch64",
+          "manifestDigest": "sha256:7c99aa3293e2dd42e1bba917966f627ad01b11180ff774f5ea29f65a8d38ebe2",
+          "platform": "linux/arm64",
+          "runnerArchitecture": "ARM64",
+          "scan": "success",
+          "smoke": "success"
+        }
+      ],
+      "run": "47629097661",
+      "sourceSha256": "1d9a5f2a7629f1f447910fb5056e11be02e8fdaa9fddd64d147ec18c09ffee08",
+      "tree": "420cab56bcbe51abd0b3c1f749b6aeae1fec9120",
+      "uiAssetSha256": "aef0224ac22f03e291d5b4d48ef088731b219f94312fd4b89d7aacf49a69fa47",
+      "uiRevision": "1d9a5f2a7629",
+      "version": "4.11.28",
+      "webSha256": "f39a9021ffcf7b2cb1af2fa4a1cf9be39aeeac4e6b2fd34d1a778be2c88ce109"
+    },
+    "graph": {
+      "index": "sha256:0e81425b96c9ad880407cb07f54b169051ef5c0f0c87b51d9e04ca8c4de18e5f",
+      "platforms": {
+        "amd64": {
+          "manifest": "sha256:69e5ef292ec9164837998972b09c2e5f742af08b105bf1ca3cd67ac3b82a2b08",
+          "configId": "sha256:265e74729025e1d2fcc86622f257a8552abec4b6ba62137ab7baef027780625e",
+          "layers": [
+            "sha256:c29c762f7aa50c8d1c14cd02b4a3854546f9113a1186f5f7b3f6ee32ce9ed342",
+            "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+            "sha256:fb8084bdc772debfc1ab564c7c100a5f56bd586a9d122848fea39c275d6c12ef",
+            "sha256:70c7ff1818fedc8025da68110fc92be7d54662c09649b152f7d0afba98c268e5",
+            "sha256:6aaaf8339d681b670aa7c49487fe041f16158993e9f134979bd66ec8304daad0",
+            "sha256:dfc9b431c8a67e1d183aad177c826091eab6ba11097eb3a84a5d7158e9454ccb",
+            "sha256:fd530dab04f391b08e10fb567d6bfca440f8fab1f92dba8079b413986af815fe",
+            "sha256:d33e68662bca38cd1f32f4b17949ba524b083455ca4c7dc7b195b9544183b4d7"
+          ],
+          "diffIds": [
+            "sha256:e6811221db4a6eb58fc936dd2934939a09ea18529f721412f1705c75887b6f60",
+            "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+            "sha256:ee8873c9400141fb1ddbd8044ebb06c73fed64bc3e8832b713782abe7843fd4c",
+            "sha256:e4bd4709a884b80ace3e99dfde2d4a42310e335b7411b6a1e1468b17721df158",
+            "sha256:768dff5c19e457726805d9617c03d649724280a024cedfbcff0c24ab4e3ee758",
+            "sha256:d32242a24cd52d7d4e3592d69944e4c978251be5b943e63521a0b889d964b400",
+            "sha256:3f14436269efc35757ecf66d1eeee2f17bcdb8c1bcf1ddf91a131434058809a5",
+            "sha256:e5c2efe01e36ffd332d471f0c6e84fe977ddbc692d6e3db5e5153bc1b8dc353c"
+          ],
+          "attestation": "sha256:829851de1360733c47fde3415bc904d1d4b9adae6dd1e07d4510aac89cf3cd25",
+          "sbomPackages": 28,
+          "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47629097661/attempts/1",
+          "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+          "resolvedDependencies": [
+            {
+              "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Famd64",
+              "digest": {
+                "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+              }
+            },
+            {
+              "uri": "pkg:docker/node@24-alpine?digest=sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22&platform=linux%2Famd64",
+              "digest": {
+                "sha256": "799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+              }
+            }
+          ],
+          "baseManifest": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+        },
+        "arm64": {
+          "manifest": "sha256:7c99aa3293e2dd42e1bba917966f627ad01b11180ff774f5ea29f65a8d38ebe2",
+          "configId": "sha256:0723100c5bd7fc2f7364ea374cf4a156b6d41672a7cc87d9d2cb762f458065ae",
+          "layers": [
+            "sha256:2088fddfcbf98dc9d02346c22bf49d1f95b2ddbff24a792ce33103ae9eafc6a1",
+            "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+            "sha256:0d232c62aaf75f68fd3e49bb1aee044e2cba4c489e2c0abc670877cc3ff6de10",
+            "sha256:e38c252bded010c93202295bec9cbf3990255ceb71c6bd1e104caa0a4b44eab4",
+            "sha256:9700a8b6121420cd45014a7ebcc659d17d9919edb2716ad4f40a78677ad906f7",
+            "sha256:50a91eb532f8ffbd2646ad8d3ad5846eb9000e382c1fb896092cfda8d5665110",
+            "sha256:cc726b0c360922ded13407266de05065e3141c266f2001b44cab07ea5d56c7ce",
+            "sha256:ce48297d35c191a720f9246637c268d22445d418321d871e6f47eeba80b9d1dc"
+          ],
+          "diffIds": [
+            "sha256:972aa81ce3d12235b27aae5e4be396139b0a2a0bc2ef7957e743d2a5adb1ade2",
+            "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+            "sha256:f68d9a2b54e5f75bb19915091c052210b77c6fa22bebf9b62cdd743a02635696",
+            "sha256:708d0981ea705921d258d470ffd4ae87639d086e6a9c6831dcbe05c41596ed3c",
+            "sha256:f235f8d5f2b309f239749d6fc12123937aa34815d290f62759e53204d48505fd",
+            "sha256:533f5d73bab13685fbb6570279fc40f8df74936b6d9fb1909c425772bb9e9af0",
+            "sha256:4f63f3a16a9f2d9c8cae66a8477120d6881be79614aeaba5b98ab33fb5ea409a",
+            "sha256:6cc1c34ced6c1d7b76584466dd708a63f5897707e132a83062ed28a35d3a62f6"
+          ],
+          "attestation": "sha256:93f850ab8e91eb3ebf04edd06aae8308c6e8aa1a1a6f3c60ca7c44fc57717fff",
+          "sbomPackages": 28,
+          "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47629097661/attempts/1",
+          "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+          "resolvedDependencies": [
+            {
+              "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Farm64",
+              "digest": {
+                "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+              }
+            },
+            {
+              "uri": "pkg:docker/node@24-alpine?digest=sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238&platform=linux%2Farm64",
+              "digest": {
+                "sha256": "75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+              }
+            }
+          ],
+          "baseManifest": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+        }
+      },
+      "dockerArchiveSha256": "b8198e56b75c9ff6515eb65366e6ba85df533cda38d69702921e6ae11190e103"
+    },
+    "scan": {
+      "amd64": {
+        "counts": {
+          "Vulnerabilities": 0,
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+          "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+          "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+        }
+      },
+      "arm64": {
+        "counts": {
+          "Vulnerabilities": 0,
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-05T13:13:38.714295362Z",
+          "NextUpdate": "2026-12-06T13:13:38.714295092Z",
+          "DownloadedAt": "2026-12-05T15:58:21.653935077Z"
+        }
+      }
+    },
+    "zipPath": "15978608716.zip",
+    "zipSha256": "3421e8a0aadd99bc4b4e46aefe302116a98749e29db39ca23d913eb298c4e12f",
+    "kit": "EM-4-R1-QNAP-47629097661-J4-15964778082.zip",
+    "kitSha256": "d9197d00da261b40f91e5a4176623cf9a03327a51370d56170c5f45b9b64d1b1"
+  },
+  "baselineRun": 47597769781,
+  "j4Artifact": 15964778082,
+  "schema": 4111,
+  "stats": {
+    "frozen": {
+      "cold": {
+        "off": {
+          "n": 60,
+          "HTTP": [
+            109.4,
+            154.78,
+            306.49
+          ],
+          "TTFB": [
+            105.38,
+            147.89,
+            301.22
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            107
+          ],
+          "SQLExec": [
+            83.5,
+            119,
+            180
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.72,
+            3.86,
+            5.4
+          ],
+          "PostSQLUntilSerialize": [
+            7.28,
+            9.79,
+            28.7
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 60,
+          "HTTP": [
+            299.05,
+            387.69,
+            507.25
+          ],
+          "TTFB": [
+            294.93,
+            383.74,
+            498.92
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            4
+          ],
+          "SQLExec": [
+            83.0,
+            104,
+            216
+          ],
+          "PostSQLUntilWorkerSend": [
+            173.81,
+            210.79,
+            234.26
+          ],
+          "workerMatch": [
+            17.67,
+            22.59,
+            24.07
+          ],
+          "dqiIPCAndQueue": [
+            1.39,
+            1.99,
+            2.41
+          ],
+          "Serialization": [
+            2.98,
+            4.55,
+            5.35
+          ],
+          "PostSQLUntilSerialize": [
+            197.59,
+            250.15,
+            281.06
+          ],
+          "requestsWithDisplay": 58,
+          "rowsWithDisplay": 23896
+        },
+        "P95absoluteMs": 232.91,
+        "P95relativePercent": 150.48
+      },
+      "firstWarm": {
+        "off": {
+          "n": 60,
+          "HTTP": [
+            81.6,
+            110.48,
+            195.88
+          ],
+          "TTFB": [
+            77.46,
+            105.99,
+            188.95
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            55.0,
+            74,
+            136
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.84,
+            4.84,
+            5.61
+          ],
+          "PostSQLUntilSerialize": [
+            8.03,
+            14.75,
+            22.28
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 60,
+          "HTTP": [
+            107.03,
+            144.82,
+            237.76
+          ],
+          "TTFB": [
+            102.33,
+            139.62,
+            233.57
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            58.0,
+            81,
+            159
+          ],
+          "PostSQLUntilWorkerSend": [
+            9.39,
+            18.36,
+            22.16
+          ],
+          "workerMatch": [
+            15.97,
+            21.35,
+            51.11
+          ],
+          "dqiIPCAndQueue": [
+            1.25,
+            1.58,
+            2.53
+          ],
+          "Serialization": [
+            3.15,
+            3.86,
+            5.4
+          ],
+          "PostSQLUntilSerialize": [
+            28.83,
+            44.88,
+            80.41
+          ],
+          "requestsWithDisplay": 60,
+          "rowsWithDisplay": 24720
+        },
+        "P95absoluteMs": 34.34,
+        "P95relativePercent": 31.08
+      },
+      "warm50": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            36.4,
+            41.89,
+            42.92
+          ],
+          "TTFB": [
+            35.9,
+            41.52,
+            42.53
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            31.0,
+            36,
+            37
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.33,
+            0.49,
+            0.6
+          ],
+          "PostSQLUntilSerialize": [
+            0.64,
+            0.8,
+            1.45
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            44.13,
+            48.08,
+            55.03
+          ],
+          "TTFB": [
+            43.68,
+            47.61,
+            54.27
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            32,
+            35
+          ],
+          "PostSQLUntilWorkerSend": [
+            0.65,
+            0.87,
+            0.95
+          ],
+          "workerMatch": [
+            7.39,
+            10.51,
+            11.85
+          ],
+          "dqiIPCAndQueue": [
+            0.64,
+            0.85,
+            1.7
+          ],
+          "Serialization": [
+            0.31,
+            0.5,
+            0.69
+          ],
+          "PostSQLUntilSerialize": [
+            9.68,
+            12.72,
+            15.08
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 1560
+        },
+        "P95absoluteMs": 6.19,
+        "P95relativePercent": 14.78
+      },
+      "warm100": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            36.57,
+            40.45,
+            50.32
+          ],
+          "TTFB": [
+            35.71,
+            39.7,
+            49.61
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            30.0,
+            34,
+            35
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.72,
+            0.98,
+            1.11
+          ],
+          "PostSQLUntilSerialize": [
+            0.96,
+            1.2,
+            1.56
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            52.61,
+            56.52,
+            59.49
+          ],
+          "TTFB": [
+            51.73,
+            55.72,
+            58.72
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            32,
+            32
+          ],
+          "PostSQLUntilWorkerSend": [
+            0.95,
+            1.24,
+            1.69
+          ],
+          "workerMatch": [
+            14.45,
+            15.72,
+            19.83
+          ],
+          "dqiIPCAndQueue": [
+            0.92,
+            1.07,
+            1.17
+          ],
+          "Serialization": [
+            0.66,
+            0.9,
+            1.0
+          ],
+          "PostSQLUntilSerialize": [
+            17.76,
+            19.25,
+            23.71
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 3320
+        },
+        "P95absoluteMs": 16.07,
+        "P95relativePercent": 39.73
+      },
+      "warm200": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            39.56,
+            45.68,
+            53.53
+          ],
+          "TTFB": [
+            38.28,
+            43.89,
+            52.18
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            31.0,
+            35,
+            44
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.13,
+            1.51,
+            3.32
+          ],
+          "PostSQLUntilSerialize": [
+            1.48,
+            1.91,
+            4.28
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            57.73,
+            65.91,
+            91.09
+          ],
+          "TTFB": [
+            56.21,
+            63.88,
+            89.65
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            31.0,
+            33,
+            62
+          ],
+          "PostSQLUntilWorkerSend": [
+            1.56,
+            1.91,
+            3.19
+          ],
+          "workerMatch": [
+            14.76,
+            18.11,
+            20.87
+          ],
+          "dqiIPCAndQueue": [
+            0.97,
+            1.36,
+            1.88
+          ],
+          "Serialization": [
+            1.28,
+            2.09,
+            2.52
+          ],
+          "PostSQLUntilSerialize": [
+            19.04,
+            22.54,
+            27.39
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 6600
+        },
+        "P95absoluteMs": 20.23,
+        "P95relativePercent": 44.29
+      },
+      "warm500": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            51.37,
+            55.82,
+            81.95
+          ],
+          "TTFB": [
+            48.51,
+            52.61,
+            79.23
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            35.0,
+            38,
+            65
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.66,
+            3.71,
+            4.36
+          ],
+          "PostSQLUntilSerialize": [
+            3.24,
+            4.51,
+            4.88
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            70.13,
+            77.58,
+            86.28
+          ],
+          "TTFB": [
+            66.44,
+            73.99,
+            83.12
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            36.0,
+            40,
+            43
+          ],
+          "PostSQLUntilWorkerSend": [
+            3.33,
+            4.89,
+            5.85
+          ],
+          "workerMatch": [
+            14.81,
+            20.31,
+            23.33
+          ],
+          "dqiIPCAndQueue": [
+            1.0,
+            1.17,
+            1.45
+          ],
+          "Serialization": [
+            2.87,
+            3.54,
+            3.78
+          ],
+          "PostSQLUntilSerialize": [
+            20.7,
+            26.4,
+            29.62
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 16480
+        },
+        "P95absoluteMs": 21.76,
+        "P95relativePercent": 38.98
+      },
+      "concurrent4": {
+        "off": {
+          "n": 80,
+          "HTTP": [
+            120.88,
+            176.45,
+            209.92
+          ],
+          "TTFB": [
+            117.86,
+            173.79,
+            206.47
+          ],
+          "SQLQueue": [
+            59.0,
+            121,
+            141
+          ],
+          "SQLExec": [
+            38.0,
+            45,
+            52
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.77,
+            3.67,
+            5.61
+          ],
+          "PostSQLUntilSerialize": [
+            3.67,
+            4.51,
+            8.42
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 80,
+          "HTTP": [
+            172.7,
+            222.54,
+            338.01
+          ],
+          "TTFB": [
+            168.77,
+            219.46,
+            334.32
+          ],
+          "SQLQueue": [
+            80.0,
+            140,
+            219
+          ],
+          "SQLExec": [
+            46.0,
+            58,
+            81
+          ],
+          "PostSQLUntilWorkerSend": [
+            3.97,
+            5.08,
+            7.5
+          ],
+          "workerMatch": [
+            20.11,
+            24.07,
+            28.43
+          ],
+          "dqiIPCAndQueue": [
+            1.16,
+            1.91,
+            2.89
+          ],
+          "Serialization": [
+            3.65,
+            5.39,
+            6.45
+          ],
+          "PostSQLUntilSerialize": [
+            28.28,
+            33.69,
+            36.6
+          ],
+          "requestsWithDisplay": 80,
+          "rowsWithDisplay": 33120
+        },
+        "P95absoluteMs": 46.09,
+        "P95relativePercent": 26.12
+      }
+    },
+    "source": {
+      "cold": {
+        "off": {
+          "n": 20,
+          "HTTP": [
+            110.01,
+            144.43,
+            174.18
+          ],
+          "TTFB": [
+            105.7,
+            140.45,
+            165.81
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            84.5,
+            113,
+            132
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.78,
+            3.83,
+            5.51
+          ],
+          "PostSQLUntilSerialize": [
+            8.05,
+            10.96,
+            11.95
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 20,
+          "HTTP": [
+            109.56,
+            133.27,
+            166.13
+          ],
+          "TTFB": [
+            104.84,
+            127.31,
+            161.0
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            82.0,
+            100,
+            129
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.78,
+            3.11,
+            3.13
+          ],
+          "PostSQLUntilSerialize": [
+            7.57,
+            9.16,
+            12.77
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "P95absoluteMs": -11.16,
+        "P95relativePercent": -7.73
+      },
+      "firstWarm": {
+        "off": {
+          "n": 20,
+          "HTTP": [
+            83.81,
+            103.46,
+            175.48
+          ],
+          "TTFB": [
+            79.06,
+            98.85,
+            170.59
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            54.5,
+            71,
+            122
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.8,
+            6.4,
+            7.64
+          ],
+          "PostSQLUntilSerialize": [
+            7.75,
+            14.55,
+            18.74
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 20,
+          "HTTP": [
+            85.66,
+            104.91,
+            110.16
+          ],
+          "TTFB": [
+            81.36,
+            97.9,
+            103.52
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            57.0,
+            68,
+            71
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.99,
+            3.73,
+            4.2
+          ],
+          "PostSQLUntilSerialize": [
+            8.63,
+            14.18,
+            16.03
+          ],
+          "requestsWithDisplay": 20,
+          "rowsWithDisplay": 8240
+        },
+        "P95absoluteMs": 1.45,
+        "P95relativePercent": 1.4
+      },
+      "warm50": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            36.09,
+            41.85,
+            50.36
+          ],
+          "TTFB": [
+            35.6,
+            41.38,
+            49.87
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            30.0,
+            36,
+            45
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.27,
+            0.51,
+            0.73
+          ],
+          "PostSQLUntilSerialize": [
+            0.61,
+            0.91,
+            1.15
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            35.37,
+            39.89,
+            40.66
+          ],
+          "TTFB": [
+            34.93,
+            39.46,
+            40.17
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            30.0,
+            33,
+            34
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.34,
+            0.63,
+            0.66
+          ],
+          "PostSQLUntilSerialize": [
+            0.64,
+            1.04,
+            1.2
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 1560
+        },
+        "P95absoluteMs": -1.96,
+        "P95relativePercent": -4.68
+      },
+      "warm100": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            36.56,
+            41.83,
+            45.68
+          ],
+          "TTFB": [
+            35.65,
+            41.03,
+            44.82
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            33,
+            37
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.75,
+            0.89,
+            0.92
+          ],
+          "PostSQLUntilSerialize": [
+            0.94,
+            1.13,
+            2.13
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            36.74,
+            40.14,
+            44.61
+          ],
+          "TTFB": [
+            35.77,
+            39.33,
+            43.75
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            32,
+            37
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.84,
+            1.03,
+            1.06
+          ],
+          "PostSQLUntilSerialize": [
+            0.94,
+            1.16,
+            1.37
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 3320
+        },
+        "P95absoluteMs": -1.69,
+        "P95relativePercent": -4.04
+      },
+      "warm200": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            40.16,
+            41.68,
+            45.68
+          ],
+          "TTFB": [
+            38.7,
+            40.25,
+            43.27
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            31.0,
+            32,
+            33
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.1,
+            1.51,
+            3.31
+          ],
+          "PostSQLUntilSerialize": [
+            1.49,
+            1.8,
+            3.09
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            40.73,
+            47.17,
+            73.11
+          ],
+          "TTFB": [
+            39.09,
+            44.65,
+            70.95
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            31.0,
+            33,
+            61
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.31,
+            1.64,
+            4.99
+          ],
+          "PostSQLUntilSerialize": [
+            1.53,
+            1.78,
+            3.94
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 6600
+        },
+        "P95absoluteMs": 5.49,
+        "P95relativePercent": 13.17
+      },
+      "warm500": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            51.03,
+            55.45,
+            57.77
+          ],
+          "TTFB": [
+            48.07,
+            52.38,
+            54.79
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            35.0,
+            40,
+            42
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.66,
+            3.3,
+            4.8
+          ],
+          "PostSQLUntilSerialize": [
+            3.21,
+            4.46,
+            4.78
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            53.93,
+            58.32,
+            61.22
+          ],
+          "TTFB": [
+            50.24,
+            54.98,
+            57.75
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            36.0,
+            39,
+            40
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.89,
+            3.79,
+            4.28
+          ],
+          "PostSQLUntilSerialize": [
+            3.36,
+            4.92,
+            5.84
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 16480
+        },
+        "P95absoluteMs": 2.87,
+        "P95relativePercent": 5.18
+      },
+      "concurrent4": {
+        "off": {
+          "n": 80,
+          "HTTP": [
+            111.28,
+            180.01,
+            225.38
+          ],
+          "TTFB": [
+            108.14,
+            176.65,
+            222.29
+          ],
+          "SQLQueue": [
+            56.5,
+            119,
+            139
+          ],
+          "SQLExec": [
+            38.0,
+            43,
+            69
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.75,
+            3.57,
+            9.82
+          ],
+          "PostSQLUntilSerialize": [
+            3.47,
+            4.46,
+            5.49
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 80,
+          "HTTP": [
+            121.7,
+            175.91,
+            223.96
+          ],
+          "TTFB": [
+            118.06,
+            172.23,
+            219.16
+          ],
+          "SQLQueue": [
+            55.5,
+            118,
+            147
+          ],
+          "SQLExec": [
+            38.0,
+            42,
+            58
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            3.02,
+            3.71,
+            5.35
+          ],
+          "PostSQLUntilSerialize": [
+            4.1,
+            5.02,
+            6.74
+          ],
+          "requestsWithDisplay": 80,
+          "rowsWithDisplay": 33120
+        },
+        "P95absoluteMs": -4.1,
+        "P95relativePercent": -2.28
+      }
+    },
+    "final": {
+      "cold": {
+        "off": {
+          "n": 60,
+          "HTTP": [
+            104.89,
+            113.66,
+            121.05
+          ],
+          "TTFB": [
+            100.91,
+            109.05,
+            114.69
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            81.0,
+            86,
+            90
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.63,
+            3.56,
+            3.91
+          ],
+          "PostSQLUntilSerialize": [
+            6.98,
+            8.2,
+            9.37
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 60,
+          "HTTP": [
+            107.33,
+            123.69,
+            129.96
+          ],
+          "TTFB": [
+            102.35,
+            116.44,
+            124.36
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            81.0,
+            89,
+            102
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.55,
+            3.07,
+            5.4
+          ],
+          "PostSQLUntilSerialize": [
+            7.38,
+            9.62,
+            14.06
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "P95absoluteMs": 10.03,
+        "P95relativePercent": 8.82
+      },
+      "firstWarm": {
+        "off": {
+          "n": 60,
+          "HTTP": [
+            78.62,
+            84.72,
+            99.34
+          ],
+          "TTFB": [
+            74.82,
+            80.96,
+            94.5
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            52.5,
+            58,
+            70
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.63,
+            3.4,
+            4.18
+          ],
+          "PostSQLUntilSerialize": [
+            7.69,
+            10.1,
+            13.46
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 60,
+          "HTTP": [
+            83.0,
+            92.09,
+            119.66
+          ],
+          "TTFB": [
+            78.91,
+            86.57,
+            113.69
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            55.0,
+            60,
+            81
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.96,
+            3.68,
+            5.85
+          ],
+          "PostSQLUntilSerialize": [
+            8.88,
+            12.71,
+            15.45
+          ],
+          "requestsWithDisplay": 60,
+          "rowsWithDisplay": 24720
+        },
+        "P95absoluteMs": 7.37,
+        "P95relativePercent": 8.7
+      },
+      "warm50": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            34.03,
+            39.72,
+            62.78
+          ],
+          "TTFB": [
+            33.64,
+            39.35,
+            62.37
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            28.0,
+            34,
+            56
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.28,
+            0.42,
+            0.53
+          ],
+          "PostSQLUntilSerialize": [
+            0.58,
+            0.94,
+            1.04
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            34.73,
+            39.96,
+            40.67
+          ],
+          "TTFB": [
+            34.29,
+            39.57,
+            40.01
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            34,
+            34
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.31,
+            0.44,
+            0.62
+          ],
+          "PostSQLUntilSerialize": [
+            0.62,
+            0.84,
+            1.33
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 1560
+        },
+        "P95absoluteMs": 0.24,
+        "P95relativePercent": 0.6
+      },
+      "warm100": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            35.19,
+            37.65,
+            39.95
+          ],
+          "TTFB": [
+            34.27,
+            36.94,
+            38.96
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            28.0,
+            31,
+            31
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.68,
+            0.89,
+            0.95
+          ],
+          "PostSQLUntilSerialize": [
+            0.89,
+            1.18,
+            1.33
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            35.36,
+            37.91,
+            38.84
+          ],
+          "TTFB": [
+            34.23,
+            36.88,
+            37.91
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            28.0,
+            30,
+            31
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.85,
+            1.02,
+            1.67
+          ],
+          "PostSQLUntilSerialize": [
+            0.9,
+            1.11,
+            1.5
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 3320
+        },
+        "P95absoluteMs": 0.26,
+        "P95relativePercent": 0.69
+      },
+      "warm200": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            38.09,
+            45.77,
+            51.5
+          ],
+          "TTFB": [
+            36.64,
+            44.42,
+            49.99
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            32,
+            41
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.17,
+            1.46,
+            3.43
+          ],
+          "PostSQLUntilSerialize": [
+            1.45,
+            1.8,
+            3.69
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            39.29,
+            44.8,
+            70.33
+          ],
+          "TTFB": [
+            37.42,
+            43.23,
+            68.55
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            30.0,
+            33,
+            59
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.3,
+            1.72,
+            3.6
+          ],
+          "PostSQLUntilSerialize": [
+            1.51,
+            1.84,
+            3.52
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 6600
+        },
+        "P95absoluteMs": -0.97,
+        "P95relativePercent": -2.12
+      },
+      "warm500": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            52.09,
+            59.49,
+            63.33
+          ],
+          "TTFB": [
+            48.76,
+            56.13,
+            59.5
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            35.5,
+            43,
+            45
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.74,
+            3.7,
+            3.83
+          ],
+          "PostSQLUntilSerialize": [
+            3.28,
+            4.26,
+            5.05
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            52.81,
+            65.72,
+            74.47
+          ],
+          "TTFB": [
+            49.55,
+            61.59,
+            70.54
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            35.0,
+            44,
+            49
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.9,
+            5.3,
+            5.63
+          ],
+          "PostSQLUntilSerialize": [
+            3.49,
+            4.72,
+            14.92
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 16480
+        },
+        "P95absoluteMs": 6.23,
+        "P95relativePercent": 10.47
+      },
+      "concurrent4": {
+        "off": {
+          "n": 80,
+          "HTTP": [
+            123.55,
+            181.81,
+            301.22
+          ],
+          "TTFB": [
+            119.86,
+            176.98,
+            297.95
+          ],
+          "SQLQueue": [
+            70.0,
+            117,
+            211
+          ],
+          "SQLExec": [
+            37.0,
+            51,
+            71
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.74,
+            3.48,
+            3.91
+          ],
+          "PostSQLUntilSerialize": [
+            3.44,
+            4.41,
+            11.98
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 80,
+          "HTTP": [
+            117.98,
+            181.2,
+            191.9
+          ],
+          "TTFB": [
+            113.47,
+            177.51,
+            187.64
+          ],
+          "SQLQueue": [
+            56.5,
+            122,
+            126
+          ],
+          "SQLExec": [
+            38.0,
+            43,
+            45
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            3.15,
+            4.87,
+            6.07
+          ],
+          "PostSQLUntilSerialize": [
+            3.81,
+            5.2,
+            6.35
+          ],
+          "requestsWithDisplay": 80,
+          "rowsWithDisplay": 33120
+        },
+        "P95absoluteMs": -0.61,
+        "P95relativePercent": -0.34
+      }
+    },
+    "browser": {
+      "chromium": {
+        "state": "PASS",
+        "logo": {
+          "state": "PASS",
+          "requests": 1
+        },
+        "error": null,
+        "sizes": {
+          "50": {
+            "frozen": {
+              "e2e": [
+                50.0,
+                54.4,
+                116.2
+              ],
+              "http": [
+                37.55,
+                42.2,
+                89.7
+              ],
+              "dom": [
+                11.2,
+                14.7,
+                25.6
+              ]
+            },
+            "off": {
+              "e2e": [
+                50.05,
+                60.7,
+                69
+              ],
+              "http": [
+                36.75,
+                44.1,
+                52.9
+              ],
+              "dom": [
+                11.8,
+                15.4,
+                16.1
+              ]
+            },
+            "on": {
+              "e2e": [
+                47.75,
+                57,
+                61
+              ],
+              "http": [
+                35.8,
+                44.2,
+                47.3
+              ],
+              "dom": [
+                11.0,
+                12.7,
+                12.9
+              ]
+            }
+          },
+          "100": {
+            "frozen": {
+              "e2e": [
+                52.3,
+                63,
+                88.3
+              ],
+              "http": [
+                38.6,
+                47.6,
+                72.5
+              ],
+              "dom": [
+                13.1,
+                15.3,
+                15.9
+              ]
+            },
+            "off": {
+              "e2e": [
+                52.0,
+                56.4,
+                57.8
+              ],
+              "http": [
+                37.95,
+                40.6,
+                43.2
+              ],
+              "dom": [
+                12.85,
+                16.6,
+                16.9
+              ]
+            },
+            "on": {
+              "e2e": [
+                50.8,
+                57.8,
+                58.9
+              ],
+              "http": [
+                37.75,
+                42.6,
+                44
+              ],
+              "dom": [
+                13.0,
+                15.7,
+                15.9
+              ]
+            }
+          },
+          "200": {
+            "frozen": {
+              "e2e": [
+                61.25,
+                63.8,
+                64
+              ],
+              "http": [
+                42.4,
+                44.6,
+                45.8
+              ],
+              "dom": [
+                17.8,
+                20.6,
+                21
+              ]
+            },
+            "off": {
+              "e2e": [
+                60.3,
+                67.7,
+                90.1
+              ],
+              "http": [
+                42.2,
+                49.6,
+                72
+              ],
+              "dom": [
+                17.45,
+                18.9,
+                20.7
+              ]
+            },
+            "on": {
+              "e2e": [
+                60.15,
+                64.1,
+                92.2
+              ],
+              "http": [
+                40.4,
+                44.3,
+                72.1
+              ],
+              "dom": [
+                19.05,
+                20.9,
+                20.9
+              ]
+            }
+          },
+          "500": {
+            "frozen": {
+              "e2e": [
+                88.4,
+                101.5,
+                105.4
+              ],
+              "http": [
+                53.95,
+                63.3,
+                65.2
+              ],
+              "dom": [
+                33.3,
+                37.2,
+                41.4
+              ]
+            },
+            "off": {
+              "e2e": [
+                85.9,
+                93.1,
+                98.9
+              ],
+              "http": [
+                53.25,
+                56.8,
+                61
+              ],
+              "dom": [
+                31.55,
+                34.4,
+                44.3
+              ]
+            },
+            "on": {
+              "e2e": [
+                91.8,
+                109.5,
+                112.8
+              ],
+              "http": [
+                53.7,
+                57.2,
+                67.8
+              ],
+              "dom": [
+                38.35,
+                44.4,
+                51.8
+              ]
+            }
+          }
+        }
+      },
+      "firefox": {
+        "state": "PASS",
+        "logo": {
+          "state": "PASS",
+          "requests": 1
+        },
+        "error": null,
+        "sizes": {
+          "50": {
+            "frozen": {
+              "e2e": [
+                55.0,
+                61,
+                73
+              ],
+              "http": [
+                39.0,
+                41,
+                42
+              ],
+              "dom": [
+                14.5,
+                20,
+                33
+              ]
+            },
+            "off": {
+              "e2e": [
+                53.0,
+                55,
+                56
+              ],
+              "http": [
+                39.0,
+                40,
+                43
+              ],
+              "dom": [
+                13.0,
+                15,
+                15
+              ]
+            },
+            "on": {
+              "e2e": [
+                50.0,
+                54,
+                55
+              ],
+              "http": [
+                37.0,
+                41,
+                42
+              ],
+              "dom": [
+                12.0,
+                15,
+                16
+              ]
+            }
+          },
+          "100": {
+            "frozen": {
+              "e2e": [
+                53.5,
+                60,
+                84
+              ],
+              "http": [
+                40.0,
+                47,
+                72
+              ],
+              "dom": [
+                13.0,
+                14,
+                15
+              ]
+            },
+            "off": {
+              "e2e": [
+                53.0,
+                61,
+                82
+              ],
+              "http": [
+                39.0,
+                43,
+                70
+              ],
+              "dom": [
+                13.0,
+                17,
+                18
+              ]
+            },
+            "on": {
+              "e2e": [
+                50.5,
+                56,
+                79
+              ],
+              "http": [
+                38.0,
+                42,
+                69
+              ],
+              "dom": [
+                12.0,
+                14,
+                18
+              ]
+            }
+          },
+          "200": {
+            "frozen": {
+              "e2e": [
+                62.5,
+                80,
+                81
+              ],
+              "http": [
+                46.5,
+                62,
+                63
+              ],
+              "dom": [
+                15.0,
+                18,
+                21
+              ]
+            },
+            "off": {
+              "e2e": [
+                60.0,
+                76,
+                78
+              ],
+              "http": [
+                45.0,
+                55,
+                59
+              ],
+              "dom": [
+                14.0,
+                19,
+                22
+              ]
+            },
+            "on": {
+              "e2e": [
+                60.0,
+                66,
+                70
+              ],
+              "http": [
+                45.0,
+                54,
+                56
+              ],
+              "dom": [
+                13.5,
+                17,
+                17
+              ]
+            }
+          },
+          "500": {
+            "frozen": {
+              "e2e": [
+                79.0,
+                120,
+                132
+              ],
+              "http": [
+                59.0,
+                88,
+                108
+              ],
+              "dom": [
+                19.0,
+                24,
+                32
+              ]
+            },
+            "off": {
+              "e2e": [
+                79.5,
+                91,
+                138
+              ],
+              "http": [
+                59.0,
+                65,
+                116
+              ],
+              "dom": [
+                18.5,
+                25,
+                26
+              ]
+            },
+            "on": {
+              "e2e": [
+                77.5,
+                98,
+                148
+              ],
+              "http": [
+                57.5,
+                75,
+                123
+              ],
+              "dom": [
+                18.0,
+                24,
+                26
+              ]
+            }
+          }
+        }
+      },
+      "webkit": {
+        "state": "PASS",
+        "logo": {
+          "state": "PASS",
+          "requests": 1
+        },
+        "error": null,
+        "sizes": {
+          "50": {
+            "frozen": {
+              "e2e": [
+                57.5,
+                69,
+                72
+              ],
+              "http": [
+                45.0,
+                52,
+                55
+              ],
+              "dom": [
+                11.0,
+                15,
+                16
+              ]
+            },
+            "off": {
+              "e2e": [
+                57.5,
+                70,
+                110
+              ],
+              "http": [
+                44.0,
+                54,
+                95
+              ],
+              "dom": [
+                12.0,
+                15,
+                15
+              ]
+            },
+            "on": {
+              "e2e": [
+                57.5,
+                65,
+                86
+              ],
+              "http": [
+                43.0,
+                48,
+                74
+              ],
+              "dom": [
+                13.0,
+                14,
+                15
+              ]
+            }
+          },
+          "100": {
+            "frozen": {
+              "e2e": [
+                60.0,
+                70,
+                73
+              ],
+              "http": [
+                45.0,
+                49,
+                49
+              ],
+              "dom": [
+                13.5,
+                22,
+                23
+              ]
+            },
+            "off": {
+              "e2e": [
+                59.0,
+                67,
+                69
+              ],
+              "http": [
+                44.5,
+                47,
+                50
+              ],
+              "dom": [
+                13.5,
+                16,
+                25
+              ]
+            },
+            "on": {
+              "e2e": [
+                59.0,
+                66,
+                67
+              ],
+              "http": [
+                44.0,
+                46,
+                47
+              ],
+              "dom": [
+                14.0,
+                17,
+                22
+              ]
+            }
+          },
+          "200": {
+            "frozen": {
+              "e2e": [
+                74.5,
+                103,
+                122
+              ],
+              "http": [
+                52.0,
+                81,
+                86
+              ],
+              "dom": [
+                21.0,
+                33,
+                34
+              ]
+            },
+            "off": {
+              "e2e": [
+                74.0,
+                113,
+                162
+              ],
+              "http": [
+                52.5,
+                82,
+                128
+              ],
+              "dom": [
+                20.0,
+                31,
+                32
+              ]
+            },
+            "on": {
+              "e2e": [
+                73.0,
+                117,
+                141
+              ],
+              "http": [
+                52.0,
+                84,
+                88
+              ],
+              "dom": [
+                20.5,
+                30,
+                56
+              ]
+            }
+          },
+          "500": {
+            "frozen": {
+              "e2e": [
+                101.5,
+                116,
+                126
+              ],
+              "http": [
+                64.0,
+                68,
+                84
+              ],
+              "dom": [
+                37.0,
+                46,
+                47
+              ]
+            },
+            "off": {
+              "e2e": [
+                100.5,
+                118,
+                121
+              ],
+              "http": [
+                63.5,
+                71,
+                71
+              ],
+              "dom": [
+                37.0,
+                49,
+                50
+              ]
+            },
+            "on": {
+              "e2e": [
+                110.0,
+                123,
+                126
+              ],
+              "http": [
+                68.5,
+                76,
+                76
+              ],
+              "dom": [
+                39.0,
+                49,
+                51
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "browserRecheck": {
+    "firefox": {
+      "100": {
+        "n": 40,
+        "baselineDOM": [
+          13.0,
+          19,
+          22
+        ],
+        "candidateDOM": [
+          13.0,
+          19,
+          23
+        ],
+        "change": 0.0
+      }
+    }
+  },
+  "switch": {
+    "frozen": {
+      "n": 8,
+      "activation": [
+        700.358,
+        757.001,
+        757.001
+      ],
+      "firstUsable": [
+        124.7,
+        129.712,
+        129.712
+      ],
+      "pendingRaw": [
+        0.001,
+        0.019,
+        0.088
+      ]
+    },
+    "final": {
+      "n": 8,
+      "activation": [
+        709.677,
+        777.439,
+        777.439
+      ],
+      "firstUsable": [
+        151.475,
+        201.707,
+        201.707
+      ],
+      "pendingRaw": [
+        0.001,
+        0.016,
+        0.122
+      ]
+    }
+  },
+  "qnap": {
+    "synthetic": "EM_PASS J2_ROLLBACK_PENDING_EXACT_IMAGE_ABSENT",
+    "real": "PENDING",
+    "localPerformance": {
+      "on": {
+        "enabled": true,
+        "unifiedId": "dqi-unified-e630ff389a260dde199b0b39568c42f5eac185d42c561fa3f764a03159ba6785",
+        "first": {
+          "ms": 151.100197,
+          "rows": 1,
+          "decorated": 0
+        },
+        "warm": {
+          "samples": 25,
+          "p50": 38.20529900000008,
+          "p95": 41.85519899999986,
+          "p99": 41.967700000000036,
+          "decorated": 0
+        },
+        "concurrent": {
+          "samples": 48,
+          "p50": 95.74349799999982,
+          "p95": 141.83049600000004,
+          "p99": 174.31829599999992,
+          "decorated": 0
+        },
+        "warmSamples": [
+          {
+            "ms": 41.967700000000036,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.8898989999999,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.030799,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.20529900000008,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.151099000000045,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.556899000000044,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.214898999999946,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.15379900000005,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.761699999999905,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.72759899999994,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.425298999999995,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.408998999999994,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 40.165299000000005,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.47609899999998,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.752298999999994,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.4681999999998,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.32879899999989,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.87569899999994,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 41.85519899999986,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.77419899999995,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.36479899999995,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 40.786599000000024,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.4583990000001,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.475598999999875,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 40.10289999999986,
+            "rows": 1,
+            "decorated": 0
+          }
+        ],
+        "concurrentSamples": [
+          [
+            {
+              "ms": 43.08919900000001,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 74.841498,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 109.24099699999988,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 141.21679599999993,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 38.73269900000014,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 70.35639900000001,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 105.94559800000002,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 137.02439700000014,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 39.73729900000012,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 70.49079899999992,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 101.71889800000008,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 136.68359699999996,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 43.72729900000013,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 74.99399799999992,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 108.42889799999966,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 140.89979700000004,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 40.65819899999997,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 71.84619800000019,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 104.01339700000017,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 134.4965970000003,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 62.27599800000007,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 111.12769700000035,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 141.83049600000004,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 174.31829599999992,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 38.49739899999986,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 69.08019799999965,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 100.34199700000045,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 136.6239969999997,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 46.855197999999746,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 79.62159800000018,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 112.40189700000019,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 143.16919600000028,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 38.72959899999978,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 67.47339899999997,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 96.36629799999992,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 125.502297,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 36.40149999999994,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 66.10749899999973,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 95.74349799999982,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 124.47799699999996,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 37.7457000000004,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 67.1168990000001,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 97.27269800000022,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 130.0309970000003,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 39.8125,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 72.45149899999979,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 104.22049800000013,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 134.98869700000023,
+              "rows": 0,
+              "decorated": 0
+            }
+          ]
+        ],
+        "cgroupMemoryPeakBytes": 183980032
+      },
+      "off": {
+        "enabled": false,
+        "unifiedId": "dqi-unified-e630ff389a260dde199b0b39568c42f5eac185d42c561fa3f764a03159ba6785",
+        "first": {
+          "ms": 154.91690000000003,
+          "rows": 1,
+          "decorated": 0
+        },
+        "warm": {
+          "samples": 25,
+          "p50": 37.52590000000009,
+          "p95": 39.993799999999965,
+          "p99": 43.55179999999996,
+          "decorated": 0
+        },
+        "concurrent": {
+          "samples": 48,
+          "p50": 97.11089999999967,
+          "p95": 142.10959999999977,
+          "p99": 174.73259999999982,
+          "decorated": 0
+        },
+        "warmSamples": [
+          {
+            "ms": 38.04970000000003,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.172000000000025,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 43.55179999999996,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.22669999999994,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.450199999999995,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.184600000000046,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.86970000000008,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.932199999999966,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 35.8895,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 35.512600000000134,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.59780000000001,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.11929999999984,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.59850000000006,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.87459999999987,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 34.09009999999989,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 38.822400000000016,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.359500000000025,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.20569999999998,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.993799999999965,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.153099999999995,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.52590000000009,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 37.0003999999999,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 39.23980000000006,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 36.44880000000012,
+            "rows": 1,
+            "decorated": 0
+          },
+          {
+            "ms": 35.91859999999997,
+            "rows": 1,
+            "decorated": 0
+          }
+        ],
+        "concurrentSamples": [
+          [
+            {
+              "ms": 39.73979999999983,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 70.8451,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 101.55950000000007,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 130.69869999999992,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 40.31089999999995,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 72.76560000000018,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 103.9242999999999,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 135.84789999999998,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 40.89539999999988,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 72.01180000000022,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 103.57230000000004,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 133.97040000000015,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 38.939800000000105,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 69.03120100000024,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 100.87160100000006,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 130.49110099999984,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 41.13999999999987,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 72.67070000000012,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 108.19929999999977,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 139.50610000000006,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 56.97389999999996,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 98.06089999999995,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 143.77089999999998,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 174.73259999999982,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 40.91820000000007,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 71.24969999999985,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 101.23490000000038,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 131.40650000000005,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 40.027700000000095,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 72.50779999999986,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 104.81759999999986,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 135.26980000000003,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 39.11030000000028,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 69.29230000000007,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 98.69650000000001,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 128.26610000000028,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 38.05819999999994,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 67.30960000000005,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 97.11089999999967,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 127.80529999999999,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 42.51800000000003,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 75.94390000000021,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 108.28470000000016,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 139.85629999999992,
+              "rows": 0,
+              "decorated": 0
+            }
+          ],
+          [
+            {
+              "ms": 41.204499999999825,
+              "rows": 1,
+              "decorated": 0
+            },
+            {
+              "ms": 71.81219999999985,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 105.69380000000001,
+              "rows": 0,
+              "decorated": 0
+            },
+            {
+              "ms": 142.10959999999977,
+              "rows": 0,
+              "decorated": 0
+            }
+          ]
+        ],
+        "cgroupMemoryPeakBytes": 152649728
+      }
+    }
+  },
+  "risks": [
+    "chromium 50 行普通档 DOM P95 +4.8%，端到端 P95 +11.6%。端到端上升作为独立观察记录。",
+    "firefox 100 行普通档 DQI OFF，DOM P95 +21.4%，超过原 +10% DOM 门禁。同期端到端 +1.7%。"
+  ],
+  "sampleSha256": {
+    "frozen.json": "f10adcd4714db2ceb75b85250c89d2138b873feddfdf700fac4412f98e226397",
+    "source.json": "39fe2d0119567f4660a49dae4720c2dbba29ecb4f5d6a929bc082e29b5bf59ca",
+    "final.json": "6cb0698a0b34324429214e969765d716771c7b81642ad815c90f721b4d8a4b13",
+    "browser.json": "5e642fe6e6fb05858609fc8f4e6770baa65ca0cf4e9856115587977d6d7d198c",
+    "browser-recheck.json": "74b9d4a8640721daa529fd1f49b4e3a42051237f44a8f655f2700bc14f19b2f7",
+    "switch.log": "2a28284ba8c07eafba9f8f0d4a1200b89ecdf4eb9ae0c0f1c9c00865b0dcd3f6"
+  }
+}

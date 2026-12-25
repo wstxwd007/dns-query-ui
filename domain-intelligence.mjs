@@ -198,6 +198,96 @@ export function setLearnedEntries(entries = []) {
   return learnedIndex.size;
 }
 
+export function extractCnameTargets(answers) {
+  if (!answers) return [];
+  let items = answers;
+  if (typeof answers === "string") {
+    const trimmed = answers.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        items = Array.isArray(parsed) ? parsed : [parsed];
+      } catch {
+        items = trimmed.split(/[;,\n]+/u);
+      }
+    } else {
+      items = trimmed.split(/[;,\n]+/u);
+    }
+  }
+  if (!Array.isArray(items)) return [];
+  const targets = [];
+  const seen = new Set();
+  for (const item of items) {
+    let candidate = "";
+    if (typeof item === "string") {
+      const m = item.trim().match(/^CNAME\s+([a-z0-9_.-]+)$/i);
+      if (m) candidate = cleanHostname(m[1]);
+    } else if (item && typeof item === "object") {
+      const type = String(item.type || item.recordType || "").trim().toUpperCase();
+      if (type === "CNAME") {
+        candidate = cleanHostname(item.value || item.rdata || item.data || item.target || item.cname || "");
+      }
+    }
+    if (candidate && isValidDnsHostname(candidate) && !seen.has(candidate)) {
+      seen.add(candidate);
+      targets.push(candidate);
+    }
+  }
+  return targets;
+}
+
+function protocolFallbackIdentity(hostname) {
+  if (!hostname) return null;
+  if (matchesSuffix(hostname, "in-addr.arpa") || matchesSuffix(hostname, "ip6.arpa")) {
+    return { id: "protocol:reverse_dns", name: "反向 DNS 解析", vendor: "", role: "reverse_dns", category: "network", infrastructure: true };
+  }
+  if (matchesSuffix(hostname, "local") || matchesSuffix(hostname, "lan") || matchesSuffix(hostname, "home.arpa")
+      || hostname.startsWith("_dns-sd.") || hostname.includes("._dns-sd.")) {
+    return { id: "protocol:local_discovery", name: "局域网服务发现", vendor: "", role: "local_discovery", category: "network", infrastructure: true };
+  }
+  if (/^(?:[a-z0-9-]+\.)*ntp\./i.test(hostname) || /^ntp[0-9-]*\./i.test(hostname) || /^time[0-9-]*\./i.test(hostname)) {
+    return { id: "protocol:ntp", name: "网络时间同步 (NTP)", vendor: "", role: "ntp", category: "network", infrastructure: true };
+  }
+  if (/^(?:stun|turn)[0-9-]*\./i.test(hostname)) {
+    return { id: "protocol:stun", name: "NAT 穿透 / 连通性探测", vendor: "", role: "connectivity", category: "network", infrastructure: true };
+  }
+  return null;
+}
+
+export function describeDomainWithAnswers(value, answers, customRules = {}) {
+  const direct = describeDomain(value, customRules);
+  if (direct.known) return direct;
+  const hostname = cleanHostname(value);
+  const proto = protocolFallbackIdentity(hostname);
+  if (proto) {
+    return baseResult(hostname, proto, "protocol", "inferred");
+  }
+  for (const target of extractCnameTargets(answers)) {
+    if (target === hostname) continue;
+    const via = describeDomain(target, customRules);
+    if (via.known) {
+      return {
+        ...direct,
+        serviceId: via.serviceId,
+        service: via.service,
+        vendor: via.vendor,
+        role: via.role,
+        roleLabel: via.roleLabel,
+        category: via.category,
+        categoryLabel: via.categoryLabel,
+        known: true,
+        source: "cname",
+        confidence: "inferred",
+        infrastructure: via.infrastructure,
+        categorySource: "cname",
+        cnameTarget: target
+      };
+    }
+  }
+  return direct;
+}
+
 export function describeDomain(value, customRules = {}) {
   const hostname = cleanHostname(value);
   const builtin = resolveCompiledCatalog(hostname, BUILTIN);

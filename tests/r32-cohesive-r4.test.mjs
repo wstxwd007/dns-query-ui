@@ -15,7 +15,7 @@ test('cohesive theme is imported after legacy CSS and tracked by build revision'
  assert.match(style,/\.dashboard-pulse/);
  assert.match(style,/\.portrait-kpi-disclosure/);
  assert.match(style,/\.settings-card/);
- assert.match(sourceFingerprint(new URL('..',import.meta.url).pathname).buildRevision,/^r41128-[0-9a-f]{12}$/);
+ assert.match(sourceFingerprint(new URL('..',import.meta.url).pathname).buildRevision,/^r41135-[0-9a-f]{12}$/);
 });
 test('semantic profile is above optional raw DNS composition',()=>{
  const behavior=read('src/components/BehaviorVisual.svelte');
@@ -44,7 +44,7 @@ test('theme-color updates participating Android browser chrome without forcing u
 });
 test('unified theme reduces chart void space only on mobile and retains real-series behavior',()=>{
  const css=read('src/cohesive-theme.css');
- assert.match(css,/\.dashboard-page \.bar-chart\{height:168px\}/);
+ assert.match(css,/\.dashboard-page \.chart-panel\{--trend-height:168px\}/);
  const dashboard=read('src/components/Dashboard.svelte');
  assert.match(dashboard,/data\.series\.some/);
  assert.match(dashboard,/visibleSeriesTotal\(item\)/);

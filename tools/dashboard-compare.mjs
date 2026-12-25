@@ -15,8 +15,23 @@ if (!baselinePath || !candidatePath) {
       .map(([key, item]) => [key, stable(item)]));
     return value;
   }
-  for (const range of ["1h", "24h", "7d", "30d", "1y", "custom"]) {
-    assert.deepEqual(stable(candidate[range]?.data), stable(baseline[range]?.data), `${range} Dashboard contract changed`);
+  if (Array.isArray(candidate)) {
+    assert.ok(Array.isArray(baseline) && baseline.length === candidate.length);
+    for (const sample of candidate) assert.equal(sample.cache, "MISS");
+  }
+  const compared = Array.isArray(candidate) ? Object.keys(candidate) : candidate.immediate ? ["immediate"] :
+    ["1h", "24h", "7d", "30d", "1y", "custom", "first", "before", "after"]
+      .filter(range => baseline[range] || candidate[range]);
+  assert.ok(compared.length, "No Dashboard ranges to compare");
+  for (const range of compared) {
+    const reference = range === "immediate" ? baseline.immediate ?? baseline.first : baseline[range];
+    assert.ok(reference?.data && candidate[range]?.data, `Missing ${range} data`);
+    assert.deepEqual(stable(candidate[range].data), stable(reference.data), `${range} Dashboard contract changed`);
     console.log(`${range}: exact structured output matches`);
+    for (const key of Object.keys(candidate).filter(key => key.startsWith(range + "-miss-"))) {
+      assert.equal(candidate[key].cache, "MISS");
+      assert.deepEqual(stable(candidate[key].data), stable(baseline[range].data), `${key} Dashboard contract changed`);
+      console.log(`${key}: exact structured output matches`);
+    }
   }
 }

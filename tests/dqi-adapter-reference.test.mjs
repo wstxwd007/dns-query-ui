@@ -1,4 +1,7 @@
 import test from 'node:test';
+import {DatabaseSync} from 'node:sqlite';
+import {fileURLToPath} from 'node:url';
+import {openCandidateForOfflineValidation} from '../dqi-readonly-adapter.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync,cpSync,appendFileSync,rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,6 +12,24 @@ const taxonomy={parents:{'Cloud':'Provider','Game':'Provider'},taxonomy_sha256:'
 const e=(service,domain='example.com',match_mode='exact',category='platform',purpose='unknown')=>({
   evidence_kind:'service', service,domain,match_mode,category,purpose
 });
+test('indexed direct matches preserve SQL ordering, suffix inheritance and evidence isolation', t => {
+  const bundleRoot = fileURLToPath(new URL('./fixtures/dqi-v033/full',import.meta.url));
+  const reader = openCandidateForOfflineValidation({bundleRoot,profile:'full'});
+  t.after(() => reader.close());
+  const db = new DatabaseSync(join(bundleRoot,'candidate-db','intelligence.sqlite'),{readOnly:true});
+  t.after(() => db.close());
+  const names = db.prepare('SELECT DISTINCT domain FROM indicators ORDER BY domain LIMIT 500').all().map(r=>r.domain);
+  const inputs = names.slice(0,30).flatMap(name=>[name,'child.'+name]);
+  const opts = {asOf:'2026-12-19',includeEvidence:true};
+  const expected = reader.matchBatch(inputs,opts);
+  reader.matchBatch(names,opts);
+  const actual = reader.matchBatch(inputs,opts);
+  assert.deepEqual(actual,expected);
+  actual[0].evidence[0].purpose = 'changed';
+  assert.deepEqual(reader.matchBatch(inputs,opts),expected);
+  assert.deepEqual(reader.matchBatch(inputs,{asOf:opts.asOf}),expected.map(({evidence,...rest})=>rest));
+});
+
 test('hostname normalized conservatively',()=>{
   assert.equal(normalizeDqiDomain('JD.COM.'),'jd.com');
   assert.equal(normalizeDqiDomain('www.jd.com.'),'www.jd.com');

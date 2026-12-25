@@ -1,0 +1,2267 @@
+{
+  "verdict": "REJECT",
+  "qnapAdmission": "REJECT",
+  "physicalQnap": "PENDING",
+  "regionalTimeZone": "Asia/Shanghai",
+  "branch": "engineering/em-0-2",
+  "runtimeCommit": "9ffd22eef40c6206227d6abbb127311b54769a54",
+  "runtimeTree": "255dfde593454ce8ba3d2b5aa9d573260166446b",
+  "supersededGateA": "6998622",
+  "retainedR1Verdict": "REJECT",
+  "schema": 4111,
+  "draftPR": {
+    "headRefName": "engineering/em-0-2",
+    "headRefOid": "9ffd22eef40c6206227d6abbb127311b54769a54",
+    "isDraft": true,
+    "mergedAt": null,
+    "number": 15,
+    "state": "OPEN",
+    "url": "https://github.com/wstxwd007/dns-query-ui/pull/15"
+  },
+  "qa": {
+    "artifact": 15964778082,
+    "publisherExpiresAt": "2026-12-09T10:10:23+08:00",
+    "coreRules": 4310,
+    "claims": 96,
+    "icons": 108,
+    "capabilities": [
+      "display",
+      "icons"
+    ],
+    "candidateOnly": true,
+    "guardianAuthorized": false,
+    "riskScoringAuthorized": false
+  },
+  "node": {
+    "version": "24.19.0",
+    "checkErrors": 0,
+    "checkWarnings": 0,
+    "passed": 357,
+    "failed": 0,
+    "skipped": 0
+  },
+  "gateAItems": {
+    "boundedSharedWorker": "PASS",
+    "deadlineAndCancellation": "PASS",
+    "queueFairnessAndRepeatMisses": "PASS",
+    "lateGenerationAndExpiry": "PASS",
+    "firstDisplayWithoutAutoRefresh": "PASS"
+  },
+  "sustainedRealThread": {
+    "requests": 1920,
+    "rssBefore": 59998208,
+    "rssPeak": 86941696,
+    "peak": 4,
+    "peakQueued": 4,
+    "peakInFlight": 1,
+    "submitted": 26,
+    "completed": 26,
+    "expired": 0,
+    "cancelled": 0,
+    "rejected": 1782,
+    "merged": 112,
+    "discarded": 0,
+    "failures": 0,
+    "starts": 1,
+    "restarts": 0,
+    "posts": 26,
+    "queued": 0,
+    "inFlight": 0,
+    "outstanding": 0,
+    "state": "ready",
+    "maximumJobs": 4,
+    "maximumWaiters": 8,
+    "chunkSize": 128,
+    "maximumDomains": 5000,
+    "maximumInputBytes": 131072
+  },
+  "sourceHttpPressure": {
+    "logCount": 64,
+    "behaviorCount": 192,
+    "behaviorEnriched": 144,
+    "before": {
+      "peak": 0,
+      "peakQueued": 0,
+      "peakInFlight": 0,
+      "submitted": 0,
+      "completed": 0,
+      "expired": 0,
+      "cancelled": 0,
+      "rejected": 0,
+      "merged": 0,
+      "discarded": 0,
+      "failures": 0,
+      "starts": 0,
+      "restarts": 0,
+      "posts": 0,
+      "queued": 0,
+      "inFlight": 0,
+      "outstanding": 0,
+      "state": "idle",
+      "maximumJobs": 4,
+      "maximumWaiters": 8,
+      "chunkSize": 128,
+      "maximumDomains": 5000,
+      "maximumInputBytes": 131072
+    },
+    "after": {
+      "peak": 3,
+      "peakQueued": 3,
+      "peakInFlight": 1,
+      "submitted": 49,
+      "completed": 49,
+      "expired": 0,
+      "cancelled": 0,
+      "rejected": 0,
+      "merged": 96,
+      "discarded": 0,
+      "failures": 0,
+      "starts": 1,
+      "restarts": 0,
+      "posts": 49,
+      "queued": 0,
+      "inFlight": 0,
+      "outstanding": 0,
+      "state": "ready",
+      "maximumJobs": 4,
+      "maximumWaiters": 8,
+      "chunkSize": 128,
+      "maximumDomains": 5000,
+      "maximumInputBytes": 131072
+    },
+    "sampleCount": 57
+  },
+  "candidateHttpPressure": {
+    "logCount": 64,
+    "behaviorCount": 192,
+    "behaviorEnriched": 144,
+    "before": {
+      "peak": 1,
+      "peakQueued": 1,
+      "peakInFlight": 1,
+      "submitted": 1,
+      "completed": 1,
+      "expired": 0,
+      "cancelled": 0,
+      "rejected": 0,
+      "merged": 0,
+      "discarded": 0,
+      "failures": 0,
+      "starts": 1,
+      "restarts": 0,
+      "posts": 1,
+      "queued": 0,
+      "inFlight": 0,
+      "outstanding": 0,
+      "state": "ready",
+      "maximumJobs": 4,
+      "maximumWaiters": 8,
+      "chunkSize": 128,
+      "maximumDomains": 5000,
+      "maximumInputBytes": 131072
+    },
+    "after": {
+      "peak": 3,
+      "peakQueued": 2,
+      "peakInFlight": 1,
+      "submitted": 49,
+      "completed": 49,
+      "expired": 0,
+      "cancelled": 0,
+      "rejected": 0,
+      "merged": 96,
+      "discarded": 0,
+      "failures": 0,
+      "starts": 1,
+      "restarts": 0,
+      "posts": 49,
+      "queued": 0,
+      "inFlight": 0,
+      "outstanding": 0,
+      "state": "ready",
+      "maximumJobs": 4,
+      "maximumWaiters": 8,
+      "chunkSize": 128,
+      "maximumDomains": 5000,
+      "maximumInputBytes": 131072
+    },
+    "sampleCount": 42
+  },
+  "sourceBrowsers": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "progressive": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 1,
+        "icons": 1,
+        "errors": [],
+        "rawFirst": true,
+        "leaseExpired": true
+      },
+      "privacy": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 0,
+        "icons": 0,
+        "errors": []
+      },
+      "navigation": {
+        "status": "PASS",
+        "queries": 5,
+        "completion": 5,
+        "icons": 0,
+        "errors": [],
+        "diagnostics": {
+          "issued": 6,
+          "requests": 5,
+          "rejected": 0,
+          "updates": 2,
+          "invalidated": 0,
+          "outstanding": 2
+        },
+        "initialDiagnostics": {
+          "issued": 1,
+          "requests": 1,
+          "rejected": 0,
+          "updates": 2,
+          "invalidated": 0,
+          "outstanding": 0
+        }
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "progressive": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 1,
+        "icons": 1,
+        "errors": [],
+        "rawFirst": true,
+        "leaseExpired": true
+      },
+      "privacy": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 0,
+        "icons": 0,
+        "errors": []
+      },
+      "navigation": {
+        "status": "PASS",
+        "queries": 5,
+        "completion": 5,
+        "icons": 0,
+        "errors": [],
+        "diagnostics": {
+          "issued": 12,
+          "requests": 10,
+          "rejected": 0,
+          "updates": 4,
+          "invalidated": 0,
+          "outstanding": 2
+        },
+        "initialDiagnostics": {
+          "issued": 7,
+          "requests": 6,
+          "rejected": 0,
+          "updates": 4,
+          "invalidated": 0,
+          "outstanding": 0
+        }
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "progressive": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 1,
+        "icons": 1,
+        "errors": [],
+        "rawFirst": true,
+        "leaseExpired": true
+      },
+      "privacy": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 0,
+        "icons": 0,
+        "errors": []
+      },
+      "navigation": {
+        "status": "PASS",
+        "queries": 5,
+        "completion": 5,
+        "icons": 0,
+        "errors": [],
+        "diagnostics": {
+          "issued": 18,
+          "requests": 15,
+          "rejected": 0,
+          "updates": 6,
+          "invalidated": 0,
+          "outstanding": 2
+        },
+        "initialDiagnostics": {
+          "issued": 13,
+          "requests": 11,
+          "rejected": 0,
+          "updates": 6,
+          "invalidated": 0,
+          "outstanding": 1
+        }
+      }
+    }
+  },
+  "candidateBrowsers": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "progressive": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 1,
+        "icons": 1,
+        "errors": [],
+        "rawFirst": true,
+        "leaseExpired": true
+      },
+      "privacy": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 0,
+        "icons": 0,
+        "errors": []
+      },
+      "navigation": {
+        "status": "PASS",
+        "queries": 5,
+        "completion": 5,
+        "icons": 0,
+        "errors": [],
+        "diagnostics": {
+          "issued": 6,
+          "requests": 5,
+          "rejected": 0,
+          "updates": 2,
+          "invalidated": 0,
+          "outstanding": 2
+        },
+        "initialDiagnostics": {
+          "issued": 1,
+          "requests": 1,
+          "rejected": 0,
+          "updates": 2,
+          "invalidated": 0,
+          "outstanding": 0
+        }
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "progressive": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 1,
+        "icons": 1,
+        "errors": [],
+        "rawFirst": true,
+        "leaseExpired": true
+      },
+      "privacy": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 0,
+        "icons": 0,
+        "errors": []
+      },
+      "navigation": {
+        "status": "PASS",
+        "queries": 5,
+        "completion": 5,
+        "icons": 0,
+        "errors": [],
+        "diagnostics": {
+          "issued": 12,
+          "requests": 10,
+          "rejected": 0,
+          "updates": 4,
+          "invalidated": 0,
+          "outstanding": 2
+        },
+        "initialDiagnostics": {
+          "issued": 7,
+          "requests": 6,
+          "rejected": 0,
+          "updates": 4,
+          "invalidated": 0,
+          "outstanding": 0
+        }
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "progressive": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 1,
+        "icons": 1,
+        "errors": [],
+        "rawFirst": true,
+        "leaseExpired": true
+      },
+      "privacy": {
+        "status": "PASS",
+        "queries": 1,
+        "completion": 0,
+        "icons": 0,
+        "errors": []
+      },
+      "navigation": {
+        "status": "PASS",
+        "queries": 5,
+        "completion": 4,
+        "icons": 0,
+        "errors": [],
+        "diagnostics": {
+          "issued": 18,
+          "requests": 14,
+          "rejected": 0,
+          "updates": 6,
+          "invalidated": 0,
+          "outstanding": 2
+        },
+        "initialDiagnostics": {
+          "issued": 13,
+          "requests": 11,
+          "rejected": 0,
+          "updates": 6,
+          "invalidated": 0,
+          "outstanding": 1
+        }
+      }
+    }
+  },
+  "performance": {
+    "stats": {
+      "cold": {
+        "off": {
+          "n": 60,
+          "HTTP": [
+            104.95,
+            131.32,
+            162.7
+          ],
+          "TTFB": [
+            101.05,
+            127.1,
+            157.36
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            80.5,
+            97,
+            133
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.64,
+            3.42,
+            5.1
+          ],
+          "PostSQLUntilSerialize": [
+            7.06,
+            8.69,
+            15.17
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 60,
+          "HTTP": [
+            108.48,
+            133.33,
+            262.02
+          ],
+          "TTFB": [
+            102.77,
+            126.96,
+            251.6
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            82.0,
+            103,
+            223
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.65,
+            3.36,
+            4.35
+          ],
+          "PostSQLUntilSerialize": [
+            7.58,
+            9.7,
+            10.37
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "P95absoluteMs": 2.01,
+        "P95relativePercent": 1.53
+      },
+      "firstWarm": {
+        "off": {
+          "n": 60,
+          "HTTP": [
+            82.07,
+            99.79,
+            130.23
+          ],
+          "TTFB": [
+            78.08,
+            94.77,
+            120.64
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            53.5,
+            67,
+            82
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.7,
+            4.08,
+            6.64
+          ],
+          "PostSQLUntilSerialize": [
+            8.05,
+            15.04,
+            18.81
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 60,
+          "HTTP": [
+            84.43,
+            111.16,
+            133.29
+          ],
+          "TTFB": [
+            80.17,
+            105.84,
+            127.53
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            56.0,
+            76,
+            85
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.97,
+            4.02,
+            9.11
+          ],
+          "PostSQLUntilSerialize": [
+            8.81,
+            16.26,
+            20.45
+          ],
+          "requestsWithDisplay": 60,
+          "rowsWithDisplay": 24720
+        },
+        "P95absoluteMs": 11.37,
+        "P95relativePercent": 11.39
+      },
+      "warm50": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            33.97,
+            39.11,
+            44.64
+          ],
+          "TTFB": [
+            33.6,
+            38.73,
+            44.3
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            34,
+            40
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.27,
+            0.41,
+            0.79
+          ],
+          "PostSQLUntilSerialize": [
+            0.6,
+            0.72,
+            0.73
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            34.86,
+            38.92,
+            44.52
+          ],
+          "TTFB": [
+            34.43,
+            38.42,
+            43.89
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            32,
+            40
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.31,
+            0.49,
+            0.53
+          ],
+          "PostSQLUntilSerialize": [
+            0.69,
+            0.92,
+            1.02
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 1560
+        },
+        "P95absoluteMs": -0.19,
+        "P95relativePercent": -0.49
+      },
+      "warm100": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            34.89,
+            39.4,
+            40.15
+          ],
+          "TTFB": [
+            34.11,
+            38.55,
+            39.4
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            28.0,
+            32,
+            33
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.7,
+            0.85,
+            0.9
+          ],
+          "PostSQLUntilSerialize": [
+            0.91,
+            1.09,
+            1.52
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            36.29,
+            42.94,
+            54.67
+          ],
+          "TTFB": [
+            35.28,
+            42.14,
+            53.68
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            29.0,
+            34,
+            48
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            0.78,
+            1.02,
+            1.21
+          ],
+          "PostSQLUntilSerialize": [
+            0.97,
+            1.34,
+            1.53
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 3320
+        },
+        "P95absoluteMs": 3.54,
+        "P95relativePercent": 8.98
+      },
+      "warm200": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            39.96,
+            52.5,
+            60.14
+          ],
+          "TTFB": [
+            38.58,
+            51.14,
+            58.0
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            31.0,
+            41,
+            47
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.16,
+            1.89,
+            2.68
+          ],
+          "PostSQLUntilSerialize": [
+            1.51,
+            2.19,
+            4.78
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            43.0,
+            57.87,
+            81.64
+          ],
+          "TTFB": [
+            40.89,
+            56.33,
+            80.09
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            32.5,
+            47,
+            70
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            1.43,
+            2.46,
+            3.39
+          ],
+          "PostSQLUntilSerialize": [
+            1.64,
+            2.14,
+            3.21
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 6600
+        },
+        "P95absoluteMs": 5.37,
+        "P95relativePercent": 10.23
+      },
+      "warm500": {
+        "off": {
+          "n": 40,
+          "HTTP": [
+            50.96,
+            58.14,
+            58.34
+          ],
+          "TTFB": [
+            48.05,
+            54.03,
+            55.16
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            35.0,
+            38,
+            41
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.61,
+            3.65,
+            3.93
+          ],
+          "PostSQLUntilSerialize": [
+            3.13,
+            4.57,
+            5.18
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 40,
+          "HTTP": [
+            52.72,
+            58.42,
+            70.69
+          ],
+          "TTFB": [
+            49.2,
+            55.13,
+            67.26
+          ],
+          "SQLQueue": [
+            0.0,
+            0,
+            0
+          ],
+          "SQLExec": [
+            35.0,
+            40,
+            46
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.92,
+            3.97,
+            5.13
+          ],
+          "PostSQLUntilSerialize": [
+            3.43,
+            4.62,
+            4.78
+          ],
+          "requestsWithDisplay": 40,
+          "rowsWithDisplay": 16480
+        },
+        "P95absoluteMs": 0.28,
+        "P95relativePercent": 0.48
+      },
+      "concurrent4": {
+        "off": {
+          "n": 80,
+          "HTTP": [
+            125.14,
+            195.36,
+            308.47
+          ],
+          "TTFB": [
+            121.92,
+            191.83,
+            305.44
+          ],
+          "SQLQueue": [
+            70.5,
+            128,
+            206
+          ],
+          "SQLExec": [
+            38.0,
+            49,
+            74
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            2.79,
+            3.78,
+            5.66
+          ],
+          "PostSQLUntilSerialize": [
+            3.55,
+            4.35,
+            7.39
+          ],
+          "requestsWithDisplay": 0,
+          "rowsWithDisplay": 0
+        },
+        "on": {
+          "n": 80,
+          "HTTP": [
+            117.88,
+            181.71,
+            210.51
+          ],
+          "TTFB": [
+            113.72,
+            178.17,
+            206.92
+          ],
+          "SQLQueue": [
+            59.0,
+            123,
+            130
+          ],
+          "SQLExec": [
+            38.0,
+            44,
+            60
+          ],
+          "PostSQLUntilWorkerSend": [
+            null,
+            null,
+            null
+          ],
+          "workerMatch": [
+            null,
+            null,
+            null
+          ],
+          "dqiIPCAndQueue": [
+            null,
+            null,
+            null
+          ],
+          "Serialization": [
+            3.0,
+            3.98,
+            4.13
+          ],
+          "PostSQLUntilSerialize": [
+            3.81,
+            4.92,
+            6.59
+          ],
+          "requestsWithDisplay": 80,
+          "rowsWithDisplay": 33120
+        },
+        "P95absoluteMs": -13.65,
+        "P95relativePercent": -6.99
+      }
+    },
+    "r1Comparison": {
+      "cold": {
+        "r1P95": 123.69,
+        "r2P95": 133.33,
+        "r1ChangePercent": 7.79,
+        "offP95": 131.32,
+        "onMinusOffP95Ms": 2.01,
+        "onMinusOffP95Percent": 1.53
+      },
+      "firstWarm": {
+        "r1P95": 92.09,
+        "r2P95": 111.16,
+        "r1ChangePercent": 20.71,
+        "offP95": 99.79,
+        "onMinusOffP95Ms": 11.37,
+        "onMinusOffP95Percent": 11.39
+      },
+      "warm50": {
+        "r1P95": 39.96,
+        "r2P95": 38.92,
+        "r1ChangePercent": -2.6,
+        "offP95": 39.11,
+        "onMinusOffP95Ms": -0.19,
+        "onMinusOffP95Percent": -0.49
+      },
+      "warm100": {
+        "r1P95": 37.91,
+        "r2P95": 42.94,
+        "r1ChangePercent": 13.27,
+        "offP95": 39.4,
+        "onMinusOffP95Ms": 3.54,
+        "onMinusOffP95Percent": 8.98
+      },
+      "warm200": {
+        "r1P95": 44.8,
+        "r2P95": 57.87,
+        "r1ChangePercent": 29.17,
+        "offP95": 52.5,
+        "onMinusOffP95Ms": 5.37,
+        "onMinusOffP95Percent": 10.23
+      },
+      "warm500": {
+        "r1P95": 65.72,
+        "r2P95": 58.42,
+        "r1ChangePercent": -11.11,
+        "offP95": 58.14,
+        "onMinusOffP95Ms": 0.28,
+        "onMinusOffP95Percent": 0.48
+      },
+      "concurrent4": {
+        "r1P95": 181.2,
+        "r2P95": 181.71,
+        "r1ChangePercent": 0.28,
+        "offP95": 195.36,
+        "onMinusOffP95Ms": -13.65,
+        "onMinusOffP95Percent": -6.99
+      }
+    },
+    "browserEndToEnd": {
+      "chromium": {
+        "state": "PASS",
+        "logo": {
+          "state": "PASS",
+          "requests": 1
+        },
+        "error": null,
+        "sizes": {
+          "50": {
+            "frozen": {
+              "e2e": [
+                72.3,
+                93.3,
+                168.3
+              ],
+              "http": [
+                56.05,
+                67.5,
+                103.6
+              ],
+              "dom": [
+                16.95,
+                25.1,
+                60.1
+              ]
+            },
+            "off": {
+              "e2e": [
+                73.75,
+                95.3,
+                96.7
+              ],
+              "http": [
+                53.05,
+                66.8,
+                71.7
+              ],
+              "dom": [
+                17.4,
+                31.8,
+                34.7
+              ]
+            },
+            "on": {
+              "e2e": [
+                68.25,
+                92.8,
+                465
+              ],
+              "http": [
+                51.15,
+                68.3,
+                97.8
+              ],
+              "dom": [
+                17.4,
+                35.1,
+                366.2
+              ]
+            }
+          },
+          "100": {
+            "frozen": {
+              "e2e": [
+                76.2,
+                101.7,
+                124.2
+              ],
+              "http": [
+                53.7,
+                79.7,
+                102.9
+              ],
+              "dom": [
+                18.2,
+                24.5,
+                27.3
+              ]
+            },
+            "off": {
+              "e2e": [
+                76.5,
+                112.8,
+                183.4
+              ],
+              "http": [
+                56.1,
+                90.2,
+                156.4
+              ],
+              "dom": [
+                20.15,
+                27.6,
+                30.4
+              ]
+            },
+            "on": {
+              "e2e": [
+                80.8,
+                118.9,
+                475.8
+              ],
+              "http": [
+                56.05,
+                91.1,
+                96.3
+              ],
+              "dom": [
+                21.7,
+                30.3,
+                400.4
+              ]
+            }
+          },
+          "200": {
+            "frozen": {
+              "e2e": [
+                93.0,
+                108.5,
+                146.6
+              ],
+              "http": [
+                61.7,
+                79.8,
+                113.5
+              ],
+              "dom": [
+                25.85,
+                33.8,
+                37.7
+              ]
+            },
+            "off": {
+              "e2e": [
+                88.55,
+                108.5,
+                136.5
+              ],
+              "http": [
+                60.45,
+                80.5,
+                106
+              ],
+              "dom": [
+                26.95,
+                32.8,
+                33.8
+              ]
+            },
+            "on": {
+              "e2e": [
+                86.3,
+                461.6,
+                480.2
+              ],
+              "http": [
+                55.6,
+                84.5,
+                87.9
+              ],
+              "dom": [
+                31.25,
+                403.4,
+                416
+              ]
+            }
+          },
+          "500": {
+            "frozen": {
+              "e2e": [
+                126.1,
+                146.7,
+                148.8
+              ],
+              "http": [
+                82.95,
+                97.6,
+                98.3
+              ],
+              "dom": [
+                44.55,
+                57.6,
+                65
+              ]
+            },
+            "off": {
+              "e2e": [
+                123.35,
+                138.1,
+                139.1
+              ],
+              "http": [
+                76.2,
+                83.2,
+                91.7
+              ],
+              "dom": [
+                46.35,
+                57.4,
+                58.6
+              ]
+            },
+            "on": {
+              "e2e": [
+                140.8,
+                465.5,
+                544.6
+              ],
+              "http": [
+                77.5,
+                117,
+                120.4
+              ],
+              "dom": [
+                65.9,
+                381.4,
+                430.4
+              ]
+            }
+          }
+        }
+      },
+      "firefox": {
+        "state": "PASS",
+        "logo": {
+          "state": "PASS",
+          "requests": 1
+        },
+        "error": null,
+        "sizes": {
+          "50": {
+            "frozen": {
+              "e2e": [
+                54.0,
+                64,
+                68
+              ],
+              "http": [
+                40.5,
+                49,
+                53
+              ],
+              "dom": [
+                13.0,
+                15,
+                16
+              ]
+            },
+            "off": {
+              "e2e": [
+                53.5,
+                64,
+                72
+              ],
+              "http": [
+                40.0,
+                47,
+                48
+              ],
+              "dom": [
+                12.5,
+                15,
+                24
+              ]
+            },
+            "on": {
+              "e2e": [
+                55.5,
+                64,
+                71
+              ],
+              "http": [
+                42.5,
+                51,
+                52
+              ],
+              "dom": [
+                11.0,
+                15,
+                18
+              ]
+            }
+          },
+          "100": {
+            "frozen": {
+              "e2e": [
+                55.0,
+                73,
+                79
+              ],
+              "http": [
+                41.0,
+                55,
+                67
+              ],
+              "dom": [
+                13.0,
+                17,
+                18
+              ]
+            },
+            "off": {
+              "e2e": [
+                55.0,
+                65,
+                81
+              ],
+              "http": [
+                41.5,
+                49,
+                69
+              ],
+              "dom": [
+                12.0,
+                15,
+                18
+              ]
+            },
+            "on": {
+              "e2e": [
+                57.5,
+                78,
+                92
+              ],
+              "http": [
+                44.5,
+                58,
+                83
+              ],
+              "dom": [
+                11.5,
+                18,
+                20
+              ]
+            }
+          },
+          "200": {
+            "frozen": {
+              "e2e": [
+                59.0,
+                65,
+                66
+              ],
+              "http": [
+                45.0,
+                50,
+                51
+              ],
+              "dom": [
+                13.0,
+                16,
+                17
+              ]
+            },
+            "off": {
+              "e2e": [
+                57.0,
+                64,
+                65
+              ],
+              "http": [
+                43.5,
+                49,
+                50
+              ],
+              "dom": [
+                13.5,
+                15,
+                15
+              ]
+            },
+            "on": {
+              "e2e": [
+                65.5,
+                71,
+                87
+              ],
+              "http": [
+                48.0,
+                53,
+                54
+              ],
+              "dom": [
+                16.0,
+                21,
+                39
+              ]
+            }
+          },
+          "500": {
+            "frozen": {
+              "e2e": [
+                72.5,
+                80,
+                113
+              ],
+              "http": [
+                56.0,
+                67,
+                92
+              ],
+              "dom": [
+                15.0,
+                20,
+                21
+              ]
+            },
+            "off": {
+              "e2e": [
+                71.0,
+                101,
+                105
+              ],
+              "http": [
+                53.5,
+                76,
+                89
+              ],
+              "dom": [
+                15.0,
+                21,
+                24
+              ]
+            },
+            "on": {
+              "e2e": [
+                83.5,
+                91,
+                113
+              ],
+              "http": [
+                63.0,
+                68,
+                95
+              ],
+              "dom": [
+                19.5,
+                26,
+                29
+              ]
+            }
+          }
+        }
+      },
+      "webkit": {
+        "state": "PASS",
+        "logo": {
+          "state": "PASS",
+          "requests": 1
+        },
+        "error": null,
+        "sizes": {
+          "50": {
+            "frozen": {
+              "e2e": [
+                80.5,
+                124,
+                127
+              ],
+              "http": [
+                63.0,
+                96,
+                110
+              ],
+              "dom": [
+                16.0,
+                25,
+                26
+              ]
+            },
+            "off": {
+              "e2e": [
+                77.0,
+                121,
+                199
+              ],
+              "http": [
+                57.5,
+                80,
+                158
+              ],
+              "dom": [
+                17.5,
+                36,
+                39
+              ]
+            },
+            "on": {
+              "e2e": [
+                76.5,
+                112,
+                186
+              ],
+              "http": [
+                55.5,
+                80,
+                156
+              ],
+              "dom": [
+                17.0,
+                28,
+                29
+              ]
+            }
+          },
+          "100": {
+            "frozen": {
+              "e2e": [
+                85.5,
+                108,
+                121
+              ],
+              "http": [
+                63.5,
+                80,
+                103
+              ],
+              "dom": [
+                20.5,
+                30,
+                33
+              ]
+            },
+            "off": {
+              "e2e": [
+                86.0,
+                109,
+                131
+              ],
+              "http": [
+                61.0,
+                82,
+                107
+              ],
+              "dom": [
+                22.5,
+                28,
+                28
+              ]
+            },
+            "on": {
+              "e2e": [
+                84.5,
+                114,
+                125
+              ],
+              "http": [
+                57.5,
+                72,
+                94
+              ],
+              "dom": [
+                22.0,
+                37,
+                55
+              ]
+            }
+          },
+          "200": {
+            "frozen": {
+              "e2e": [
+                92.0,
+                100,
+                106
+              ],
+              "http": [
+                64.0,
+                69,
+                75
+              ],
+              "dom": [
+                26.0,
+                29,
+                31
+              ]
+            },
+            "off": {
+              "e2e": [
+                92.0,
+                103,
+                108
+              ],
+              "http": [
+                64.5,
+                73,
+                75
+              ],
+              "dom": [
+                25.0,
+                36,
+                39
+              ]
+            },
+            "on": {
+              "e2e": [
+                88.0,
+                114,
+                114
+              ],
+              "http": [
+                59.0,
+                71,
+                74
+              ],
+              "dom": [
+                26.0,
+                40,
+                50
+              ]
+            }
+          },
+          "500": {
+            "frozen": {
+              "e2e": [
+                135.5,
+                222,
+                247
+              ],
+              "http": [
+                84.5,
+                146,
+                177
+              ],
+              "dom": [
+                46.5,
+                67,
+                73
+              ]
+            },
+            "off": {
+              "e2e": [
+                131.0,
+                187,
+                222
+              ],
+              "http": [
+                86.0,
+                124,
+                136
+              ],
+              "dom": [
+                44.0,
+                76,
+                79
+              ]
+            },
+            "on": {
+              "e2e": [
+                134.0,
+                183,
+                213
+              ],
+              "http": [
+                79.0,
+                128,
+                130
+              ],
+              "dom": [
+                51.5,
+                63,
+                81
+              ]
+            }
+          }
+        }
+      }
+    },
+    "chromium200Diagnostic": {
+      "state": "PASS",
+      "n": 20,
+      "completionAborted": {
+        "e2e": [
+          99.2,
+          134.2,
+          142.1
+        ],
+        "http": [
+          64.35,
+          82.7,
+          104.6
+        ],
+        "dom": [
+          33.75,
+          43.8,
+          62.9
+        ]
+      },
+      "completionEnabled": {
+        "e2e": [
+          87.8,
+          135.7,
+          579.4
+        ],
+        "http": [
+          54.4,
+          102.8,
+          303.5
+        ],
+        "dom": [
+          31.2,
+          49.2,
+          274.3
+        ]
+      }
+    }
+  },
+  "physicalRehearsal": "not_run",
+  "workflow": {
+    "attempt": 1,
+    "conclusion": "success",
+    "databaseId": 47656630326,
+    "event": "push",
+    "headSha": "9ffd22eef40c6206227d6abbb127311b54769a54",
+    "jobs": [
+      {
+        "databaseId": 146104450325,
+        "name": "web",
+        "conclusion": "success",
+        "url": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326/job/146104450325"
+      },
+      {
+        "databaseId": 146104960814,
+        "name": "native (ubuntu-24.04, amd64, x86_64, X64)",
+        "conclusion": "success",
+        "url": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326/job/146104960814"
+      },
+      {
+        "databaseId": 146104960821,
+        "name": "native (ubuntu-24.04-arm, arm64, aarch64, ARM64)",
+        "conclusion": "success",
+        "url": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326/job/146104960821"
+      },
+      {
+        "databaseId": 146105648346,
+        "name": "index",
+        "conclusion": "success",
+        "url": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326/job/146105648346"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326"
+  },
+  "oci": {
+    "identity": {
+      "attempt": "1",
+      "baseIndexDigest": "sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54",
+      "basePlatforms": {
+        "amd64": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22",
+        "arm64": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+      },
+      "buildRevision": "r41128-ffc1c7d95c25",
+      "commit": "9ffd22eef40c6206227d6abbb127311b54769a54",
+      "indexDigest": "sha256:ce08022a9f6902eebfe14fabcf1d596deae3c6b91122b5b08880f22688f3a521",
+      "lockSha256": "3eee8335964dd1688f289388b65b7fa9f86af66a8ba52a377724297ffabf643e",
+      "platforms": [
+        {
+          "archiveSha256": "b352f92be69c6b1fd89e73195cae35e9ddf11a511d86962341ec680039d3e70a",
+          "attestationDigests": [
+            "sha256:5e9354f33401112aad140f81d6c4611afe9e6bb661a8ebdf2e72e0007fcf4890"
+          ],
+          "kernelArchitecture": "x86_64",
+          "manifestDigest": "sha256:5f86041bde184d4642c6c54c84d773781f3869412fca9a3bcaa5a93575da289e",
+          "platform": "linux/amd64",
+          "runnerArchitecture": "X64",
+          "scan": "success",
+          "smoke": "success"
+        },
+        {
+          "archiveSha256": "ca58d69577a45a279663b563fb6d3230eea746ed60811d01966acfa21ab141e4",
+          "attestationDigests": [
+            "sha256:a6fd44764f394884bb580f4f16d850a825b0f4bc1d1a601ca50cae8bc4e5485a"
+          ],
+          "kernelArchitecture": "aarch64",
+          "manifestDigest": "sha256:8d14741aba92d95c8cf18016fe5dddc0a6d5319d71905553d3e7da94574dfc18",
+          "platform": "linux/arm64",
+          "runnerArchitecture": "ARM64",
+          "scan": "success",
+          "smoke": "success"
+        }
+      ],
+      "run": "47656630326",
+      "sourceSha256": "ffc1c7d95c258b03147a77cc7e9f3e5c263a9d7aafb7b99aef327b9d837fff7e",
+      "tree": "255dfde593454ce8ba3d2b5aa9d573260166446b",
+      "uiAssetSha256": "1c6af73edbfd82eb0d340dada6234a87c42cfc41e9499dd17eb69ab739638996",
+      "uiRevision": "ffc1c7d95c25",
+      "version": "4.11.28",
+      "webSha256": "38f43b9579c066464c5288c1a82fc91a77fc439f91e35e9166628c802c518db8"
+    },
+    "graph": {
+      "index": "sha256:ce08022a9f6902eebfe14fabcf1d596deae3c6b91122b5b08880f22688f3a521",
+      "platforms": {
+        "amd64": {
+          "manifest": "sha256:5f86041bde184d4642c6c54c84d773781f3869412fca9a3bcaa5a93575da289e",
+          "configId": "sha256:fde0ba9f720d0cadc7bd3b678373ddf139aef37e23b44947e5edc09d148d4679",
+          "layers": [
+            "sha256:f678a95ee427d49a0c3be8684a60300ebea9468bd216cdf1ae72abab7603f1db",
+            "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+            "sha256:4330a05145aed2623ff3603c1c2b7313a782183a627107a4bfd0ca8ef1489eb2",
+            "sha256:3bfba60cf52c0900308fac5827bbe4bfdf0865eeb72d8ef15903254a48cea484",
+            "sha256:259dd04e45c390300bd2ebb58d5cc20c91afc8fc8f5bc0e0ebbe5ae3a181a508",
+            "sha256:77ce31c1379151f9b27bf9ff7f09a6c1c2949c282b1c0514f295df512f6686b7",
+            "sha256:97baeef1c3ffd83e502ce52c6878f9f53b3a9dc2df02a98624e222f0d45acbd4",
+            "sha256:914fd494fff2077fee4aa6ae5c5b12e6e8987772cbab5606fcf8509b3414ea92"
+          ],
+          "diffIds": [
+            "sha256:92969d5d6996f272784492624faf9c816f48c9aa5bda16f0c5d32b5578542af1",
+            "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+            "sha256:52a6c24390de09e1cc4d573725cdbbe75f50f4fe5a96f67d537be4e76aecb5b1",
+            "sha256:4a16205a9e63fbe635aabc4ec707ebb56cd2763d3c2f95719938825f0a06b54f",
+            "sha256:2d6991b87bdca5707096c6aa4d395f7239e37cbd4c8f59ac4f50b8ec4c67652f",
+            "sha256:7b5accaa6d79ed9ed073a93d574640db28085df6fad13ac34ba41f4dab32c3d0",
+            "sha256:bfc0840d8d74ad091de255e3d8e00dfb177a2abcbe86fceaf276c7264558cde0",
+            "sha256:9e24febc0019730503a195d8b66e869868b4f0ff6f204445fc643f57e4761dc2"
+          ],
+          "attestation": "sha256:5e9354f33401112aad140f81d6c4611afe9e6bb661a8ebdf2e72e0007fcf4890",
+          "sbomPackages": 28,
+          "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326/attempts/1",
+          "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+          "resolvedDependencies": [
+            {
+              "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Famd64",
+              "digest": {
+                "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+              }
+            },
+            {
+              "uri": "pkg:docker/node@24-alpine?digest=sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22&platform=linux%2Famd64",
+              "digest": {
+                "sha256": "799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+              }
+            }
+          ],
+          "baseManifest": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22"
+        },
+        "arm64": {
+          "manifest": "sha256:8d14741aba92d95c8cf18016fe5dddc0a6d5319d71905553d3e7da94574dfc18",
+          "configId": "sha256:21cbbecb637c5a6d6b8e79a8742bd059ccbbf8877f3a6a458100963f7dce1aeb",
+          "layers": [
+            "sha256:6d88c59566b2a19ebcab1957f89484bff0c01a343f16ec40cb83efe5dda3e1cf",
+            "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+            "sha256:fce37f7bcf8408c993fba5d1d8825d650154663713b8cd6c3cf967a79b98a6fc",
+            "sha256:9694a821c25af940219d009e66e85967b54d9e7beb8d3038b611525941e69095",
+            "sha256:f63962c64280ad184911e6dfc025bd370c93abb6e308aaa23c03dabd3a0b8bd3",
+            "sha256:dfa16f447db1dc1bcb7bf7c79ab8ab69034d3b7263e7d2b0b22dcd97a8a5022c",
+            "sha256:97baeef1c3ffd83e502ce52c6878f9f53b3a9dc2df02a98624e222f0d45acbd4",
+            "sha256:551df79f37c815f6bde81f5c2a6346196d9a224673a78b8a37ec4f199833dfc6"
+          ],
+          "diffIds": [
+            "sha256:4f8f119339787e9c22826130e9e2c3887335aee645ed1bdfe331ed10ca94a851",
+            "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+            "sha256:fac6f8b6b32478bd4dd1c204e561b8da40296b6a1b3142545b3e7e9252f57242",
+            "sha256:dbf4951777285378e82d6345383605c7ae8a7448f5635e598a67fd8e9e77f2ce",
+            "sha256:35ca4972b9c02d505b8538cd0141fa7245a006829bcc630144eeedcf5fb8f3b5",
+            "sha256:5d8254bbcd40ff150ce57dfacc031fdb37808e72d703f48da2d01f1cb311a082",
+            "sha256:bfc0840d8d74ad091de255e3d8e00dfb177a2abcbe86fceaf276c7264558cde0",
+            "sha256:e6980d9a3c923ba8917b76d30d133ee971d93a82e0d9c0e71b41225f09402d1e"
+          ],
+          "attestation": "sha256:a6fd44764f394884bb580f4f16d850a825b0f4bc1d1a601ca50cae8bc4e5485a",
+          "sbomPackages": 28,
+          "builderId": "https://github.com/wstxwd007/dns-query-ui/actions/runs/47656630326/attempts/1",
+          "buildType": "https://github.com/moby/buildkit/blob/master/docs/attestations/slsa-definitions.md",
+          "resolvedDependencies": [
+            {
+              "uri": "pkg:docker/docker/buildkit-syft-scanner@stable-1?platform=linux%2Farm64",
+              "digest": {
+                "sha256": "a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430"
+              }
+            },
+            {
+              "uri": "pkg:docker/node@24-alpine?digest=sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238&platform=linux%2Farm64",
+              "digest": {
+                "sha256": "75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+              }
+            }
+          ],
+          "baseManifest": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+        }
+      },
+      "dockerArchiveSha256": "a6918ca32c231da106ba025a7b1bf63c4b99dc83790ad26e2c93de52d89401a2"
+    },
+    "scan": {
+      "amd64": {
+        "counts": {
+          "Vulnerabilities": 0,
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-06T07:04:57.280119809Z",
+          "NextUpdate": "2026-12-07T07:04:57.280119348Z",
+          "DownloadedAt": "2026-12-06T13:46:35.861067376Z"
+        },
+        "native": {
+          "archiveSha256": "b352f92be69c6b1fd89e73195cae35e9ddf11a511d86962341ec680039d3e70a",
+          "attestationDigests": [
+            "sha256:5e9354f33401112aad140f81d6c4611afe9e6bb661a8ebdf2e72e0007fcf4890"
+          ],
+          "kernelArchitecture": "x86_64",
+          "manifestDigest": "sha256:5f86041bde184d4642c6c54c84d773781f3869412fca9a3bcaa5a93575da289e",
+          "platform": "linux/amd64",
+          "runnerArchitecture": "X64",
+          "scan": "success",
+          "smoke": "success"
+        }
+      },
+      "arm64": {
+        "counts": {
+          "Vulnerabilities": 0,
+          "Secrets": 0,
+          "Misconfigurations": 0
+        },
+        "database": {
+          "Version": 2,
+          "UpdatedAt": "2026-12-06T07:04:57.280119809Z",
+          "NextUpdate": "2026-12-07T07:04:57.280119348Z",
+          "DownloadedAt": "2026-12-06T13:46:51.910043347Z"
+        },
+        "native": {
+          "archiveSha256": "ca58d69577a45a279663b563fb6d3230eea746ed60811d01966acfa21ab141e4",
+          "attestationDigests": [
+            "sha256:a6fd44764f394884bb580f4f16d850a825b0f4bc1d1a601ca50cae8bc4e5485a"
+          ],
+          "kernelArchitecture": "aarch64",
+          "manifestDigest": "sha256:8d14741aba92d95c8cf18016fe5dddc0a6d5319d71905553d3e7da94574dfc18",
+          "platform": "linux/arm64",
+          "runnerArchitecture": "ARM64",
+          "scan": "success",
+          "smoke": "success"
+        }
+      }
+    },
+    "zipPath": "15990976214.zip",
+    "zipSha256": "ccbfb895bf2f7ee49a93b5cf6fda04368cd08d066fbc7e7c379dbc5ef44bf339",
+    "artifacts": {
+      "em-oci-index-1": {
+        "id": 15990976214,
+        "size_in_bytes": 212070546,
+        "digest": "sha256:ccbfb895bf2f7ee49a93b5cf6fda04368cd08d066fbc7e7c379dbc5ef44bf339",
+        "expires_at": "2026-12-07T13:47:31Z"
+      },
+      "em-image-identity-1": {
+        "id": 15991105900,
+        "size_in_bytes": 1070,
+        "digest": "sha256:c7104d8d246a7ce62ebfc7109b62957b5b2e448ff316d1f9c8f6f5699f0bb826",
+        "expires_at": "2027-03-06T13:43:23Z"
+      },
+      "evidence-amd64-1": {
+        "id": 15990782400,
+        "size_in_bytes": 8808,
+        "digest": "sha256:296305541850e9a2aaa966d77d82d034a8d5d9a2ae4a2ba7d41e6823740b2fed",
+        "expires_at": "2027-03-06T13:43:23Z"
+      },
+      "evidence-arm64-1": {
+        "id": 15991011921,
+        "size_in_bytes": 8801,
+        "digest": "sha256:c747d52e2a3b31dd5cbea446d2e678109ef057f078a86115f058f5ca5cdfc4d7",
+        "expires_at": "2027-03-06T13:43:23Z"
+      }
+    }
+  },
+  "physicalGates": {
+    "Q03": "PENDING",
+    "Q04": "PENDING",
+    "Q05": "PENDING",
+    "Q06": "PENDING",
+    "Q07": "PENDING",
+    "Q08": "PENDING",
+    "Q09": "PENDING",
+    "Q10": "PENDING",
+    "Q11": "PENDING",
+    "Q12": "PENDING"
+  },
+  "simulatedQnapSmoke": null,
+  "rawEvidence": [
+    {
+      "name": "node24-test.log",
+      "sha256": "c3251feb655da23688ad51d1cfcf511b079d4940f426353f6326a05a9b8ef6a8",
+      "size": 36365
+    },
+    {
+      "name": "browser-source.json",
+      "sha256": "dd0217b5182a48fc90e119d2836159d323c1471ef0e6712538d96c3d80d718e4",
+      "size": 2526
+    },
+    {
+      "name": "pressure-source.json",
+      "sha256": "ef90766b8513bc301963da5da97191514b17258394285cb7b6de057649b27e4f",
+      "size": 5408
+    },
+    {
+      "name": "browser-final.json",
+      "sha256": "f9c0bfe858afe9dcd70a0c5fcd3af888075107386cee9c73a5f9968960d41011",
+      "size": 2526
+    },
+    {
+      "name": "browser.json",
+      "sha256": "f56c3dea326225d6e3d6138b40b135a05a9eda9853070fdebc81ea1556ad8922",
+      "size": 217061
+    },
+    {
+      "name": "pressure-final.json",
+      "sha256": "02b3ee7b59dec30c776cd2479da5da8d7aa92da44bcaf76e3b427f675a2ac41e",
+      "size": 4269
+    },
+    {
+      "name": "final.json",
+      "sha256": "9f6777c9bcdeb5ecdcd04fec3a7379eacae059885fcbe1f7619dea942b12e72e",
+      "size": 518391
+    },
+    {
+      "name": "performance-summary.json",
+      "sha256": "15f3f75bc283cb7f933ca520868576932ae10e91c5f2a6afb86e81769b200215",
+      "size": 28059
+    },
+    {
+      "name": "ci-run-final.json",
+      "sha256": "709ead83784b65e2d72d0ef1487de04646f5a3fb2a4cc70f0fa745ab77117188",
+      "size": 11313
+    },
+    {
+      "name": "candidate-security.log",
+      "sha256": "7f6cd4b5611fc9168e7f64cd144cde2c14b006c9be749848a947deff9952d14b",
+      "size": 654
+    },
+    {
+      "name": "browser-diagnostic.json",
+      "sha256": "d0b4af127fcc8c0b3d18b7c315fb448b6930cbf14ac9076082fdf90a87ded588",
+      "size": 13404
+    }
+  ]
+}

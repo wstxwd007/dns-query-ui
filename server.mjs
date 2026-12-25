@@ -1,4 +1,5 @@
-import {describeDomain} from './domain-intelligence.mjs';
+import {validateReleaseAssets} from './release-assets.mjs';
+import {describeDomain, describeDomainWithAnswers} from './domain-intelligence.mjs';
 import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
 import http from "node:http";
@@ -14,6 +15,7 @@ import { createCoverageProbe, PROBE_PATH } from "./dqi-coverage-probe.mjs";
 import { createLocalValidation, LOCAL_VALIDATION_PATH } from './dqi-local-validation.mjs';
 import { inspectDqiGitHubOnline } from './dqi-github-source.mjs';
 import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
+import { preparePublisherKnowledge } from './dqi-knowledge-production.mjs';
 import { reconcileUnifiedRemoteStatus } from './dqi-remote-status.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
 import { CLIENT_DEVICE_TYPES, readClientDeviceTypes, updateClientDeviceTypes, attachBehaviorDeviceTypes } from './client-note-types.mjs';
@@ -38,7 +40,7 @@ import { createDomainLearning, LEARNING_REFRESH_MILLISECONDS } from "./domain-le
 import { loadOrCreateBehaviorHmacKey, exportDqiBehaviorBuckets } from './dqi-behavior-export.mjs';
 import { ACTIONABLE_CLASS_SQL, DIAGNOSTIC_INDEX_CLAUSES, diagnosticReason } from "./diagnostic-rules.mjs";
 
-const APP_VERSION = "v4.11.28";
+const APP_VERSION = "v4.11.35";
 const API_VERSION = "1";
 const SETTINGS_BACKUP_VERSION = 4;
 const SETTINGS_SNAPSHOT_LIMIT = 10;
@@ -1104,7 +1106,8 @@ function isUiAuthorized(request, username, password) {
   }
 }
 
-async function serveStatic(request, requestPath, response) {
+async function serveStatic(request, requestUrl, response) {
+  const requestPath = requestUrl.pathname;
   const normalized = requestPath === "/" ? "/index.html" : requestPath;
   const decoded = decodeURIComponent(normalized);
   const filePath = path.resolve(PUBLIC_DIR, `.${decoded}`);
@@ -1123,17 +1126,30 @@ async function serveStatic(request, requestPath, response) {
       asset = {
         content,
         extension,
+        sha256: createHash("sha256").update(content).digest("hex"),
         gzip: compressible && content.length >= 1024 ? gzipSync(content, { level: 6 }) : null,
         etag: `"${createHash("sha256").update(content).digest("base64url").slice(0, 22)}"`
       };
       STATIC_FILE_CACHE.set(filePath, asset);
     }
-    const immutable = /^\/assets\/(?:[^/]+-[A-Za-z0-9_-]+|app-v\d+(?:\.\d+){2})\.(?:css|js)$/.test(decoded);
+    const entrypoint = /^\/assets\/app-v\d+(?:\.\d+){2}\.(?:css|js)$/.test(decoded);
+    const {searchParams} = requestUrl;
+    const hasKey = searchParams.has('rev') || searchParams.has('sha');
+    const signedEntry = entrypoint && hasKey;
+    const publishedHash = BUILD_INFO.assets?.[decoded.slice(1)];
+    if (entrypoint && (!publishedHash || asset.sha256 !== publishedHash ||
+        (hasKey && (searchParams.size !== 2 || searchParams.get('rev') !== BUILD_INFO.uiRevision ||
+          searchParams.get('sha') !== publishedHash)))) {
+      sendJson(response, 404, {error: '界面资源版本已更换，请重新加载页面'});
+      return;
+    }
+    const immutable = signedEntry || (publishedHash === asset.sha256 &&
+      /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:css|js)$/.test(decoded) && !entrypoint);
     const cacheControl = immutable
       ? "public, max-age=31536000, immutable"
-      : asset.extension === ".html"
-        ? "no-cache, must-revalidate"
-        : "public, max-age=3600";
+      : decoded === "/build.json" || entrypoint
+        ? "no-store"
+        : "no-cache, must-revalidate";
     const baseHeaders = {
       "Content-Type": MIME_TYPES[asset.extension] || "application/octet-stream",
       "Cache-Control": cacheControl,
@@ -1442,46 +1458,27 @@ function dashboardWindow(rangeKey, customStart, customEnd) {
   return { key: "custom", label: "自定义时间", bucketUnit, startDate, endDate, buckets, trendBuckets: buckets };
 }
 
-async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
-  const window = dashboardWindow(rangeKey, customStart, customEnd);
-  const { key, label, bucketUnit, startDate, endDate, trendBuckets: buckets } = window;
-  const start = startDate.toISOString();
-  const end = endDate.toISOString();
-  const gapSummary = collectionGapSummary(database, start, end);
-  const trendStart = buckets[0].start.toISOString();
-  const trendGapSummary = trendStart === start ? gapSummary : collectionGapSummary(database, trendStart, end);
-  const params = [start, end];
-  const exclusionFilter = statisticsExclusionFilter(database);
-  const statisticalParams = [...params, ...exclusionFilter.params];
-  const profile = process.env.DASHBOARD_PROFILE === "1";
-  const stageNames = ["summary", ...(exclusionFilter.ruleCount ? ["rawTotal"] : []), "trend", "responseTypes", "slowPeak", "recent", "incidents", "topClients", "topDomains", "topBlocked"];
-  let stageIndex = 0;
-  const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
-    const scope = { start: scopeStart, end,
-      ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
-        where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
-      } } } : {}) };
-    if (!profile) return logs[method](sql, values, scope);
-    const stage = stageNames[stageIndex++];
-    const started = performance.now();
-    try {
-      const { result, timing } = await logs.queryTimed(method, sql, values, scope);
-      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
-        durationMs: Math.round(performance.now() - started), workerQueueMs: timing.queueMs,
-        workerExecutionMs: timing.executionMs, archiveFilesBound: timing.archiveFilesBound,
-        archiveFilesAvailable: timing.archiveFilesAvailable, snapshotFilesUsed: timing.snapshotFilesUsed,
-        rows: Array.isArray(result) ? result.length : result ? 1 : 0 }));
-      return result;
-    } catch (error) {
-      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
-        durationMs: Math.round(performance.now() - started), errorCode: String(error?.code || "QUERY_ERROR") }));
-      throw error;
-    }
-  };
-  const read = { get: (sql, values, scopeStart, snapshotPlan) => timedRead("get", sql, values, scopeStart, snapshotPlan),
-    all: (sql, values, scopeStart, snapshotPlan) => timedRead("all", sql, values, scopeStart, snapshotPlan) };
+const responseTypesSql = exclusionFilter => `
+    SELECT response_type AS value, COUNT(*) AS count
+    FROM all_logs
+    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where} AND response_type <> ''
+    GROUP BY response_type
+    ORDER BY count DESC
+  `;
+const rawTotalSql = "SELECT COUNT(*) AS total FROM all_logs WHERE timestamp >= ? AND timestamp < ?";
 
-  const summary = await read.get(`
+const recentDashboardSql = exclusionFilter => `
+    SELECT all_logs.*,
+      diagnostic_class AS diagnostic_reason
+    FROM all_logs
+    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+      AND ${ACTIONABLE_CLASS_SQL}
+    ORDER BY timestamp DESC, event_hash DESC
+    LIMIT 30
+  `;
+
+function summarySql(exclusionFilter) {
+  return `
     SELECT
       COUNT(*) AS total,
       MIN(timestamp) AS data_start,
@@ -1499,6 +1496,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
       COALESCE(SUM(CASE WHEN response_type = 'Recursive' THEN 1 ELSE 0 END), 0) AS recursive_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Cached' THEN 1 ELSE 0 END), 0) AS cached_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Forwarded' THEN 1 ELSE 0 END), 0) AS forwarded_queries,
+      COALESCE(SUM(CASE WHEN response_type = 'Authoritative' THEN 1 ELSE 0 END), 0) AS authoritative_queries,
       COUNT(DISTINCT CASE
         WHEN response_type = 'Recursive' AND rcode = 'ServerFailure'
         THEN lower(qname) || '|' || qtype || '|' || timestamp
@@ -1524,17 +1522,130 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
       MAX(CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500 THEN response_rtt END) AS slow_max_rtt
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-  `, statisticalParams, start, { type: "summary" });
-  const rawTotal = exclusionFilter.ruleCount
-    ? Number((await read.get(`
-        SELECT COUNT(*) AS total FROM all_logs WHERE timestamp >= ? AND timestamp < ?
-      `, params, start, { type: "rawTotal" }))?.total || 0)
-    : Number(summary.total || 0);
+  `;
+}
+
+const liveRanksSql = exclusionFilter => `
+    WITH source_rows AS (
+      SELECT client_ip, qname, response_type = 'Blocked' AS denied,
+        CASE WHEN response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+          THEN substr(timestamp, 1, 16) END AS slow_minute
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+    ), counts AS (
+      SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
+                  WHEN GROUPING(slow_minute) = 0 THEN 'slowPeak'
+                  WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
+        COALESCE(client_ip, qname, slow_minute) AS value,
+        COUNT(*) AS count, COUNT(*) FILTER (WHERE denied) AS blocked
+      FROM source_rows GROUP BY GROUPING SETS ((client_ip), (qname, denied), (slow_minute))
+    )
+    SELECT * FROM counts WHERE value <> ''
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC,
+      CASE WHEN kind = 'slowPeak' THEN value END DESC, value ASC)
+      <= CASE WHEN kind = 'slowPeak' THEN 1 ELSE 10 END
+    ORDER BY kind, count DESC, value ASC
+  `;
+
+const topRanksSql = exclusionFilter => `
+    WITH source_rows AS (
+      SELECT client_ip, qname, response_type = 'Blocked' AS denied
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+    ), counts AS (
+      SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
+                  WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
+        COALESCE(client_ip, qname) AS value,
+        COUNT(*) AS count, COUNT(*) FILTER (WHERE denied) AS blocked
+      FROM source_rows GROUP BY GROUPING SETS ((client_ip), (qname, denied))
+    )
+    SELECT * FROM counts WHERE value <> ''
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC, value ASC) <= 10
+    ORDER BY kind, count DESC, value ASC
+  `;
+
+// Construct all annual reads before yielding to another request, so even
+// a concurrent settings change cannot split the exclusion rules.
+function annualStages(database, start, end, buckets, exclusionFilter) {
+  const args = [start, end, ...exclusionFilter.params];
+  const trend = buildDashboardTrendQuery(buckets, start, end, exclusionFilter);
+  const events = incidentQuery(database, {diagnostic:"severe", dashboardSummary:true}, start, end);
+  return [
+    [{type:"summary", incrementalRanks:true}, summarySql(exclusionFilter), args],
+    ...(exclusionFilter.ruleCount ? [[{type:"rawTotal"}, rawTotalSql, [start,end]]] : []),
+    [{type:"trend", buckets}, trend.sql, trend.params],
+    [{type:"responseTypes"}, responseTypesSql(exclusionFilter), args],
+    [{type:"recent"}, recentDashboardSql(exclusionFilter), args],
+    [events.plan, events.sql, events.params]
+  ];
+}
+
+async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
+  const window = dashboardWindow(rangeKey, customStart, customEnd);
+  const { key, label, bucketUnit, startDate, endDate, trendBuckets: buckets } = window;
+  const start = startDate.toISOString();
+  const end = endDate.toISOString();
+  const gapSummary = collectionGapSummary(database, start, end);
+  const trendStart = buckets[0].start.toISOString();
+  const trendGapSummary = trendStart === start ? gapSummary : collectionGapSummary(database, trendStart, end);
+  const params = [start, end];
+  const exclusionFilter = statisticsExclusionFilter(database);
+  const statisticalParams = [...params, ...exclusionFilter.params];
+  const batch = key === "1y" ? {
+    stages:annualStages(database, start, end, buckets, exclusionFilter), ranks:liveRanksSql(exclusionFilter)
+  } : null;
+  const profile = process.env.DASHBOARD_PROFILE === "1";
+  const timedRead = async (method, sql, values, scopeStart = start, snapshotPlan = null) => {
+    const scope = { start: scopeStart, end, live1h: key === "1h", live24h: key === "24h", annual: key === "1y", batch,
+      ...(snapshotPlan ? { snapshotPlan: { ...snapshotPlan, exclusionFilter: {
+        where: exclusionFilter.where, params: [...exclusionFilter.params], ruleCount: exclusionFilter.ruleCount
+      } } } : {}) };
+    if (!profile) return logs[method](sql, values, scope);
+    const stage = snapshotPlan?.type || "other";
+    const started = performance.now();
+    try {
+      const { result, timing } = await logs.queryTimed(method, sql, values, scope);
+      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
+        durationMs: batch ? timing.queueMs + timing.executionMs + timing.repairMs : Math.round(performance.now() - started),
+        workerQueueMs: timing.queueMs, ...(batch ? {repairMs:timing.repairMs, lateRepair:timing.lateRepair, rawRetry:timing.rawRetry, annualRestored: timing.annualRestored, cut: timing.cut, liveStage:timing.liveStage} : {}),
+        workerExecutionMs: timing.executionMs, archiveFilesBound: timing.archiveFilesBound,
+        archiveFilesAvailable: timing.archiveFilesAvailable, snapshotFilesUsed: timing.snapshotFilesUsed,
+        rows: Array.isArray(result) ? result.length : result ? 1 : 0 }));
+      return result;
+    } catch (error) {
+      console.error(JSON.stringify({ kind: "dashboard_stage", range: key, stage, start, end,
+        durationMs: Math.round(performance.now() - started), errorCode: String(error?.code || "QUERY_ERROR") }));
+      throw error;
+    }
+  };
+  const read = { get: (sql, values, scopeStart, snapshotPlan) => timedRead("get", sql, values, scopeStart, snapshotPlan),
+    all: (sql, values, scopeStart, snapshotPlan) => timedRead("all", sql, values, scopeStart, snapshotPlan) };
 
   const trendQuery = buildDashboardTrendQuery(buckets, trendStart, end, exclusionFilter);
-  const grouped = await read.all(trendQuery.sql, trendQuery.params, trendStart, {
+  const trendPlan = {
     type: "trend", buckets: buckets.map((bucket) => ({ start: bucket.start.toISOString(), end: bucket.end.toISOString() }))
-  });
+  };
+  const canParallel = !batch && key !== "1h" && key !== "24h";
+  let summary, rawTotal, grouped, severeEventsPromise = null;
+  if (canParallel) {
+    const [summaryRow, rawTotalRow, groupedRows, incidentsRes] = await Promise.all([
+      read.get(summarySql(exclusionFilter), statisticalParams, start, { type: "summary", incrementalRanks: false }),
+      exclusionFilter.ruleCount ? read.get(rawTotalSql, params, start, { type: "rawTotal" }) : Promise.resolve(null),
+      read.all(trendQuery.sql, trendQuery.params, trendStart, trendPlan),
+      incidentData(database, read, { diagnostic: "severe", dashboardSummary: true, page: 1, pageSize: 10 }, start, end)
+    ]);
+    summary = summaryRow;
+    rawTotal = exclusionFilter.ruleCount ? Number(rawTotalRow?.total || 0) : Number(summary.total || 0);
+    grouped = groupedRows;
+    severeEventsPromise = Promise.resolve(incidentsRes);
+  } else {
+    summary = await read.get(summarySql(exclusionFilter), statisticalParams, start,
+      { type: "summary", incrementalRanks: key === "24h" || key === "1y" });
+    rawTotal = exclusionFilter.ruleCount
+      ? Number((await read.get(rawTotalSql, params, start, { type: "rawTotal" }))?.total || 0)
+      : Number(summary.total || 0);
+    grouped = await read.all(trendQuery.sql, trendQuery.params, trendStart, trendPlan);
+  }
   const groupedByBucket = new Map(grouped.map((row) => [Number(row.bucket), row]));
   const series = buckets.map((bucket, index) => {
     const row = groupedByBucket.get(index);
@@ -1560,7 +1671,76 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     };
   });
 
-  const ranked = async (select, where = "", snapshotPlan = null) => (await read.all(`
+  // Only skip GROUP BY when the disjoint summary counts cover every row.
+  const knownTypes = [
+    ["Blocked", summary.blocked], ["Cached", summary.cached_queries],
+    ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries],
+    ["Authoritative", summary.authoritative_queries]
+  ].map(([value, count]) => ({ value, count: Number(count || 0) }));
+  const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
+  const noSlow = Number(summary._slow_rtt_count) === 0;
+  const recentFrom = lowerBound => read.all(recentDashboardSql(exclusionFilter), [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
+  // A full suffix already contains the global top 30. Sparse or quiet
+  // intervals still use the complete range, including live exclusions.
+  const recentStart = key === "24h" && Number(summary.total) >= 100000
+    ? new Date(endDate.getTime() - 60000).toISOString() : start;
+
+  let liveRanks, responseTypes, slowPeakRow, recentDiagnosticRows;
+  if (canParallel) {
+    const [topRanksRows, rawResponseTypes, slowPeak, recentRows] = await Promise.all([
+      Number(summary.total) > 0
+        ? read.all(topRanksSql(exclusionFilter), statisticalParams, start, { type: "topRanks" })
+        : Promise.resolve([]),
+      complete
+        ? Promise.resolve(null)
+        : read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }),
+      noSlow
+        ? Promise.resolve(null)
+        : read.get(`
+          SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
+          FROM all_logs
+          WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+            AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+          GROUP BY minute
+          ORDER BY count DESC, minute DESC
+          LIMIT 1
+        `, statisticalParams, start, { type: "slowPeak" }),
+      recentFrom(recentStart)
+    ]);
+    liveRanks = topRanksRows;
+    responseTypes = complete
+      ? knownTypes.filter(row => row.count > 0)
+        .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
+      : rawResponseTypes
+        .map(row => ({ value: row.value, count: Number(row.count || 0) }))
+        .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+    slowPeakRow = slowPeak;
+    recentDiagnosticRows = recentRows;
+  } else {
+    // For live 1h/24h windows scan the same filtered rows once.
+    liveRanks = summary._liveRanks ?? ((key === "1h" || key === "24h") && Number(summary.total) > 0
+      ? await read.all(liveRanksSql(exclusionFilter), statisticalParams, start, { type: "liveRanks" }) : null);
+    responseTypes = complete
+      ? knownTypes.filter(row => row.count > 0)
+        .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
+      : (await read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }))
+        .map(row => ({ value: row.value, count: Number(row.count || 0) }))
+        // DuckDB's parallel GROUP BY can return tied types in either order.
+        .sort((a,b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+    const peak = liveRanks?.find(row => row.kind === "slowPeak");
+    slowPeakRow = noSlow ? null : liveRanks ? { minute: peak?.value, count: peak?.count } : await read.get(`
+      SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+        AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+      GROUP BY minute
+      ORDER BY count DESC, minute DESC
+      LIMIT 1
+    `, statisticalParams, start, { type: "slowPeak" });
+    recentDiagnosticRows = await recentFrom(recentStart);
+  }
+  const ranked = async (select, where = "", snapshotPlan = null) => (liveRanks
+    ? liveRanks.filter(row => row.kind === snapshotPlan.type) : await read.all(`
     SELECT ${select} AS value,
       COUNT(*) AS count,
       COALESCE(SUM(CASE WHEN response_type = 'Blocked' THEN 1 ELSE 0 END), 0) AS blocked
@@ -1575,14 +1755,6 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     blocked: Number(row.blocked || 0)
   }));
 
-  const responseTypes = (await read.all(`
-    SELECT response_type AS value, COUNT(*) AS count
-    FROM all_logs
-    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where} AND response_type <> ''
-    GROUP BY response_type
-    ORDER BY count DESC
-  `, statisticalParams, start, { type: "responseTypes" })).map((row) => ({ value: row.value, count: Number(row.count || 0) }));
-
   const diagnosticRow = summary;
   const slowInsightRow = {
     recursive: summary.slow_recursive,
@@ -1593,25 +1765,9 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     max_rtt: summary.slow_max_rtt
   };
 
-  const slowPeakRow = await read.get(`
-    SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
-    FROM all_logs
-    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-      AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
-    GROUP BY minute
-    ORDER BY count DESC, minute DESC
-    LIMIT 1
-  `, statisticalParams, start, { type: "slowPeak" });
-
-  const recentDiagnosticRows = await read.all(`
-    SELECT all_logs.*,
-      diagnostic_class AS diagnostic_reason
-    FROM all_logs
-    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-      AND ${ACTIONABLE_CLASS_SQL}
-    ORDER BY timestamp DESC
-    LIMIT 30
-  `, statisticalParams, start, { type: "recent" });
+  if (recentStart !== start && recentDiagnosticRows.length < 30) {
+    recentDiagnosticRows = await recentFrom(start);
+  }
   const noteForClient = database.prepare("SELECT note FROM client_notes WHERE client_ip = ?");
   const recentDiagnostics = recentDiagnosticRows.map((row) => ({
     ...rowToResult(row),
@@ -1646,9 +1802,11 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const actionableRate = total ? actionable / total : 0;
   const actualQueries = Math.max(0, total - blocked);
   const severeCount = originalFailureQueries + dnsServiceFailures + refused + protocolError + criticalSlow;
-  const severeEvents = await incidentData(database, read, {
-    diagnostic: "severe", dashboardSummary: true, page: 1, pageSize: 10
-  }, start, end);
+  const severeEvents = severeEventsPromise
+    ? await severeEventsPromise
+    : await incidentData(database, read, {
+      diagnostic: "severe", dashboardSummary: true, page: 1, pageSize: 10
+    }, start, end);
   const validQueries = Math.max(0, actualQueries - clientFormatError);
   const failedValidQueries = Math.min(
     validQueries,
@@ -1767,7 +1925,7 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     series,
     topClients,
     topDomains: await ranked("qname", "AND response_type <> 'Blocked' AND qname <> ''", { type: "topDomains" }),
-    topBlocked: await ranked("qname", "AND response_type = 'Blocked' AND qname <> ''", { type: "topBlocked" }),
+    topBlocked: Number(summary.blocked) === 0 ? [] : await ranked("qname", "AND response_type = 'Blocked' AND qname <> ''", { type: "topBlocked" }),
     responseTypes,
     completeness: publicGapSummary(gapSummary),
     diagnostics: {
@@ -1874,9 +2032,7 @@ function incidentCause(row) {
     : "缓存路径也有延迟，建议同时检查 DNS 主机负载";
 }
 
-async function incidentData(database, logs, input = {}, start = "", end = "") {
-  const page = clampInteger(input.page, 1, 100000, 1);
-  const pageSize = clampInteger(input.pageSize, 10, 200, 50);
+function incidentQuery(database, input, start, end) {
   const rawFilters = buildSqlFilters(input, start, end);
   const exclusionFilter = statisticsExclusionFilter(database);
   const includeExcluded = ["1", "true", "on", "yes"].includes(String(input.includeExcluded || "").toLowerCase());
@@ -1886,7 +2042,7 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
   // Dashboard only needs exact counts by severity. Keep clustering and its 600-second
   // fingerprint unchanged, but aggregate in DuckDB instead of transferring every event.
   const dashboardSummary = input.dashboardSummary === true;
-  const rows = await logs.all(`
+  const clusterSql = `
     WITH enriched AS (
       SELECT all_logs.*,
         CASE WHEN ${dashboardSummary ? "diagnostic_class IN ('dns_service_failure', 'protocol_error', 'refused', 'upstream_resolution_failure') AND " : ""}json_valid(raw_json) THEN COALESCE(
@@ -1903,7 +2059,7 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
           NULLIF(json_extract_string(raw_json, '$.policy'), '')
         ) ELSE NULL END AS forwarding_route
       FROM all_logs
-      WHERE ${filters.where} AND ${ACTIONABLE_CLASS_SQL}
+      WHERE ${filters.where} ${dashboardSummary && input.diagnostic === "severe" ? "" : "AND " + ACTIONABLE_CLASS_SQL}
     ), fingerprinted AS (
       SELECT *, CASE
         WHEN diagnostic_class IN ('dns_service_failure', 'protocol_error', 'refused')
@@ -1920,13 +2076,14 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
       SELECT *, SUM(CASE
         WHEN previous_at IS NULL OR date_diff('second', CAST(previous_at AS TIMESTAMP), CAST(timestamp AS TIMESTAMP)) > ${INCIDENT_LIMITS.clusterGapSeconds} THEN 1
         ELSE 0 END
-      ) OVER (PARTITION BY fingerprint ORDER BY timestamp ROWS UNBOUNDED PRECEDING) AS cluster_id
+      ) OVER (PARTITION BY fingerprint ORDER BY timestamp RANGE UNBOUNDED PRECEDING) AS cluster_id
       FROM sequenced
     )
-    ${dashboardSummary ? `, incident_counts AS (
+    `;
+  const countsSql = dashboardSummary ? `, incident_counts AS (
       SELECT diagnostic_class, COUNT(*) AS count,
         COUNT(DISTINCT CASE WHEN client_ip <> '' THEN client_ip END) AS clients,
-        COUNT(DISTINCT CASE WHEN qname <> '' THEN lower(qname) END) AS domains,
+        COUNT(DISTINCT CASE WHEN diagnostic_class <> 'critical_slow' AND qname <> '' THEN lower(qname) END) AS domains,
         date_diff('second', CAST(MIN(timestamp) AS TIMESTAMP), CAST(MAX(timestamp) AS TIMESTAMP)) AS span_seconds
       FROM clustered GROUP BY fingerprint, cluster_id, diagnostic_class
     ), severities AS (
@@ -1968,8 +2125,17 @@ async function incidentData(database, logs, input = {}, start = "", end = "") {
       COUNT(DISTINCT forwarding_route) FILTER (WHERE forwarding_route IS NOT NULL) AS forwarding_route_count
     FROM clustered
     GROUP BY fingerprint, cluster_id, diagnostic_class
-    ORDER BY last_at DESC, count DESC`}
-  `, filters.params, dashboardSummary ? start : undefined, dashboardSummary ? { type: "incidents" } : undefined);
+    ORDER BY last_at DESC, count DESC`;
+  return { sql: clusterSql + countsSql, params: filters.params,
+    plan: dashboardSummary ? { type: "incidents", clusterLength: clusterSql.length, gapSeconds: INCIDENT_LIMITS.clusterGapSeconds } : undefined };
+}
+
+async function incidentData(database, logs, input = {}, start = "", end = "") {
+  const page = clampInteger(input.page, 1, 100000, 1);
+  const pageSize = clampInteger(input.pageSize, 10, 200, 50);
+  const { sql, params, plan } = incidentQuery(database, input, start, end);
+  const dashboardSummary = !!plan;
+  const rows = await logs.all(sql, params, dashboardSummary ? start : undefined, plan);
   if (dashboardSummary) {
     const row = rows[0] || {};
     return { stats: Object.fromEntries(["events", "critical", "warning", "info"].map((field) => [field, Number(row[field] || 0)])) };
@@ -2828,6 +2994,7 @@ async function homepageMetricsData(database, logs, now = new Date()) {
       COALESCE(SUM(CASE WHEN response_type = 'Recursive' THEN 1 ELSE 0 END), 0) AS recursive_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Cached' THEN 1 ELSE 0 END), 0) AS cached_queries,
       COALESCE(SUM(CASE WHEN response_type = 'Forwarded' THEN 1 ELSE 0 END), 0) AS forwarded_queries,
+      COALESCE(SUM(CASE WHEN response_type = 'Authoritative' THEN 1 ELSE 0 END), 0) AS authoritative_queries,
       AVG(response_rtt) AS average_rtt
     FROM all_logs
     WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
@@ -3269,33 +3436,92 @@ export function createAppServer(options = {}) {
     })();
     return integrityPromise;
   };
-  const runMaintenance = async () => {
-    const startedAt = Date.now();
-    maintenanceState.status = "running";
-    maintenanceState.lastRunAt = new Date().toISOString();
-    try {
-      const policy = storagePolicy();
-      const result = await logs.maintain(policy);
-      if (policy.retentionDays > 0) {
-        const cutoff = new Date(Date.now() - policy.retentionDays * 86400000).toISOString();
-        database.prepare("DELETE FROM collection_gaps WHERE gap_end < ?").run(cutoff);
-      }
-      maintenanceState.status = "healthy";
-      maintenanceState.lastSuccessAt = new Date().toISOString();
-      maintenanceState.lastError = "";
-      maintenanceState.moved = Number(result.moved || 0);
-      maintenanceState.deleted = Number(result.deleted || 0);
-      maintenanceState.durationMs = Date.now() - startedAt;
-      clearAnalyticsCaches();
-      if (maintenanceState.moved > 0 || maintenanceState.deleted > 0) {
-        operationalLog(`日志整理完成：归档 ${maintenanceState.moved} 条，清理 ${maintenanceState.deleted} 条`);
-      }
-    } catch (error) {
-      maintenanceState.status = "error";
-      maintenanceState.lastError = error?.message || "日志维护失败";
-      maintenanceState.durationMs = Date.now() - startedAt;
-      operationalError("后台维护失败", error);
+  let maintenancePromise;
+  let dashboardReaders = 0;
+  let maintenanceTimer;
+  let maintenanceRequested = false;
+  let stoppingStorage = false;
+  const scheduleMaintenance = (delay) => {
+    if (stoppingStorage) return;
+    if (maintenanceTimer) clearTimeout(maintenanceTimer);
+    maintenanceTimer = setTimeout(() => {
+      maintenanceTimer = undefined;
+      void runMaintenance();
+    }, delay);
+    maintenanceTimer.unref();
+  };
+  const runMaintenance = () => {
+    if (stoppingStorage) return;
+    if (maintenancePromise) {
+      maintenanceRequested = true;
+      return maintenancePromise;
     }
+    maintenancePromise = (async () => {
+      const startedAt = Date.now();
+      const policy = storagePolicy();
+      const cut = days => new Date(startedAt - days * 86400000).toISOString();
+      const archiveCutoff = cut(policy.archiveAfterDays);
+      const retentionCutoff = policy.retentionDays > 0 ? cut(policy.retentionDays) : null;
+      maintenanceState.status = "running";
+      maintenanceState.lastRunAt = new Date(startedAt).toISOString();
+      let stage = "retention";
+      let moved = 0;
+      let deleted = 0;
+      let retryAfterMs = 0;
+      try {
+        if (logDatabasePath === ":memory:") {
+          const result = await logs.maintain(policy);
+          moved = result.moved;
+          deleted = result.deleted;
+          stage = "done";
+          clearAnalyticsCaches();
+        } else {
+          for (let i = 0; i < 32 && stage !== "done" && !stoppingStorage; i++) {
+            // Defer the next slice, never interrupt an active archive transaction.
+            // Bound the deferral even when requests arrive continuously.
+            const deferUntil = performance.now() + 3000;
+            while (!stoppingStorage && dashboardReaders && performance.now() < deferUntil) {
+              await new Promise(resolve => setTimeout(resolve, 25));
+            }
+            if (stoppingStorage) break;
+            const result = await logs.call("maintenanceSlice", {stage, archiveCutoff, retentionCutoff, changed: moved + deleted > 0});
+            stage = result.stage;
+            moved += result.moved ?? 0;
+            deleted += result.deleted ?? 0;
+            retryAfterMs = result.retryAfterMs ?? 0;
+            if (result.deleted || result.repaired) clearAnalyticsCaches();
+            else if (result.moved) storageStatusCache.clear();
+            if (stage !== "done" && !stoppingStorage) {
+              const wait = result.moved && logs.pending.size === 0 ? 25 : 125;
+              await new Promise(resolve => setTimeout(resolve, wait));
+            }
+          }
+        }
+        if (stoppingStorage) return;
+        if (retentionCutoff) database.prepare("DELETE FROM collection_gaps WHERE gap_end < ?").run(retentionCutoff);
+        maintenanceState.status = stage === "done" ? "healthy" : "scheduled";
+        maintenanceState.lastSuccessAt = new Date().toISOString();
+        maintenanceState.lastError = "";
+        maintenanceState.moved = moved;
+        maintenanceState.deleted = deleted;
+        if (stage !== "done") scheduleMaintenance(1000);
+        else if (retryAfterMs) scheduleMaintenance(retryAfterMs);
+        if (moved || deleted) operationalLog(`日志整理完成：归档 ${moved} 条，清理 ${deleted} 条`);
+      } catch (error) {
+        maintenanceState.status = "error";
+        maintenanceState.lastError = error?.message || "日志维护失败";
+        operationalError("后台维护失败", error);
+        scheduleMaintenance(15000);
+      } finally {
+        maintenanceState.durationMs = Date.now() - startedAt;
+        maintenancePromise = undefined;
+        if (maintenanceRequested) {
+          maintenanceRequested = false;
+          scheduleMaintenance(125);
+        }
+      }
+    })();
+    return maintenancePromise;
   };
 
   async function deliverNotification(event, status = "active") {
@@ -3425,10 +3651,111 @@ export function createAppServer(options = {}) {
     if (next.lastSuccessAt && next.lastSuccessAt !== previousSuccess) behaviorCache.clear();
   };
   let learningStartupTimer = null;
-  void logs.ready.then(async () => {
-    const storage = await storageStatus();
+  const hourMs = 3600000;
+  const prepareOffset = hourMs - 90000;
+  let preparationTimer;
+  let preparing;
+  const prepareDashboard = (next = false) => {
+    if (preparing) return preparing;
+    preparing = (async () => {
+      const now = new Date();
+      const current = fixedRecentBuckets(now, "hour", 24);
+      const currentStart = current[0].start.toISOString();
+      // Use the upcoming bucket boundaries, but never seal future data.
+      const anchor = next ? new Date(now.getTime() + hourMs) : now;
+      const buckets = next ? fixedRecentBuckets(anchor, "hour", 24) : current;
+      const start = buckets[0].start.toISOString();
+      const end = now.toISOString();
+      const exclusionFilter = statisticsExclusionFilter(database);
+      const trend = buildDashboardTrendQuery(buckets, start, anchor.toISOString(), exclusionFilter);
+      trend.params[buckets.length] = end;
+      const events = incidentQuery(database, { diagnostic:"severe", dashboardSummary:true }, start, end);
+      const stages = [
+        ["feed"], ["summary", {exclusionFilter}, summarySql(exclusionFilter), [start, end, ...exclusionFilter.params]],
+        ["trend", {buckets}, trend.sql, trend.params],
+        ["incidents", events.plan, events.sql, events.params], ["recent"]
+      ];
+      for (const [stage, snapshotPlan, sql, params] of stages) {
+        if (stoppingStorage || !await logs.call("prepareLive", stage, currentStart,
+          {start, end, snapshotPlan}, sql, params)) return false;
+      }
+      return true;
+    })().catch(error => {
+      operationalError("概览预计算失败，将按需重建", error);
+      return false;
+    }).finally(() => { preparing = undefined; });
+    return preparing;
+  };
+  const schedulePreparation = () => {
+    if (stoppingStorage) return;
+    const ms = new Date().getTime();
+    const target = Math.floor(ms / hourMs) * hourMs + prepareOffset;
+    preparationTimer = setTimeout(() => {
+      void prepareDashboard(true).finally(schedulePreparation);
+    }, target > ms ? target - ms : target + hourMs - ms);
+    preparationTimer.unref();
+  };
+  let annualTimer;
+  async function prepareAnnualDashboard() {
+    if (stoppingStorage || process.env.DASHBOARD_INCREMENTAL === "0" ||
+        process.env.DASHBOARD_ANNUAL === "0") return false;
+    const {startDate, endDate, trendBuckets:buckets} = dashboardWindow("1y");
+    const start = startDate.toISOString(), end = endDate.toISOString();
+    const exclusionFilter = statisticsExclusionFilter(database);
+    const stages = annualStages(database, start, end, buckets, exclusionFilter);
+    // Keep the previous complete five minutes mutable too. The collection
+    // agent commonly delivers the last seconds after the wall-clock cut.
+    const cut = Math.max(startDate.getTime(), Math.floor((endDate.getTime() - 1) / 300000) * 300000 - 300000);
+    const cuts = buckets.map(bucket => Math.min(bucket.end.getTime(), cut));
+    for (const next of new Set(cuts)) {
+      const prepareCut = new Date(next).toISOString();
+      for (const [plan, sql, args] of stages) {
+        if (stoppingStorage || !await logs.call("prepareAnnual", sql, args,
+          {start, end, annual:true, prepareCut, snapshotPlan:{...plan, exclusionFilter},
+            repairStages:next === cuts[0] && plan.type === "summary" ? stages : undefined})) return false;
+      }
+    }
+    if (!stoppingStorage) await logs.call("saveAnnual");
+    return true;
+  }
+  const startupPreparation = logs.ready.then(async storage => {
+    if (stoppingStorage || process.env.DASHBOARD_INCREMENTAL === "0" ||
+        process.env.DASHBOARD_PREPARE === "0" || !(options.dashboardPreparation ??
+          (logDatabasePath !== ":memory:" && storage.hot >= 100000))) return false;
+    const prepared = await prepareDashboard();
+    if (!stoppingStorage && new Date().getTime() % hourMs >= prepareOffset) await prepareDashboard(true);
+    schedulePreparation();
+    return prepared;
+  }).catch(() => false);
+  void logs.ready.then(async storage => {
+    if (storage.total >= 1000000 && options.annualPreparation !== false &&
+        options.dashboardPreparation !== false && logDatabasePath !== ":memory:" &&
+        process.env.DASHBOARD_PREPARE !== "0") {
+      // Immediately attempt lightweight checkpoint restoration on startup so
+      // restarts serve the first annual read without waiting for the timer.
+      const { startDate, endDate } = dashboardWindow("1y");
+      void logs.call("restoreAnnual", startDate.toISOString(), endDate.toISOString()).catch(() => false);
+      const scheduleYear = () => {
+        if (stoppingStorage) return;
+        if (maintenanceState.status === "running" || maintenanceState.status === "scheduled" || dashboardReaders) {
+          annualTimer = setTimeout(scheduleYear, 5000);
+          annualTimer.unref();
+          return;
+        }
+        // Keep the previous prefix readable across the boundary. Yield to
+        // foreground jobs between stages, and never overlap two refreshes.
+        void prepareAnnualDashboard().catch(() => false).finally(() => {
+          if (stoppingStorage) return;
+          annualTimer = setTimeout(scheduleYear, 300000 - (Date.now() - 45000) % 300000);
+          annualTimer.unref();
+        });
+      };
+      annualTimer = setTimeout(scheduleYear, 3000);
+      annualTimer.unref();
+    }
     operationalLog(`存储已就绪：${Number(storage.total || 0)} 条日志`);
-    await runMaintenance();
+    if (logDatabasePath === ":memory:") await runMaintenance();
+    else scheduleMaintenance(12000);
     if (domainLearning.status().enabled) {
       learningStartupTimer = setTimeout(() => void runDomainLearning(), 5000);
       learningStartupTimer.unref?.();
@@ -3507,6 +3834,20 @@ export function createAppServer(options = {}) {
     requestTimeoutMs: dqiOptions.requestTimeoutMs,loadTimeoutMs:dqiOptions.loadTimeoutMs
   });
   const unifiedCandidate = createUnifiedCandidateManager();
+  const publisherKnowledge = username && password && options.knowledgePublisher
+    ? preparePublisherKnowledge({
+        configPath, authorizationSha256: options.knowledgePublisher.authorizationSha256,
+        legacyReady: unifiedCandidate.knowledgeReady,
+        legacyStatus(domain) {
+          const local = describeDomain(domain, behaviorSettings(database).guardian.customRules);
+          return local.known ? "matched" : unifiedCandidate.knowledgeStatus(domain);
+        },
+        onUnavailable: () => operationalLog("Knowledge 授权或已验签代际不可用，详情保持关闭")
+      }) : null;
+  const isolatedKnowledge = username && password && typeof options.knowledgeResearch?.detail === "function"
+    ? options.knowledgeResearch : null;
+  const knowledgeResearch = options.knowledgePublisher ? publisherKnowledge : isolatedKnowledge;
+  const knowledgeAvailable = () => knowledgeResearch && (knowledgeResearch.available?.() ?? true);
   let unifiedRemoteCheckedAt=0, unifiedRemote=null, unifiedRemotePending=null, unifiedManualSyncAt=0;
   function localGitHubTokenReady() {
     try {
@@ -3532,7 +3873,7 @@ export function createAppServer(options = {}) {
     const requestUrl = new URL(request.url || "/", "http://localhost");
 
     if (requestUrl.pathname === "/healthz") {
-      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, candidate: BUILD_INFO.candidate });
+      sendJson(response, 200, { status: "ok", version: APP_VERSION, apiVersion: API_VERSION, schemaVersion: SQLITE_SCHEMA_VERSION, buildRevision: BUILD_INFO.buildRevision, uiRevision: BUILD_INFO.uiRevision, uiAssetSha256: BUILD_INFO.uiAssetSha256, candidate: BUILD_INFO.candidate });
       return;
     }
 
@@ -3652,8 +3993,14 @@ export function createAppServer(options = {}) {
       if (request.method === "GET" && requestUrl.pathname.startsWith("/api/dqi/unified/icon/")) {
         const slug=requestUrl.pathname.slice("/api/dqi/unified/icon/".length);
         if(!/^[a-z][a-z0-9-]{0,47}\.png$/.test(slug)){sendJson(response,404,{error:'图标不存在'});return;}
+        const requestedRevision = requestUrl.searchParams.get('v');
+        const current = unifiedCandidate.status().current;
+        if (requestedRevision !== null && requestedRevision !== current?.unifiedId) {
+          sendJson(response, 404, {error:'图标不存在'});
+          return;
+        }
         const image=await unifiedCandidate.getIcon(slug.slice(0,-4),{displayOnly:true});
-        if(!image){sendJson(response,404,{error:'图标不存在'});return;}
+        if(!image || current?.unifiedId !== unifiedCandidate.status().current?.unifiedId){sendJson(response,404,{error:'图标不存在'});return;}
         response.writeHead(200,{'Content-Type':'image/png','Content-Length':image.length,
           'Cache-Control':'private, no-cache, must-revalidate','ETag':`\"${unifiedCandidate.status().current?.iconHashes?.[slug.slice(0,-4)]||''}\"`,'X-Content-Type-Options':'nosniff',
           'Content-Security-Policy':"default-src 'none'"});
@@ -3790,12 +4137,14 @@ export function createAppServer(options = {}) {
       }
 
       if (requestUrl.pathname === "/api/status" && request.method === "GET") {
+        const storageResult = await storageStatusCache.getOrCreate("storage", storageStatus);
+        response.setHeader("X-DNS-Cache", storageResult.hit ? "HIT" : "MISS");
         sendJson(response, 200, {
           status: "ok",
           version: APP_VERSION,
           apiVersion: API_VERSION,
           schemaVersion: SQLITE_SCHEMA_VERSION,
-          connection: connectionStatus(database),
+          connection: connectionStatus(database, storageResult.value),
           runtime: {
             startedAt: serviceStartedAt,
             uptimeSeconds: Math.max(0, Math.round((Date.now() - new Date(serviceStartedAt).getTime()) / 1000))
@@ -3884,7 +4233,7 @@ export function createAppServer(options = {}) {
           storage: { ...storage, ...storagePolicy() },
           maintenance: { ...maintenanceState }
         });
-        setTimeout(runMaintenance, 0);
+        scheduleMaintenance(0);
         return;
       }
 
@@ -4408,14 +4757,20 @@ export function createAppServer(options = {}) {
         const rangeKey = requestUrl.searchParams.get("range") || "24h";
         const from = requestUrl.searchParams.get("from");
         const to = requestUrl.searchParams.get("to");
-        const cacheKey = JSON.stringify([rangeKey, rangeKey === "custom" ? from : null, rangeKey === "custom" ? to : null]);
+        const cacheKey = JSON.stringify([rangeKey, rangeKey === "custom" ? from : null, rangeKey === "custom" ? to : null,
+          rangeKey === "24h" ? Math.floor((new Date().getTime() - 1) / hourMs) :
+            rangeKey === "1y" ? dashboardWindow("1y").startDate.toISOString() : null]);
         const started = performance.now();
-        const dashboardResult = await dashboardCache.getOrCreate(cacheKey, () => dashboardData(
-            database,
-            logs,
-            rangeKey, from, to
-          ));
+        const dashboardResult = await dashboardCache.getOrCreate(cacheKey, async () => {
+          dashboardReaders++;
+          try {
+            return await dashboardData(database, logs, rangeKey, from, to);
+          } finally {
+            dashboardReaders--;
+          }
+        });
         response.setHeader("X-DNS-Cache", dashboardResult.hit ? "HIT" : "MISS");
+        response.setHeader("Server-Timing", "dashboard;dur=" + (performance.now() - started).toFixed(1));
         if (process.env.DASHBOARD_PROFILE === "1") console.error(JSON.stringify({
           kind: "dashboard_request", range: rangeKey, cache: dashboardResult.hit ? "HIT" : "MISS",
           durationMs: Math.round(performance.now() - started)
@@ -4467,10 +4822,19 @@ export function createAppServer(options = {}) {
           window: requestedWindow,
           intelligence: domainLearning.status()
         }));
+        const evidenceController = new AbortController();
+        const stopEvidence = () => evidenceController.abort();
+        response.once("close", stopEvidence);
+        if (response.destroyed) stopEvidence();
+        const fallbackEvidence = () => evidenceController.signal.aborted ? behaviorResult.value :
+          dqiManager.enrich(behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status()));
         const behaviorWithEvidence = await (unifiedCandidate.status().loaded
-          ? unifiedCandidate.enrich(behaviorResult.value).catch(() => dqiManager.enrich(
-              behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status())))
-          : dqiManager.enrich(behaviorResult.value,dqiOverrideVersion(settings,domainLearning.status())));
+          ? unifiedCandidate.enrich(behaviorResult.value, {signal:evidenceController.signal}).catch(error =>
+              ["DQI_UNIFIED_QUEUE_FULL", "DQI_UNIFIED_BATCH_INVALID", "DQI_UNIFIED_READER_TIMEOUT",
+                "DQI_UNIFIED_READER_CHANGED", "DQI_UNIFIED_READER_CANCELLED"].includes(error?.code)
+                ? behaviorResult.value : fallbackEvidence())
+          : fallbackEvidence()).finally(() => response.removeListener("close", stopEvidence));
+        if (response.destroyed) return;
         // Optional device glyph preferences live in existing SQLite settings. Read after
         // behavior cache lookup so editing a note does not wait for the 300s cache TTL.
         const withGuardianLabels={...behaviorWithEvidence,clients:behaviorWithEvidence.clients.map(client=>({...client,
@@ -4814,6 +5178,35 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      if (requestUrl.pathname === "/api/knowledge-detail" && request.method === "POST") {
+        if (!knowledgeAvailable() || (request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin")) {
+          sendJson(response, 404, { error: "接口不存在" });
+          return;
+        }
+        response.setHeader("Cache-Control", "private, no-store");
+        const input = await readJsonBody(request);
+        if (!input || !/^[a-f0-9]{64}$/.test(input.id || "") ||
+          Object.keys(input).some(key => key !== "id" && key !== "time") ||
+          (input.time && !normalizeTime(input.time, ""))) {
+          sendJson(response, 400, { error: "日志标识无效" });
+          return;
+        }
+        const row = await logs.detail(input.id, input.time ? normalizeTime(input.time, "") : "");
+        if (!row) {
+          sendJson(response, 404, { error: "日志不存在或已被清理" });
+          return;
+        }
+        let view = null;
+        try {
+          // Authority and the queried hostname are derived on the server.
+          // The research adapter can only return a display-only detail panel.
+          const domain = normalizeDnsEntry(JSON.parse(row.rawJson))?.qname;
+          if (domain) view = await knowledgeResearch.detail(domain);
+        } catch { /* Optional research fails closed. */ }
+        sendJson(response, 200, { knowledge: view });
+        return;
+      }
+
       if (requestUrl.pathname === "/api/log-detail" && request.method === "GET") {
         const eventHash = String(requestUrl.searchParams.get("id") || "").trim().toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(eventHash)) {
@@ -4868,6 +5261,37 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      if (requestUrl.pathname === "/api/query/display" && request.method === "POST") {
+        const requestSite = request.headers["sec-fetch-site"];
+        if (requestSite && requestSite !== "same-origin") {
+          sendJson(response, 403, {error:"仅允许同源操作"});
+          return;
+        }
+        const input = JSON.parse((await readBody(request, 4096)) || "{}");
+        if (typeof input?.ticket !== "string" || !/^[a-f0-9-]{36}$/.test(input.ticket) ||
+            !Array.isArray(input.visible) || input.visible.length > 64) {
+          sendJson(response, 400, {error:"展示补全请求无效"});
+          return;
+        }
+        if (response.destroyed) return;
+        const stop = unifiedCandidate.watchDisplayPage(input.ticket, input.visible, update => {
+          if (response.destroyed) return stop();
+          // At most two bounded row batches plus the lease frame can be buffered.
+          response.write(JSON.stringify(update) + "\n");
+        }, () => { if (!response.destroyed) response.end(); });
+        if (!stop) {
+          sendJson(response, 404, {error:"展示请求已失效"});
+          return;
+        }
+        response.once("close", stop);
+        response.writeHead(200, {
+          "Content-Type":"application/x-ndjson; charset=utf-8",
+          "Cache-Control":"no-store",
+          "X-Accel-Buffering":"no"
+        });
+        response.flushHeaders();
+        return;
+      }
       if (requestUrl.pathname === "/api/query" && request.method === "POST") {
         const input = await readJsonBody(request);
         const start = input.from ? normalizeTime(input.from, "") : "";
@@ -4902,8 +5326,8 @@ export function createAppServer(options = {}) {
         const order = input.order === "asc" ? "ASC" : "DESC";
         const sortBy = input.sortBy === "responseRtt" ? "responseRtt" : "timestamp";
         const orderBy = sortBy === "responseRtt"
-          ? `response_rtt IS NULL ASC, response_rtt ${order}, timestamp DESC`
-          : `timestamp ${order}`;
+          ? `response_rtt IS NULL ASC, response_rtt ${order}, timestamp DESC, event_hash ASC`
+          : `timestamp ${order}, event_hash ASC`;
         const rawFilters = buildSqlFilters(filterInput, start, end);
         const exclusionFilter = statisticsExclusionFilter(database);
         const includeExcluded = ["1", "true", "on", "yes"].includes(String(input.includeExcluded || "").toLowerCase());
@@ -4926,10 +5350,13 @@ export function createAppServer(options = {}) {
           exclusionRules: exclusionFilter.ruleCount,
           includeExcluded
         });
-        let aggregate = queryAggregateCache.get(aggregateCacheKey);
-        response.setHeader("X-DNS-Aggregate-Cache", aggregate === undefined ? "MISS" : "HIT");
-        if (aggregate === undefined) {
-          const stats = await logs.get(`
+        const queryScope = start && end ? { start, end } : null;
+        const get = (sql, params) => logs.get(sql, params, queryScope);
+        const all = (sql, params) => logs.all(sql, params, queryScope);
+        const cached = queryAggregateCache.get(aggregateCacheKey);
+        response.setHeader("X-DNS-Aggregate-Cache", cached === undefined ? "MISS" : "HIT");
+        const aggregate = cached ?? (await queryAggregateCache.getOrCreate(aggregateCacheKey, async () => {
+          const stats = await get(`
             SELECT
               COUNT(*) AS total,
               COUNT(DISTINCT client_ip) AS clients,
@@ -4947,7 +5374,7 @@ export function createAppServer(options = {}) {
               MAX(response_rtt) AS max_rtt
             FROM all_logs WHERE ${filters.where}
           `, filters.params);
-          const diagnosticFacet = await logs.get(`
+          const diagnosticFacet = await get(`
             SELECT
               COUNT(*) AS total,
               COALESCE(SUM(CASE WHEN diagnostic_class = 'blocked' THEN 1 ELSE 0 END), 0) AS blocked,
@@ -4965,14 +5392,14 @@ export function createAppServer(options = {}) {
               COALESCE(SUM(CASE WHEN diagnostic_class = 'critical_slow' THEN 1 ELSE 0 END), 0) AS critical_slow
             FROM all_logs WHERE ${diagnosticFacetFilters.where}
           `, diagnosticFacetFilters.params);
-          const recordTypeFacetRows = await logs.all(`
+          const recordTypeFacetRows = await all(`
             SELECT qtype AS value, COUNT(*) AS count
             FROM all_logs
             WHERE ${recordTypeFacetFilters.where} AND qtype <> ''
             GROUP BY qtype
             ORDER BY count DESC, qtype ASC
           `, recordTypeFacetFilters.params);
-          const responseTypeFacetRows = await logs.all(`
+          const responseTypeFacetRows = await all(`
             SELECT response_type AS value, COUNT(*) AS count
             FROM all_logs
             WHERE ${responseTypeFacetFilters.where} AND response_type <> ''
@@ -4981,20 +5408,19 @@ export function createAppServer(options = {}) {
           `, responseTypeFacetFilters.params);
           let excludedInScope = 0;
           if (exclusionFilter.ruleCount) {
-            const rawTotal = Number((await logs.get(`
+            const rawTotal = Number((await get(`
               SELECT COUNT(*) AS total FROM all_logs WHERE ${rawFilters.where}
             `, rawFilters.params))?.total || 0);
             const includedFilters = combineSqlFilters(rawFilters, exclusionFilter);
-            const includedTotal = Number((await logs.get(`
+            const includedTotal = Number((await get(`
               SELECT COUNT(*) AS total FROM all_logs WHERE ${includedFilters.where}
             `, includedFilters.params))?.total || 0);
             excludedInScope = Math.max(0, rawTotal - includedTotal);
           }
-          aggregate = { stats, diagnosticFacet, recordTypeFacetRows, responseTypeFacetRows, excludedInScope };
-          queryAggregateCache.set(aggregateCacheKey, aggregate);
-        }
+          return { stats, diagnosticFacet, recordTypeFacetRows, responseTypeFacetRows, excludedInScope };
+        })).value;
         const { stats, diagnosticFacet, recordTypeFacetRows, responseTypeFacetRows, excludedInScope } = aggregate;
-        const resultRows = await logs.all(`
+        const resultRows = await all(`
           WITH page_rows AS (
             SELECT all_logs.*
             FROM all_logs
@@ -5050,8 +5476,12 @@ export function createAppServer(options = {}) {
         const responseTypeItems = mapFacetRows(responseTypeFacetRows);
 
         const displayRules=behaviorSettings(database).guardian.customRules;
+        const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomainWithAnswers(row.domain,row.answers,displayRules)}));
+        const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
-          rows: rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)})),
+          ...(knowledgeAvailable() ? { knowledgeAvailable: true } : {}),
+          rows: unifiedCandidate.decorateLogRows(displayRows),
+          ...(dqiPage?{dqiPage:dqiPage.ticket,dqiInitialLeaseMs:dqiPage.expiresInMs}:{}),
           stats: {
             total,
             clients: Number(stats.clients || 0),
@@ -5110,7 +5540,7 @@ export function createAppServer(options = {}) {
         sendJson(response, 405, { error: "请求方法不支持" });
         return;
       }
-      await serveStatic(request, requestUrl.pathname, response);
+      await serveStatic(request, requestUrl, response);
     } catch (error) {
       sendJson(response, error?.statusCode || 500, { error: error?.message || "服务处理失败" });
     }
@@ -5118,11 +5548,20 @@ export function createAppServer(options = {}) {
 
   server.database = database;
   server.logs = logs;
+  server.startupPreparation = startupPreparation;
+  server.prepareAnnualDashboard = prepareAnnualDashboard;
+  server.prepareNextDashboard = () => prepareDashboard(true);
   server.dqi = dqiManager;
   let storageClosePromise;
   server.closeStorage = () => {
     storageClosePromise ||= (async () => {
+      stoppingStorage = true;
+      clearTimeout(preparationTimer);
+      clearTimeout(annualTimer);
+      await preparing;
       clearInterval(cleanupTimer);
+      if (maintenanceTimer) clearTimeout(maintenanceTimer);
+      await maintenancePromise;
       if (snapshotTimer) clearInterval(snapshotTimer);
       if (learningTimer) clearInterval(learningTimer);
       if (learningStartupTimer) clearTimeout(learningStartupTimer);
@@ -5132,23 +5571,35 @@ export function createAppServer(options = {}) {
       if (geoUpdateTimer) clearInterval(geoUpdateTimer);
       if (geoStartupTimer) clearTimeout(geoStartupTimer);
       setSetting(database, "service_heartbeat_at", new Date().toISOString());
+      try { publisherKnowledge?.close(); }
+      catch { operationalLog("Knowledge 临时只读文件清理失败"); }
       unifiedCandidate.close();
       await dqiManager.close();
-      await logs.close();
-      database.close();
+      try {
+        await logs.close({strict: options.strictShutdown === true});
+        if (options.strictShutdown) {
+          const checkpoint = database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+          if (checkpoint.busy) throw Error("SQLite WAL checkpoint busy");
+        }
+      } finally {
+        database.close();
+      }
     })();
     return storageClosePromise;
   };
   server.on("close", () => {
-    void server.closeStorage();
+    void server.closeStorage().catch(() => {});
   });
   return server;
 }
 
 const directRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (directRun) {
+  if (process.env.NODE_ENV === "production") validateReleaseAssets(ROOT);
   const port = clampInteger(process.env.PORT, 1, 65535, 80);
-  const app = createAppServer({ operationalLogging: true });
+  const knowledgePublisher = process.env.DQI_KNOWLEDGE_ENABLED === "1"
+    ? { authorizationSha256: process.env.DQI_KNOWLEDGE_AUTHORIZATION_SHA256 } : null;
+  const app = createAppServer({ operationalLogging: true, strictShutdown: true, knowledgePublisher });
   app.listen(port, "0.0.0.0", () => {
     console.log(`[DNS 查询台 ${APP_VERSION}] 服务已启动：http://0.0.0.0:${port}`);
   });
@@ -5158,7 +5609,12 @@ if (directRun) {
     stopping = true;
     console.log(`[DNS 查询台 ${APP_VERSION}] 收到 ${signal}，正在安全停止`);
     app.close(async () => {
-      await app.closeStorage();
+      try {
+        await app.closeStorage();
+      } catch {
+        console.error("[DNS 查询台] 存储关闭未通过，禁止认定为冷备份状态");
+        process.exit(1);
+      }
       console.log(`[DNS 查询台 ${APP_VERSION}] 已安全停止`);
       process.exit(0);
     });

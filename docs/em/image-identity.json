@@ -1,0 +1,45 @@
+{
+  "attempt": "1",
+  "baseIndexDigest": "sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54",
+  "basePlatforms": {
+    "amd64": "sha256:799beaca4211c16c8f7f2694f74cb730473e3eb1828521ffbd3cc618d3db7b22",
+    "arm64": "sha256:75bd4e2e0cff4dedbab917bf5b67f252d3d30c15158c9df3c3019ed85e60e238"
+  },
+  "buildRevision": "r41128-ca0734cc0219",
+  "commit": "3e5d0c14582b9da3803ac3fdb7afeb42ab69c0dd",
+  "indexDigest": "sha256:e8f94b12c7df70d5bfe47acaa4935ef3547716b2bbadcb735024a11abdd816a7",
+  "lockSha256": "3eee8335964dd1688f289388b65b7fa9f86af66a8ba52a377724297ffabf643e",
+  "platforms": [
+    {
+      "archiveSha256": "fe1284d04ee6f3c0f4cbf4ec3029627c655fe300669c02588c31cf46b89469b5",
+      "attestationDigests": [
+        "sha256:fbe5d05f518da79c6cb72388f6706fd206939ea3b5b7ae09e51d113730f21769"
+      ],
+      "kernelArchitecture": "x86_64",
+      "manifestDigest": "sha256:16b4093f4090432899b6b0da9ee019d9ab7912f9b2879eea940b44b7669f61b9",
+      "platform": "linux/amd64",
+      "runnerArchitecture": "X64",
+      "scan": "success",
+      "smoke": "success"
+    },
+    {
+      "archiveSha256": "0bed43aa0831a0d12cacf6ea0ba8dfd2e15680970d71e057e9e10caca2c2b736",
+      "attestationDigests": [
+        "sha256:981ed944c7eebb34b616c9f2810b5b0da21213c27a0f8b5dc458f274027cdc05"
+      ],
+      "kernelArchitecture": "aarch64",
+      "manifestDigest": "sha256:c02dd51f3492e5c5df627ebc334ffde3c0e7bcbac5b6669d3151fdda04ae36c3",
+      "platform": "linux/arm64",
+      "runnerArchitecture": "ARM64",
+      "scan": "success",
+      "smoke": "success"
+    }
+  ],
+  "run": "47539103926",
+  "sourceSha256": "ca0734cc02197f56857be891cbd7717593280badb3dd818661beb7e716845e9c",
+  "tree": "997d458e5fbbd4509cfcf9acbca64beda32afaf4",
+  "uiAssetSha256": "6dba179fba689e6e2be91fdf8d348d4c763e32e50e53a9fe2923fafab4bf2e46",
+  "uiRevision": "ca0734cc0219",
+  "version": "4.11.28",
+  "webSha256": "5c7fb8355a61087954dde25d49b03c4a42f8fa1eb50f93d9349efe76db1ff779"
+}

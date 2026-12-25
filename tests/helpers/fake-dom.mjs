@@ -478,6 +478,7 @@ export function installFakeDom({ width = 1280 } = {}) {
     requestAnimationFrame: (callback) => setTimeout(() => callback(Date.now()), 0),
     cancelAnimationFrame: clearTimeout,
     scrollTo: (...args) => window.scrollTo(...args),
+    matchMedia: (...args) => window.matchMedia(...args),
     confirm: () => true,
     customElements: { get: () => undefined }
   });

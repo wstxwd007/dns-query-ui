@@ -4,7 +4,8 @@
   import DashboardPulse from "./DashboardPulse.svelte";
   import PageHeading from "./ui/PageHeading.svelte";
   import UiState from "./ui/UiState.svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import {whenNear} from "../lib/near-viewport";
   import { api, diagnosticLabels, latency, localTime, number } from "../lib/api";
   import {
     pushLayerHistory, readNavigationState, requestLayerBack
@@ -13,12 +14,13 @@
   import { dashboardStatusTarget, deriveDashboardStatus } from "../lib/dashboard-status";
   import { beijingInputToIso, beijingRange } from "../lib/time";
 
-  let { onOpenLogs, onOpenMaintenance, privacy = false, selectedRange = "24h", refreshToken = 0 }: {
+  let { onOpenLogs, onOpenMaintenance, privacy = false, selectedRange = "24h", refreshToken = 0, narrow = false }: {
     onOpenLogs: (filters?: Record<string, unknown>) => void;
     onOpenMaintenance: (section?: "current" | "history") => void;
     privacy?: boolean;
     selectedRange?: string;
     refreshToken?: number;
+    narrow?: boolean;
   } = $props();
   let range = $state("24h");
   let customFrom = $state("");
@@ -61,6 +63,7 @@
   let appliedRange = "";
   let appliedRefreshToken = -1;
   let trendScroller: HTMLDivElement | null = $state(null);
+  let trendVisible = $state(false);
 
   const ranges = [["1h", "1 小时"], ["24h", "1 天"], ["7d", "1 周"], ["30d", "1 月"], ["1y", "1 年"], ["custom", "自定义"]];
   const customFromStorageKey = "dns-query-dashboard-custom-from";
@@ -111,10 +114,14 @@
     }
   }
 
-  function scrollTrendToLatest() {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      trendScroller?.scrollTo({ left: trendScroller.scrollWidth, behavior: "auto" });
-    }));
+  let trendFrame = 0;
+  async function scrollTrendToLatest() {
+    await tick();
+    if (!trendScroller || trendFrame) return;
+    trendFrame = requestAnimationFrame(() => {
+      trendFrame = 0;
+      trendScroller?.scrollTo({ left: trendScroller.scrollWidth, behavior: "instant" });
+    });
   }
   function switchMobileRanking(next: MobileRankingTab, direction?: "forward" | "backward") {
     if (next === mobileRankingTab) return;
@@ -126,7 +133,7 @@
     rankingMotionTimer = setTimeout(() => mobileRankingMotion = "", 220);
   }
   function beginRankingSwipe(event: TouchEvent) {
-    if (window.innerWidth > 700 || event.touches.length !== 1) return;
+    if (!narrow || event.touches.length !== 1) return;
     const touch = event.touches[0];
     if (touch.clientX < 24 || touch.clientX > window.innerWidth - 24) return;
     rankingSwipeStartX = rankingSwipeCurrentX = touch.clientX;
@@ -473,6 +480,7 @@
       controller?.abort();
       rankingController?.abort();
       bucketAnalysisController?.abort();
+      if (trendFrame) cancelAnimationFrame(trendFrame);
       if (rankingMotionTimer) clearTimeout(rankingMotionTimer);
     };
   });
@@ -646,7 +654,7 @@
       </div>
     </section>
 
-    <article class="panel chart-panel dashboard-trend-unified">
+    <article class="panel chart-panel dashboard-trend-unified" use:whenNear={() => { trendVisible = true; scrollTrendToLatest(); }}>
       <div class="panel-title">
         <div><div class="title-with-help"><h2>查询趋势</h2><button class="help-icon" onclick={openMethodology} aria-label="查看趋势说明" title="趋势说明">?</button></div><p>{bucketDescription}{trendScopeDescription ? ` · ${trendScopeDescription}` : data.range.dataStart ? ` · 数据始于 ${localTime(data.range.dataStart)}` : ""}</p></div>
         <div class="trend-panel-actions">
@@ -663,7 +671,8 @@
         {#each chartSegments as segment}<button class={segment.className} class:disabled={hiddenChartSegments.includes(segment.key)} aria-pressed={!hiddenChartSegments.includes(segment.key)} onclick={() => toggleChartSegment(segment.key)}><i></i>{segment.label}</button>{/each}
         <span class="gap"><i></i>停机缺口</span>
       </div>
-      {#if data.series.some((item: any) => visibleSeriesTotal(item) > 0 || Number(item.gapSeconds) > 0)}
+      {#if !trendVisible}<div class="chart-viewport-placeholder" aria-hidden="true"></div>
+      {:else if data.series.some((item: any) => visibleSeriesTotal(item) > 0 || Number(item.gapSeconds) > 0)}
         <div class="trend-scroll" bind:this={trendScroller}>
         <div class="bar-chart" style={`--bar-count:${data.series.length}`} aria-label="DNS 查询分类趋势">
           {#each data.series as item, index}

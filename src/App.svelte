@@ -1,7 +1,8 @@
 <script lang="ts">
   import {refreshIconRevision} from "./lib/icon-revision";
   import { onMount } from "svelte";
-  import { api } from "./lib/api";
+  import {initialViewport, observeViewport} from "./lib/viewport";
+  import { api, apiWithTimeout } from "./lib/api";
   import Dashboard from "./components/Dashboard.svelte";
   import Behavior from "./components/Behavior.svelte";
   import Logs from "./components/Logs.svelte";
@@ -9,7 +10,7 @@
   import NavGlyph from "./components/NavGlyph.svelte";
   import Settings from "./components/Settings.svelte";
   import ThemeGlyph from "./components/ThemeGlyph.svelte";
-  import { APP_VERSION, BUILD_REVISION } from "./lib/version";
+  import { APP_VERSION, BUILD_REVISION, UI_REVISION } from "./lib/version";
   import { preloadMaintenance } from "./lib/maintenance-cache";
   import type { BehaviorViewState } from "./lib/behavior-state";
   import { normalizeSettingsTab, resolveSettingsDirtyReport, resolveSettingsTabChange, type SettingsTab } from "./lib/settings-navigation";
@@ -39,16 +40,25 @@
   let openSubmenu = $state<"" | "maintenance" | "settings">("");
   let bottomSubmenu = $state<"" | "maintenance" | "settings">("");
   let drawerOpen = $state(false);
-  let sidebarCollapsed = $state(false);
+  let viewport = $state(initialViewport);
+  let sidebarPreference = $state<boolean | null>(null);
+  const sidebarCollapsed = $derived(sidebarPreference ?? viewport.compactRail);
   let connection = $state("checking");
   let theme = $state<"system" | "light" | "dark">("system");
   let settingsDirty = $state(false);
+  type RuntimeIdentity = {buildRevision?: string; uiRevision?: string; uiAssetSha256?: string};
+  let updateAvailable = $state(false);
+  let checkingUpdate = $state(false);
+  const updateBlocked = $derived(view === "settings" || settingsDirty);
+  let updateMessage = $state("");
+  let logsComponent: {storeUpdateFilters: () => void} | undefined = $state();
+  const updateAttemptKey = "dns-query-ui-update-attempt";
   let settingsDirtyTab: SettingsTab | null = $state(null);
   let bottomNavHidden = $state(false);
   let inputFocused = $state(false);
   let healthTimer: ReturnType<typeof setInterval> | null = null;
   let maintenancePreloadTimer: ReturnType<typeof setTimeout> | null = null;
-  let pointerMedia: MediaQueryList | null = null;
+
   let historyReady = false;
 
   let uiPreferences = $state<UiPreferences>({ ...defaultUiPreferences });
@@ -95,10 +105,7 @@
     if (persist) localStorage.setItem("dns-query-ui-preferences", JSON.stringify(uiPreferences));
     document.documentElement.dataset.density = uiPreferences.density;
     document.documentElement.dataset.interaction = uiPreferences.interactionMode;
-    if (window.innerWidth >= 701 && window.innerWidth <= 1180 && (
-      uiPreferences.interactionMode === "touch"
-      || (uiPreferences.interactionMode === "auto" && pointerMedia?.matches)
-    )) sidebarCollapsed = true;
+
     if (historyReady) syncHealthTimer();
   }
 
@@ -113,8 +120,8 @@
     applyTheme(theme === "system" ? "light" : theme === "light" ? "dark" : "system");
   }
   function toggleSidebar() {
-    sidebarCollapsed = !sidebarCollapsed;
-    localStorage.setItem("dns-query-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+    sidebarPreference = !sidebarCollapsed;
+    localStorage.setItem("dns-query-sidebar-collapsed", sidebarPreference ? "1" : "0");
   }
   function openDrawer() {
     if (drawerOpen) return;
@@ -361,13 +368,63 @@
     openSubmenu = view === "maintenance" || view === "settings" ? view : "";
     if (previousView === "settings" && view !== "settings") void checkHealth();
   }
+  async function checkVersion() {
+    if (UI_REVISION === "unbuilt") return null;
+    try {
+      const remote = await apiWithTimeout<RuntimeIdentity>("/healthz", {cache: "no-store"}, 3000);
+      if (!/^r\d+-[a-f0-9]{12}$/.test(remote.buildRevision || "") ||
+          !/^[a-f0-9]{12}$/.test(remote.uiRevision || "")) return null;
+      const htmlAssets = document.querySelector('meta[name="dns-ui-assets"]')?.getAttribute("content");
+      updateAvailable = remote.buildRevision !== BUILD_REVISION ||
+        remote.uiRevision !== UI_REVISION || (remote.uiAssetSha256 ?? null) !== htmlAssets;
+      return updateAvailable ? remote : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function reloadUpdatedUi() {
+    if (checkingUpdate || updateBlocked) return;
+    checkingUpdate = true;
+    try {
+      const next = await checkVersion();
+      if (updateBlocked) return;
+      if (!next) {
+        updateMessage = "暂时无法确认新版本，请稍后重试。";
+        return;
+      }
+      const attempt = [next.buildRevision, next.uiAssetSha256].join("/");
+      if (sessionStorage.getItem(updateAttemptKey) === attempt) {
+        updateMessage = "新版本仍在同步，请保留当前页面并稍后重试。";
+        return;
+      }
+      sessionStorage.setItem(updateAttemptKey, attempt);
+      logsComponent?.storeUpdateFilters();
+      location.reload();
+    } catch {
+      updateMessage = "无法保留当前查询状态，请稍后重试。";
+    } finally {
+      checkingUpdate = false;
+    }
+  }
+
+  let healthPending = false;
+  let healthFailures = $state(0);
+  let lastHealthError = $state("");
   async function checkHealth() {
+    if (healthPending) return;
+    healthPending = true;
+    void checkVersion();
     void refreshIconRevision();
     try {
       const result = await api<any>("/api/status");
       connection = result.connection.state;
     } catch {
+      healthFailures++;
+      lastHealthError = new Date().toLocaleString();
       connection = "offline";
+    } finally {
+      healthPending = false;
     }
   }
   onMount(() => {
@@ -376,16 +433,15 @@
     view = initialNavigation.view;
     openSubmenu = view === "maintenance" || view === "settings" ? view : "";
     window.addEventListener("popstate", restoreHistory);
-    pointerMedia = window.matchMedia("(pointer: coarse), (hover: none)");
-    const syncPointer = () => {
-      document.documentElement.dataset.pointer = pointerMedia?.matches ? "coarse" : "fine";
-      if (window.innerWidth >= 701 && window.innerWidth <= 1180 && (
-        uiPreferences.interactionMode === "touch"
-        || (uiPreferences.interactionMode === "auto" && pointerMedia?.matches)
-      )) sidebarCollapsed = true;
-    };
-    pointerMedia.addEventListener("change", syncPointer);
-    syncPointer();
+    const checkOnFocus = () => { if (connection === "offline") void checkHealth(); else void checkVersion(); };
+    window.addEventListener("focus", checkOnFocus);
+    window.addEventListener("online", checkOnFocus);
+    const stopViewport = observeViewport(next => {
+      viewport = next;
+      document.documentElement.dataset.pointer = next.pointer;
+      document.documentElement.dataset.orientation = next.landscape ? "landscape" : "portrait";
+      if (!next.narrow) bottomNavHidden = false;
+    });
     const savedTheme = localStorage.getItem("dns-query-theme");
     applyTheme(savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system");
     try {
@@ -395,7 +451,7 @@
       applyUiPreferences(defaultUiPreferences, false);
     }
     const savedSidebar = localStorage.getItem("dns-query-sidebar-collapsed");
-    sidebarCollapsed = savedSidebar === null ? window.innerWidth < 1280 : savedSidebar === "1";
+    sidebarPreference = savedSidebar === null ? null : savedSidebar === "1";
     const savedDashboardRange = localStorage.getItem("dns-query-dashboard-range");
     const savedBehaviorWindow = localStorage.getItem("dns-query-behavior-window");
     if (["6h", "24h", "3d", "7d"].includes(savedBehaviorWindow || "")) behaviorViewState.selectedWindow = String(savedBehaviorWindow);
@@ -422,7 +478,7 @@
     let lastScrollY = window.scrollY;
     let scrollDistance = 0;
     const handleScroll = () => {
-      if (uiPreferences.bottomNav !== "auto" || window.innerWidth > 700) return;
+      if (uiPreferences.bottomNav !== "auto" || !viewport.narrow) return;
       const nextY = Math.max(0, window.scrollY);
       const delta = nextY - lastScrollY;
       if (nextY <= 12) {
@@ -451,7 +507,9 @@
     document.addEventListener("focusout", handleFocusOut);
     return () => {
       window.removeEventListener("popstate", restoreHistory);
-      pointerMedia?.removeEventListener("change", syncPointer);
+      window.removeEventListener("focus", checkOnFocus);
+      window.removeEventListener("online", checkOnFocus);
+      stopViewport();
       window.removeEventListener("scroll", handleScroll);
       document.removeEventListener("focusin", syncFocus);
       document.removeEventListener("focusout", handleFocusOut);
@@ -550,14 +608,22 @@
         {:else if view === "maintenance"}
           <button class={`context-refresh header-page-refresh header-range-refresh connection-${connection}`} onclick={() => maintenanceRefreshToken += 1} aria-label={`刷新维护数据，${connectionLabel}`} title={`刷新维护数据 · ${connectionLabel}`}>↻</button>
         {/if}
-        <span class={`connection ${connection}`}><i></i><span>{connectionLabel}</span></span>
+        <span class={`connection ${connection}`} title={healthFailures ? `本页状态检查失败 ${healthFailures} 次，最近一次 ${lastHealthError}` : connectionLabel}><i></i><span>{connectionLabel}</span></span>
         <button class="theme-button" onclick={cycleTheme} title={`主题：${themeLabel}`} aria-label={`切换主题，当前${themeLabel}`}><ThemeGlyph {theme} /></button>
       </div>
     </header>
 
     <main class="app-shell">
+      {#if updateAvailable}
+        <div class="panel" role="status">
+          <p>{updateBlocked ? "界面已更新，请先保存当前设置并离开设置页。" : "新界面已就绪，可以保留查询筛选并重新加载。"}</p>
+          <button type="button" disabled={updateBlocked || checkingUpdate} onclick={reloadUpdatedUi}>加载新界面</button>
+          {#if updateMessage}<p>{updateMessage}</p>{/if}
+        </div>
+      {/if}
       {#if view === "dashboard"}<Dashboard
         {privacy}
+        narrow={viewport.narrow}
         selectedRange={dashboardRange}
         refreshToken={dashboardRefreshToken}
         onOpenLogs={(filters) => openLogs(filters, "dashboard")}
@@ -571,7 +637,7 @@
         onOpenLogs={(filters) => openLogs(filters, "behavior")}
         onOpenSettings={openSettings}
       />
-      {:else if view === "logs"}{#key logRequestKey}<Logs {privacy} initialFilters={logFilters} source={logSource} onBack={backFromLogs} rememberFilters={uiPreferences.rememberFilters} refreshToken={logsRefreshToken} />{/key}
+      {:else if view === "logs"}{#key logRequestKey}<Logs bind:this={logsComponent} stacked={viewport.stackedLogs} {privacy} initialFilters={logFilters} source={logSource} onBack={backFromLogs} rememberFilters={uiPreferences.rememberFilters} refreshToken={logsRefreshToken} />{/key}
       {:else if view === "maintenance"}<Maintenance
         {privacy}
         onOpenLogs={(filters) => openLogs(filters, "maintenance")}

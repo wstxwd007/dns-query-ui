@@ -54,10 +54,10 @@ export function snapshotCut(start, end) {
   };
 }
 export function snapshotPlanValid(plan, scope) {
-  if (!plan || !['trend', 'responseTypes', 'summary', 'rawTotal', 'topClients', 'topDomains', 'topBlocked', 'incidents', 'slowPeak'].includes(plan.type)) return false;
+  if (!plan || !['trend', 'responseTypes', 'summary', 'rawTotal', 'topClients', 'topDomains', 'topBlocked', 'topRanks', 'incidents', 'slowPeak'].includes(plan.type)) return false;
   const cut = snapshotCut(scope.start, scope.end);
   if (!cut) return false;
-  if (['responseTypes', 'summary', 'rawTotal', 'topClients', 'topDomains', 'topBlocked', 'incidents', 'slowPeak'].includes(plan.type)) return true;
+  if (['responseTypes', 'summary', 'rawTotal', 'topClients', 'topDomains', 'topBlocked', 'topRanks', 'incidents', 'slowPeak'].includes(plan.type)) return true;
   const buckets = plan.buckets;
   if (!Array.isArray(buckets) || !buckets.length || buckets.length > 1000) return false;
   if (buckets[0].start !== scope.start || buckets.at(-1).end !== scope.end) return false;
@@ -78,10 +78,10 @@ export function snapshotTrendSql(originalSql, days, buckets, cut, quote) {
     .map((field) => `raw.${field} + COALESCE(cached.${field}, 0) AS ${field}`).join(', ');
   return `WITH raw AS (${originalSql}), signed_snapshot AS (
     SELECT archive_day, bucket_start, diagnostic_class, response_type, rcode, total AS signed_total FROM archive_stat_5m
-      WHERE archive_day IN (${days.map(quote).join(',')})
+      WHERE archive_day IN (${days.map(quote).join(',')}) AND bucket_start >= ${quote(cut.fullStart)} AND bucket_start < ${quote(cut.fullEnd)}
     UNION ALL
     SELECT archive_day, bucket_start, diagnostic_class, response_type, rcode, -total AS signed_total FROM archive_stat_excluded_5m
-      WHERE archive_day IN (${days.map(quote).join(',')})
+      WHERE archive_day IN (${days.map(quote).join(',')}) AND bucket_start >= ${quote(cut.fullStart)} AND bucket_start < ${quote(cut.fullEnd)}
   ), cached AS (
     SELECT b.bucket, SUM(s.signed_total) AS total, ${aggregate}
     FROM (VALUES ${values}) b(bucket, bucket_start, bucket_end)
