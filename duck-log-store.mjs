@@ -100,6 +100,7 @@ export class DuckLogStore {
     this.snapshotFilesUsed = 0;
     this.behaviorPlans = new Map();
     this.behaviorPlanCounters = { prepared: 0, hits: 0, generation: 0 };
+    this.readPool = [];
   }
 
   cleanupStaleTemporaryFiles(maxAgeMilliseconds = 24 * 60 * 60 * 1000) {
@@ -787,7 +788,7 @@ export class DuckLogStore {
       && this.snapshotExclusionMatches(file, bounds, day, exclusionFilter);
   }
 
-  async snapshotRecentRead(method, sql, params, scope) {
+  async snapshotRecentRead(method, sql, params, scope, ctx = this) {
     if (method !== "all" || !/ORDER BY\s+timestamp\s+DESC/i.test(sql) || !/LIMIT\s+30\b/i.test(sql)) return null;
     const selected = this.archiveFiles.filter((file) => {
       const bounds = this.dashboardArchiveBounds?.get(file);
@@ -801,7 +802,7 @@ export class DuckLogStore {
       ? `${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class` : column).join(", ");
     const queryFrom = (source) => sql.replace(/\bFROM\s+all_logs\b/i, `FROM (${source}) AS all_logs`);
     const hotSource = `SELECT ${columns}, FALSE AS archived FROM ${this.visibleHot(scope)}`;
-    const hotRows = await this.all(queryFrom(hotSource), params);
+    const hotRows = await ctx.all(queryFrom(hotSource), params);
     let rows = [...hotRows];
     let scanned = 0;
     for (const file of selected) {
@@ -812,21 +813,21 @@ export class DuckLogStore {
         if (bounds?.max_timestamp && cutoff && bounds.max_timestamp < cutoff) break;
       }
       const source = `SELECT ${columns}, TRUE AS archived FROM read_parquet(${sqlString(file)}, union_by_name = true)`;
-      rows.push(...await this.all(queryFrom(source), params));
+      rows.push(...await ctx.all(queryFrom(source), params));
       scanned += 1;
       rows.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
       if (rows.length > 30) rows.length = 30;
     }
     rows.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
-    this.snapshotFilesUsed = 0;
-    this.dashboardFilesBound = scanned;
+    ctx.snapshotFilesUsed = 0;
+    ctx.dashboardFilesBound = scanned;
     return rows.slice(0, 30);
   }
 
-  async snapshotDashboardRead(method, sql, params, scope) {
+  async snapshotDashboardRead(method, sql, params, scope, ctx = this) {
     const plan = scope?.snapshotPlan;
     if (!plan) return null;
-    if (plan.type === "recent") return this.snapshotRecentRead(method, sql, params, scope);
+    if (plan.type === "recent") return this.snapshotRecentRead(method, sql, params, scope, ctx);
     if (!snapshotPlanValid(plan, scope)) return null;
     const exclusionFilter = normalizeSnapshotExclusionFilter(plan.exclusionFilter);
     const cut = snapshotCut(scope.start, scope.end);
@@ -867,45 +868,46 @@ export class DuckLogStore {
     const incidentCandidates = plan.type === "incidents" ? ` UNION ALL SELECT ${LOG_COLUMNS.join(", ")}, TRUE AS archived
       FROM archive_incident_candidates WHERE archive_day IN (${dayNames.map(sqlString).join(",")})
         AND timestamp >= ${sqlString(cut.fullStart)} AND timestamp < ${sqlString(cut.fullEnd)}` : "";
-    await this.connection.run(`CREATE OR REPLACE TEMP VIEW dashboard_snapshot_raw AS ${hot}${missing}${boundary}${incidentCandidates}`);
-    this.snapshotFilesUsed = cached.length;
-    this.dashboardFilesBound = uncached.length + edgeFiles.length;
+    await ctx.connection.run(`CREATE OR REPLACE TEMP VIEW dashboard_snapshot_raw AS ${hot}${missing}${boundary}${incidentCandidates}`);
+    ctx.snapshotFilesUsed = cached.length;
+    ctx.dashboardFilesBound = uncached.length + edgeFiles.length;
 
     if (plan.type === "trend") {
       const prepared = snapshotTrendSql(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"),
         dayNames, plan.buckets, cut, sqlString);
-      return this.all(prepared, params);
+      return ctx.all(prepared, params);
     }
     if (plan.type === "responseTypes") {
       const prepared = snapshotResponseTypesSql(dayNames, sqlString, exclusionFilter.where);
-      return this.all(prepared, [scope.start, scope.end, ...exclusionFilter.params,
+      return ctx.all(prepared, [scope.start, scope.end, ...exclusionFilter.params,
         cut.fullStart, cut.fullEnd, cut.fullStart, cut.fullEnd]);
     }
     if (plan.type === "rawTotal") {
-      const raw = await this.get(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params);
-      const cachedTotal = await this.get(`SELECT COALESCE(SUM(total), 0) AS total FROM archive_summary_5m
+      const raw = await ctx.get(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params);
+      const cachedTotal = await ctx.get(`SELECT COALESCE(SUM(total), 0) AS total FROM archive_summary_5m
         WHERE archive_day IN (${dayNames.map(sqlString).join(",")})
           AND bucket_start >= ? AND bucket_start < ?`, [cut.fullStart, cut.fullEnd]);
       return { total: Number(raw?.total || 0) + Number(cachedTotal?.total || 0) };
     }
-    if (plan.type === "slowPeak") return this.snapshotSlowPeakRead(sql, params, dayNames, cut);
-    if (plan.type === "summary") return this.snapshotSummaryRead(sql, params, scope, dayNames, cut, exclusionFilter);
+    if (plan.type === "slowPeak") return this.snapshotSlowPeakRead(sql, params, dayNames, cut, ctx);
+    if (plan.type === "summary") return this.snapshotSummaryRead(sql, params, scope, dayNames, cut, exclusionFilter, ctx);
+    if (plan.type === "topRanks") return this.snapshotTopAllRead(params, scope, dayNames, cut, exclusionFilter, ctx);
     if (["topClients", "topDomains", "topBlocked"].includes(plan.type)) {
-      return this.snapshotTopRead(sql, params, dayNames, cut, plan.type);
+      return this.snapshotTopRead(sql, params, dayNames, cut, plan.type, ctx);
     }
     if (plan.type === "incidents") {
       return method === "get"
-        ? this.get(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params)
-        : this.all(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params);
+        ? ctx.get(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params)
+        : ctx.all(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params);
     }
     return null;
   }
 
-  async snapshotSlowPeakRead(sql, params, days, cut) {
+  async snapshotSlowPeakRead(sql, params, days, cut, ctx = this) {
     const rawSql = sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw")
       .replace(/\s+ORDER BY\s+count DESC,\s*minute DESC\s+LIMIT\s+1\s*$/i, "");
     const daySql = days.map(sqlString).join(",");
-    return this.get(`SELECT minute, SUM(count) AS count FROM (
+    return ctx.get(`SELECT minute, SUM(count) AS count FROM (
       ${rawSql}
       UNION ALL
       SELECT substr(g.minute_start, 1, 16) AS minute,
@@ -918,10 +920,10 @@ export class DuckLogStore {
     ) peak_minutes GROUP BY minute ORDER BY count DESC, minute DESC LIMIT 1`, [...params, cut.fullStart, cut.fullEnd]);
   }
 
-  async snapshotSummaryRead(sql, params, scope, days, cut, exclusionFilter) {
-    const raw = await this.get(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params) || {};
+  async snapshotSummaryRead(sql, params, scope, days, cut, exclusionFilter, ctx = this) {
+    const raw = await ctx.get(sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw"), params) || {};
     const daySql = days.map(sqlString).join(",");
-    const cached = await this.get(`SELECT
+    const cached = await ctx.get(`SELECT
       ${["total", "blocked", "no_error", "original_failure_queries", "cached_failure_responses", "dns_service_failures", "client_failure_responses", "recursive_queries", "cached_queries", "forwarded_queries", "refused", "ordinary_nxdomain", "ipv4_ptr_nxdomain", "ipv6_ptr_nxdomain", "protocol_error", "client_format_error", "slow", "latency_observe", "warning_slow", "critical_slow", "slow_recursive", "slow_cached", "slow_other", "rtt_sum", "rtt_count", "slow_rtt_sum", "slow_rtt_count"].map((field) => `COALESCE(SUM(g.${field} - COALESCE(e.${field}, 0)), 0) AS ${field}`).join(",\n      ")},
       MIN(e.included_min_timestamp) AS data_start,
       MAX(e.included_max_rtt) AS max_rtt,
@@ -930,7 +932,7 @@ export class DuckLogStore {
         ON e.archive_day = g.archive_day AND e.bucket_start = g.bucket_start
       WHERE g.archive_day IN (${daySql}) AND g.bucket_start >= ? AND g.bucket_start < ?`, [cut.fullStart, cut.fullEnd]) || {};
 
-    const entityRows = await this.all(`WITH raw_filtered AS (
+    const entityRows = await ctx.all(`WITH raw_filtered AS (
         SELECT client_ip, qname, qtype, timestamp, response_type, rcode, response_rtt
         FROM dashboard_snapshot_raw
         WHERE timestamp >= ? AND timestamp < ? AND (${exclusionFilter.where})
@@ -1010,7 +1012,58 @@ export class DuckLogStore {
     return merged;
   }
 
-  async snapshotTopRead(sql, params, days, cut, type) {
+  async snapshotTopAllRead(params, scope, days, cut, exclusionFilter, ctx = this) {
+    const daySql = days.map(sqlString).join(",");
+    return ctx.all(`WITH raw_source AS (
+        SELECT client_ip, qname, response_type = 'Blocked' AS denied
+        FROM dashboard_snapshot_raw
+        WHERE timestamp >= ? AND timestamp < ? AND (${exclusionFilter.where})
+      ), raw_ranks AS (
+        SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
+                    WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
+          COALESCE(client_ip, qname) AS value,
+          COUNT(*) AS count,
+          COUNT(*) FILTER (WHERE denied) AS blocked
+        FROM raw_source
+        GROUP BY GROUPING SETS ((client_ip), (qname, denied))
+        HAVING COALESCE(client_ip, qname) <> ''
+      ), cached_agg AS (
+        SELECT g.entity_type, g.value,
+          SUM(g.total - COALESCE(e.total, 0)) AS total_n,
+          SUM(g.nonblocked - COALESCE(e.nonblocked, 0)) AS nonblocked_n,
+          SUM(g.blocked - COALESCE(e.blocked, 0)) AS blocked_n
+        FROM archive_dashboard_entity_5m g LEFT JOIN archive_dashboard_entity_excluded_5m e
+          ON e.archive_day = g.archive_day AND e.bucket_start = g.bucket_start
+            AND e.entity_type = g.entity_type AND e.value = g.value
+        WHERE g.archive_day IN (${daySql}) AND g.bucket_start >= ? AND g.bucket_start < ?
+          AND g.entity_type IN ('client', 'domain')
+        GROUP BY g.entity_type, g.value
+      ), cached_ranks AS (
+        SELECT 'topClients' AS kind, value, total_n AS count, blocked_n AS blocked
+        FROM cached_agg WHERE entity_type = 'client' AND total_n > 0
+        UNION ALL
+        SELECT 'topDomains' AS kind, value, nonblocked_n AS count, 0 AS blocked
+        FROM cached_agg WHERE entity_type = 'domain' AND nonblocked_n > 0
+        UNION ALL
+        SELECT 'topBlocked' AS kind, value, blocked_n AS count, blocked_n AS blocked
+        FROM cached_agg WHERE entity_type = 'domain' AND blocked_n > 0
+      ), combined AS (
+        SELECT kind, value, count, blocked FROM raw_ranks
+        UNION ALL
+        SELECT kind, value, count, blocked FROM cached_ranks
+      ), summed AS (
+        SELECT kind, value, SUM(count) AS count, SUM(blocked) AS blocked
+        FROM combined
+        GROUP BY kind, value
+        HAVING SUM(count) > 0
+      )
+      SELECT kind, value, count, blocked FROM summed
+      QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC, value ASC) <= 10
+      ORDER BY kind, count DESC, value ASC`,
+      [scope.start, scope.end, ...exclusionFilter.params, cut.fullStart, cut.fullEnd]);
+  }
+
+  async snapshotTopRead(sql, params, days, cut, type, ctx = this) {
     const rawSql = sql.replace(/\ball_logs\b/g, "dashboard_snapshot_raw")
       .replace(/\s+ORDER BY\s+count DESC,\s*value ASC\s+LIMIT\s+10\s*$/i, "");
     const config = type === "topClients"
@@ -1028,7 +1081,7 @@ export class DuckLogStore {
       WHERE g.archive_day IN (${daySql}) AND g.bucket_start >= ? AND g.bucket_start < ?
         AND g.entity_type = ${sqlString(config.entityType)}
       GROUP BY g.value HAVING SUM(g.${config.measure} - COALESCE(e.${config.measure}, 0)) > 0`;
-    return this.all(`WITH raw AS (${rawSql}), cached AS (${cachedSql}), combined AS (
+    return ctx.all(`WITH raw AS (${rawSql}), cached AS (${cachedSql}), combined AS (
         SELECT value, count, blocked FROM raw
         UNION ALL SELECT value, count, blocked FROM cached
       )
@@ -2207,8 +2260,107 @@ export class DuckLogStore {
     return row ? { archived: true, rawJson: row.raw_json } : null;
   }
 
+  canRunConcurrentRead(method, args = []) {
+    if (method !== "dashboardRead" || !this.instance || this.archivePublication || this.archiveCleanup) return false;
+    const [readMethod, , , scope] = args;
+    if (!["all", "get"].includes(readMethod) || !scope?.start || !scope?.end) return false;
+    if (scope.annual || scope.live24h) return false;
+    if (scope.live1h && scope.snapshotPlan?.type !== "recent" && this.liveWindow && !this.liveWindow.disabled &&
+        scope.start >= this.liveWindow.start && scope.end <= this.liveWindow.limit) return false;
+    return this.visibleHot(scope) === "dns_logs";
+  }
+
+  async _acquireReadContext() {
+    if (this.readPool.length) {
+      const ctx = this.readPool.pop();
+      ctx.snapshotFilesUsed = 0;
+      ctx.dashboardFilesBound = 0;
+      return ctx;
+    }
+    const connection = await this.instance.connect();
+    const all = async (sql, params = []) => plainValue((await connection.runAndReadAll(sql, params)).getRowObjects());
+    const get = async (sql, params = []) => (await all(sql, params))[0] || null;
+    return { connection, all, get, snapshotFilesUsed: 0, dashboardFilesBound: 0, viewKey: "" };
+  }
+
+  _releaseReadContext(ctx, broken = false) {
+    if (!ctx) return;
+    if (broken || !this.instance || this.readPool.length >= 3) {
+      try { ctx.connection.closeSync(); } catch {}
+      return;
+    }
+    this.readPool.push(ctx);
+  }
+
+  async concurrentDashboardRead(method, sql, params, scope) {
+    if (!["all", "get"].includes(method) || !scope?.start || !scope?.end) throw new Error("Invalid Dashboard read");
+    const ctx = await this._acquireReadContext();
+    let broken = false;
+    try {
+      if (scope.snapshotPlan && this.visibleHot(scope) === "dns_logs" && process.env.DASHBOARD_SNAPSHOT_ENABLED !== "0") {
+        try {
+          const result = await this.snapshotDashboardRead(method, sql, params, scope, ctx);
+          if (result !== null) {
+            return {
+              result,
+              timingStats: {
+                liveStage: "raw",
+                annualRestored: !!this.year?.restored,
+                archiveFilesBound: ctx.dashboardFilesBound,
+                archiveFilesAvailable: this.archiveFiles.length,
+                snapshotFilesUsed: ctx.snapshotFilesUsed || 0
+              }
+            };
+          }
+        } catch (error) {
+          ctx.snapshotFilesUsed = 0;
+          if (!this.lastSnapshotErrorAt || Date.now() - this.lastSnapshotErrorAt > 300000) {
+            console.error(`[dashboard-snapshot] fallback to raw: ${error?.message || error}`);
+            this.lastSnapshotErrorAt = Date.now();
+          }
+        }
+      }
+      const selected = this.archiveFiles.filter((file) => {
+        const bounds = this.dashboardArchiveBounds?.get(file);
+        return !bounds || bounds.max_timestamp >= scope.start && bounds.min_timestamp <= scope.end;
+      });
+      ctx.dashboardFilesBound = selected.length;
+      const key = JSON.stringify(["dns_logs", selected]);
+      if (key !== ctx.viewKey) {
+        const columns = LOG_COLUMNS.map((column) => column === "diagnostic_class"
+          ? `${DIAGNOSTIC_CLASS_SQL} AS diagnostic_class` : column).join(", ");
+        const hot = `SELECT ${columns}, FALSE AS archived FROM dns_logs`;
+        const cold = selected.length
+          ? ` UNION ALL SELECT ${columns}, TRUE AS archived FROM read_parquet([${selected.map(sqlString).join(",")}], union_by_name = true)`
+          : "";
+        await ctx.connection.run(`CREATE OR REPLACE TEMP VIEW all_logs AS ${hot}${cold}`);
+        ctx.viewKey = key;
+      }
+      const result = await ctx[method](sql, params);
+      return {
+        result,
+        timingStats: {
+          liveStage: "raw",
+          annualRestored: !!this.year?.restored,
+          archiveFilesBound: ctx.dashboardFilesBound,
+          archiveFilesAvailable: this.archiveFiles.length,
+          snapshotFilesUsed: 0
+        }
+      };
+    } catch (error) {
+      broken = true;
+      throw error;
+    } finally {
+      this._releaseReadContext(ctx, broken);
+    }
+  }
+
   async close() {
     if (!this.connection) return;
+    while (this.readPool.length) {
+      const ctx = this.readPool.pop();
+      try { ctx.connection.closeSync(); } catch {}
+    }
     await this.saveAnnual();
     this.clearBehaviorPlans();
     try {

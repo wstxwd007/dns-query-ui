@@ -680,3 +680,46 @@ test("1h range reuses live_feed projection when liveWindow covers it and matches
   assert.deepEqual(raw1h.topBlocked, data1h.topBlocked);
   assert.deepEqual(raw1h.slowInsight, data1h.slowInsight);
 });
+
+test("7d/30d parallel topRanks and concurrent read pool stay consistent under overlapping reads and ingest", async t => {
+  const { app, base, ingest } = await fixture(t);
+  const now = Date.now();
+  const rows = [];
+  for (let i = 0; i < 40; i++) {
+    const at = new Date(now - (i % 10) * 86400000 - (i + 1) * 60000).toISOString();
+    rows.push({
+      ...entry(at, `site-${i % 12}.test`, i % 4 === 0 ? "Blocked" : i % 3 === 0 ? "Authoritative" : "Recursive"),
+      clientIp: `10.0.1.${1 + (i % 8)}`,
+      responseRtt: i % 5 === 0 ? 600 : 25
+    });
+  }
+  await ingest(rows);
+  const plans = [];
+  for (const method of ["get", "all"]) {
+    const original = app.logs[method].bind(app.logs);
+    app.logs[method] = (...args) => {
+      plans.push(args[2]?.snapshotPlan?.type);
+      return original(...args);
+    };
+  }
+  // Fire overlapping 7d, 30d, and an ingest write simultaneously to exercise
+  // the Readers-Writer barrier and concurrent read pool.
+  const [res7d, res30d] = await Promise.all([
+    fetch(base + "/api/dashboard?range=7d"),
+    fetch(base + "/api/dashboard?range=30d"),
+    ingest([entry(new Date(now - 30000).toISOString(), "fresh.test", "Recursive")])
+  ]);
+  assert.equal(res7d.status, 200);
+  assert.equal(res30d.status, 200);
+  const data7d = await res7d.json();
+  const data30d = await res30d.json();
+  assert.ok(plans.includes("topRanks"), "7d/30d should use consolidated topRanks scan");
+  assert.ok(!plans.includes("topClients") && !plans.includes("topDomains") && !plans.includes("topBlocked"));
+  assert.ok(data30d.summary.total >= 40);
+  assert.ok(data7d.topClients.length > 0 && data7d.topDomains.length > 0 && data7d.topBlocked.length > 0);
+  // Subsequent read after ingest (distinct range to bypass 10s HTTP cache) must see the newly committed row.
+  const afterRes = await fetch(base + "/api/dashboard?range=1y");
+  assert.equal(afterRes.status, 200);
+  const after = await afterRes.json();
+  assert.equal(after.summary.total, 41);
+});

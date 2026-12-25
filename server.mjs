@@ -1547,6 +1547,23 @@ const liveRanksSql = exclusionFilter => `
     ORDER BY kind, count DESC, value ASC
   `;
 
+const topRanksSql = exclusionFilter => `
+    WITH source_rows AS (
+      SELECT client_ip, qname, response_type = 'Blocked' AS denied
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+    ), counts AS (
+      SELECT CASE WHEN GROUPING(client_ip) = 0 THEN 'topClients'
+                  WHEN denied THEN 'topBlocked' ELSE 'topDomains' END AS kind,
+        COALESCE(client_ip, qname) AS value,
+        COUNT(*) AS count, COUNT(*) FILTER (WHERE denied) AS blocked
+      FROM source_rows GROUP BY GROUPING SETS ((client_ip), (qname, denied))
+    )
+    SELECT * FROM counts WHERE value <> ''
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY count DESC, value ASC) <= 10
+    ORDER BY kind, count DESC, value ASC
+  `;
+
 // Construct all annual reads before yielding to another request, so even
 // a concurrent settings change cannot split the exclusion rules.
 function annualStages(database, start, end, buckets, exclusionFilter) {
@@ -1604,16 +1621,31 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const read = { get: (sql, values, scopeStart, snapshotPlan) => timedRead("get", sql, values, scopeStart, snapshotPlan),
     all: (sql, values, scopeStart, snapshotPlan) => timedRead("all", sql, values, scopeStart, snapshotPlan) };
 
-  const summary = await read.get(summarySql(exclusionFilter), statisticalParams, start,
-    { type: "summary", incrementalRanks: key === "24h" || key === "1y" });
-  const rawTotal = exclusionFilter.ruleCount
-    ? Number((await read.get(rawTotalSql, params, start, { type: "rawTotal" }))?.total || 0)
-    : Number(summary.total || 0);
-
   const trendQuery = buildDashboardTrendQuery(buckets, trendStart, end, exclusionFilter);
-  const grouped = await read.all(trendQuery.sql, trendQuery.params, trendStart, {
+  const trendPlan = {
     type: "trend", buckets: buckets.map((bucket) => ({ start: bucket.start.toISOString(), end: bucket.end.toISOString() }))
-  });
+  };
+  const canParallel = !batch && key !== "1h" && key !== "24h";
+  let summary, rawTotal, grouped, severeEventsPromise = null;
+  if (canParallel) {
+    const [summaryRow, rawTotalRow, groupedRows, incidentsRes] = await Promise.all([
+      read.get(summarySql(exclusionFilter), statisticalParams, start, { type: "summary", incrementalRanks: false }),
+      exclusionFilter.ruleCount ? read.get(rawTotalSql, params, start, { type: "rawTotal" }) : Promise.resolve(null),
+      read.all(trendQuery.sql, trendQuery.params, trendStart, trendPlan),
+      incidentData(database, read, { diagnostic: "severe", dashboardSummary: true, page: 1, pageSize: 10 }, start, end)
+    ]);
+    summary = summaryRow;
+    rawTotal = exclusionFilter.ruleCount ? Number(rawTotalRow?.total || 0) : Number(summary.total || 0);
+    grouped = groupedRows;
+    severeEventsPromise = Promise.resolve(incidentsRes);
+  } else {
+    summary = await read.get(summarySql(exclusionFilter), statisticalParams, start,
+      { type: "summary", incrementalRanks: key === "24h" || key === "1y" });
+    rawTotal = exclusionFilter.ruleCount
+      ? Number((await read.get(rawTotalSql, params, start, { type: "rawTotal" }))?.total || 0)
+      : Number(summary.total || 0);
+    grouped = await read.all(trendQuery.sql, trendQuery.params, trendStart, trendPlan);
+  }
   const groupedByBucket = new Map(grouped.map((row) => [Number(row.bucket), row]));
   const series = buckets.map((bucket, index) => {
     const row = groupedByBucket.get(index);
@@ -1639,10 +1671,74 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     };
   });
 
-  // For live 1h/24h windows scan the same filtered rows once. Keep
-  // the per-entity archive projections for longer and custom ranges.
-  const liveRanks = summary._liveRanks ?? ((key === "1h" || key === "24h") && Number(summary.total) > 0
-    ? await read.all(liveRanksSql(exclusionFilter), statisticalParams, start, { type: "liveRanks" }) : null);
+  // Only skip GROUP BY when the disjoint summary counts cover every row.
+  const knownTypes = [
+    ["Blocked", summary.blocked], ["Cached", summary.cached_queries],
+    ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries],
+    ["Authoritative", summary.authoritative_queries]
+  ].map(([value, count]) => ({ value, count: Number(count || 0) }));
+  const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
+  const noSlow = Number(summary._slow_rtt_count) === 0;
+  const recentFrom = lowerBound => read.all(recentDashboardSql(exclusionFilter), [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
+  // A full suffix already contains the global top 30. Sparse or quiet
+  // intervals still use the complete range, including live exclusions.
+  const recentStart = key === "24h" && Number(summary.total) >= 100000
+    ? new Date(endDate.getTime() - 60000).toISOString() : start;
+
+  let liveRanks, responseTypes, slowPeakRow, recentDiagnosticRows;
+  if (canParallel) {
+    const [topRanksRows, rawResponseTypes, slowPeak, recentRows] = await Promise.all([
+      Number(summary.total) > 0
+        ? read.all(topRanksSql(exclusionFilter), statisticalParams, start, { type: "topRanks" })
+        : Promise.resolve([]),
+      complete
+        ? Promise.resolve(null)
+        : read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }),
+      noSlow
+        ? Promise.resolve(null)
+        : read.get(`
+          SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
+          FROM all_logs
+          WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+            AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+          GROUP BY minute
+          ORDER BY count DESC, minute DESC
+          LIMIT 1
+        `, statisticalParams, start, { type: "slowPeak" }),
+      recentFrom(recentStart)
+    ]);
+    liveRanks = topRanksRows;
+    responseTypes = complete
+      ? knownTypes.filter(row => row.count > 0)
+        .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
+      : rawResponseTypes
+        .map(row => ({ value: row.value, count: Number(row.count || 0) }))
+        .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+    slowPeakRow = slowPeak;
+    recentDiagnosticRows = recentRows;
+  } else {
+    // For live 1h/24h windows scan the same filtered rows once.
+    liveRanks = summary._liveRanks ?? ((key === "1h" || key === "24h") && Number(summary.total) > 0
+      ? await read.all(liveRanksSql(exclusionFilter), statisticalParams, start, { type: "liveRanks" }) : null);
+    responseTypes = complete
+      ? knownTypes.filter(row => row.count > 0)
+        .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
+      : (await read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }))
+        .map(row => ({ value: row.value, count: Number(row.count || 0) }))
+        // DuckDB's parallel GROUP BY can return tied types in either order.
+        .sort((a,b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+    const peak = liveRanks?.find(row => row.kind === "slowPeak");
+    slowPeakRow = noSlow ? null : liveRanks ? { minute: peak?.value, count: peak?.count } : await read.get(`
+      SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
+      FROM all_logs
+      WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
+        AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
+      GROUP BY minute
+      ORDER BY count DESC, minute DESC
+      LIMIT 1
+    `, statisticalParams, start, { type: "slowPeak" });
+    recentDiagnosticRows = await recentFrom(recentStart);
+  }
   const ranked = async (select, where = "", snapshotPlan = null) => (liveRanks
     ? liveRanks.filter(row => row.kind === snapshotPlan.type) : await read.all(`
     SELECT ${select} AS value,
@@ -1659,21 +1755,6 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     blocked: Number(row.blocked || 0)
   }));
 
-  // Only skip GROUP BY when the disjoint summary counts cover every row.
-  const knownTypes = [
-    ["Blocked", summary.blocked], ["Cached", summary.cached_queries],
-    ["Forwarded", summary.forwarded_queries], ["Recursive", summary.recursive_queries],
-    ["Authoritative", summary.authoritative_queries]
-  ].map(([value, count]) => ({ value, count: Number(count || 0) }));
-  const complete = knownTypes.reduce((sum, row) => sum + row.count, 0) === Number(summary.total);
-  const responseTypes = complete
-    ? knownTypes.filter(row => row.count > 0)
-      .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
-    : (await read.all(responseTypesSql(exclusionFilter), statisticalParams, start, { type: "responseTypes" }))
-      .map(row => ({ value: row.value, count: Number(row.count || 0) }))
-      // DuckDB's parallel GROUP BY can return tied types in either order.
-      .sort((a,b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
-
   const diagnosticRow = summary;
   const slowInsightRow = {
     recursive: summary.slow_recursive,
@@ -1684,24 +1765,6 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
     max_rtt: summary.slow_max_rtt
   };
 
-  const noSlow = Number(summary._slow_rtt_count) === 0;
-  const peak = liveRanks?.find(row => row.kind === "slowPeak");
-  const slowPeakRow = noSlow ? null : liveRanks ? { minute: peak?.value, count: peak?.count } : await read.get(`
-    SELECT substr(timestamp, 1, 16) AS minute, COUNT(*) AS count
-    FROM all_logs
-    WHERE timestamp >= ? AND timestamp < ? AND ${exclusionFilter.where}
-      AND response_type <> 'Blocked' AND rcode = 'NoError' AND response_rtt >= 500
-    GROUP BY minute
-    ORDER BY count DESC, minute DESC
-    LIMIT 1
-  `, statisticalParams, start, { type: "slowPeak" });
-
-  const recentFrom = lowerBound => read.all(recentDashboardSql(exclusionFilter), [lowerBound, end, ...exclusionFilter.params], lowerBound, { type: "recent" });
-  // A full suffix already contains the global top 30. Sparse or quiet
-  // intervals still use the complete range, including live exclusions.
-  const recentStart = key === "24h" && Number(summary.total) >= 100000
-    ? new Date(endDate.getTime() - 60000).toISOString() : start;
-  let recentDiagnosticRows = await recentFrom(recentStart);
   if (recentStart !== start && recentDiagnosticRows.length < 30) {
     recentDiagnosticRows = await recentFrom(start);
   }
@@ -1739,9 +1802,11 @@ async function dashboardData(database, logs, rangeKey, customStart, customEnd) {
   const actionableRate = total ? actionable / total : 0;
   const actualQueries = Math.max(0, total - blocked);
   const severeCount = originalFailureQueries + dnsServiceFailures + refused + protocolError + criticalSlow;
-  const severeEvents = await incidentData(database, read, {
-    diagnostic: "severe", dashboardSummary: true, page: 1, pageSize: 10
-  }, start, end);
+  const severeEvents = severeEventsPromise
+    ? await severeEventsPromise
+    : await incidentData(database, read, {
+      diagnostic: "severe", dashboardSummary: true, page: 1, pageSize: 10
+    }, start, end);
   const validQueries = Math.max(0, actualQueries - clientFormatError);
   const failedValidQueries = Math.min(
     validQueries,
