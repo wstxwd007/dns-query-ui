@@ -1,5 +1,5 @@
 import {validateReleaseAssets} from './release-assets.mjs';
-import {describeDomain} from './domain-intelligence.mjs';
+import {describeDomain, describeDomainWithAnswers} from './domain-intelligence.mjs';
 import { readBuildInfo } from './build-fingerprint.mjs';
 import { buildDashboardTrendQuery } from "./dashboard-trend-query.mjs";
 import http from "node:http";
@@ -5476,7 +5476,7 @@ export function createAppServer(options = {}) {
         const responseTypeItems = mapFacetRows(responseTypeFacetRows);
 
         const displayRules=behaviorSettings(database).guardian.customRules;
-        const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomain(row.domain,displayRules)}));
+        const displayRows=rows.map(row=>({...row,serviceDisplay:describeDomainWithAnswers(row.domain,row.answers,displayRules)}));
         const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
           ...(knowledgeAvailable() ? { knowledgeAvailable: true } : {}),
