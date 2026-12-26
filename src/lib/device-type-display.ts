@@ -22,6 +22,6 @@ export function inferredDeviceType(note: {deviceType?:string;note?:string}|null|
   if (/nas|qnap|群晖|synology|server|服务器/.test(name)) return 'nas';
   if (/电脑|笔记本|\bpc\b|windows|macbook|desktop/.test(name)) return 'pc';
   if (/打印机|智能设备|物联网|插座|音箱|printer/.test(name)) return 'iot';
-  if (/手机|iphone|android|pixel|荣耀|小米|华为|vivo|oppo/.test(name)) return 'phone';
+  if (/手机|iphone|android|pixel|荣耀|小米|红米|redmi|华为|vivo|oppo|一加|oneplus|真我|realme|iqoo|中兴|zte|远航|魅族|meizu|三星|samsung|努比亚|nubia/.test(name)) return 'phone';
   return 'other';
 }
