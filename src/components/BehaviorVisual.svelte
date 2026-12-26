@@ -12,18 +12,36 @@
  let selected=$state('services');
  let detailRegion: HTMLDivElement | undefined;
  const c=$derived(client.current||{}),base=$derived(client.baseline||{});
- const services=$derived((client.serviceGroups?.online??(client.services||[]).filter((s:any)=>s.known&&!s.infrastructure&&!['ad_domain','analytics','telemetry'].includes(s.role))).filter((s:any)=>s.actual>0));
+ const rawServices=$derived((client.serviceGroups?.online??(client.services||[]).filter((s:any)=>s.known&&!s.infrastructure&&!['ad_domain','analytics','telemetry'].includes(s.role))).filter((s:any)=>s.actual>0));
+ const services=$derived((()=>{
+  const merged=new Map<string,any>();
+  for(const item of rawServices){
+   const baseKey=String(item.source==='learned'?(item.associationServiceId||item.associationService||item.service):(item.serviceId||item.service)).replace(/\s*相关服务$/,'').trim();
+   const prev=merged.get(baseKey);
+   if(!prev){
+    merged.set(baseKey,{...item,samples:[...(item.samples||[])]});
+   }else{
+    const primary=prev.source==='learned'&&item.source!=='learned'?item:prev;
+    const secondary=primary===prev?item:prev;
+    const seen=new Set((primary.samples||[]).map((x:any)=>x.domain));
+    const combinedSamples=[...(primary.samples||[]),...(secondary.samples||[]).filter((x:any)=>!seen.has(x.domain))];
+    merged.set(baseKey,{...primary,actual:Number(primary.actual||0)+Number(secondary.actual||0),count:Number(primary.count||0)+Number(secondary.count||0),samples:combinedSamples});
+   }
+  }
+  return [...merged.values()].sort((a,b)=>Number(b.actual||0)-Number(a.actual||0));
+ })());
  const infrastructure=$derived((client.serviceGroups?.infrastructure??(client.services||[]).filter((s:any)=>s.infrastructure)).filter((s:any)=>s.actual>0));
  const serviceTotal=$derived(services.reduce((n:number,s:any)=>n+Number(s.actual||0),0));
  const infrastructureTotal=$derived(infrastructure.reduce((n:number,s:any)=>n+Number(s.actual||0),0));
  const maximum=$derived(Math.max(c.actual||0,base.expectedActualQueries||0,1));
  const hasBaseline=$derived(Number.isFinite(base.expectedActualQueries));
+ const round1=(v:any)=>Math.round(Number(v||0)*10)/10;
  const pct=(v:any)=>Number.isFinite(v)?`${(v*100).toFixed(1)}%`:'—';
  const serviceName=(s:any)=>privacy?'已隐藏服务':s.source==='learned'?`可能关联 ${s.associationService||s.service}`:s.service;
  const sections=$derived([
   {id:'services',title:'网站与服务',value:number(serviceTotal),unit:'次实际解析',hint:services.length?services.slice(0,2).map((s:any)=>serviceName(s)).join(' / '):'暂无明确归属服务',tone:'blue'},
   {id:'infrastructure',title:'云 / CDN / 系统',value:number(infrastructureTotal),unit:'次实际解析',hint:infrastructure.length?infrastructure.slice(0,2).map((s:any)=>serviceName(s)).join(' / '):'暂无基础设施样本',tone:'purple'},
-  {id:'history',title:'与历史相比',compactTitle:'历史',compactValue:number(c.actual),value:hasBaseline?`${number(c.actual)} / ${number(base.expectedActualQueries)}`:'基线不足',unit:hasBaseline?'当前 / 可比预期':'',hint:comparisonLabel,tone:'teal'},
+  {id:'history',title:'与历史相比',compactTitle:'历史',compactValue:number(c.actual),value:hasBaseline?`${number(c.actual)} / ${number(round1(base.expectedActualQueries))}`:'基线不足',unit:hasBaseline?'当前 / 可比预期':'',hint:comparisonLabel,tone:'teal'},
   {id:'domains',title:'新域名',compactTitle:'新域名',compactValue:number(c.newDomains),value:number(c.newDomains),unit:'个首次观测域名',hint:`行为新域名率 ${pct(c.behaviorActualNewDomainRate??c.actualNewDomainRate)}`,tone:'amber'},
   {id:'guardian',title:'儿童守护',compactTitle:'守护',compactValue:client.guardianEnabled?'已启用':'未启用',value:client.guardianEnabled?(client.guardian?.attention?'有关注项':'已启用'):'未启用',unit:client.guardianEnabled?`实际风险 ${number(client.guardian?.actualRiskRequests)} 次`:'按原设备配置',hint:'仅基于原守护规则',tone:'purple'},
   {id:'anomalies',title:'异常 / 失败',compactTitle:'异常',compactValue:pct(c.failureRate),value:pct(c.failureRate),unit:'失败率',hint:`NXDOMAIN ${pct(c.nxDomainRate)} · 慢查询 ${pct(c.slowRate)}`,tone:'rose'}
@@ -56,19 +74,19 @@
       <span class="zone-title"><ProfileGlyph kind={section.id}/><b><span class="zone-label-full">{section.title}</span><span class="zone-label-compact">{'compactTitle' in section?section.compactTitle:section.title}</span></b><i aria-hidden="true">›</i></span><strong><span class="zone-value-full">{section.value}</span><span class="zone-value-compact">{'compactValue' in section?section.compactValue:section.value}</span></strong><span class="zone-unit">{section.unit}</span><small>{section.hint}</small></button>
      {/each}
     </div>
-    <p class="portrait-hint">点击上方区块，下方自动切换对应详情</p>
+    <p class="portrait-hint">点击分区查看对应详情</p>
     <details class="portrait-scope"><summary>统计口径与分区说明</summary><p>六个分区是独立功能入口，数量、单位与分母不同，不能相加；块面积只由布局决定。服务横条以当前分区最大项为基准，百分比标签仍按设备实际解析计算。API 有界样本不是全量覆盖率或访问时长。</p></details>
    </UiPanel>
    <div bind:this={detailRegion} id="profile-main-detail" class="profile-main-detail" role="region" aria-labelledby={`profile-choice-${selected}`} data-active-section={selected} tabindex="-1">
-    <UiPanel title={active.title} subtitle={`${windowLabel} · ${active.unit}`}>
+    <UiPanel title={active.title} subtitle={active.unit?`${windowLabel} · ${active.value} ${active.unit}`:`${windowLabel} · ${active.value}`}>
      {#if selected==='services'||selected==='infrastructure'}
       <div class="portrait-service-heading"><span>{selected==='services'?'可能关联的主要服务':'云 / CDN / 系统基础设施'}</span><b>{number(selected==='services'?serviceTotal:infrastructureTotal)} 次</b></div>
       <ol class="portrait-ranking visual-ranks">{#each activeServices.slice(0,8) as service,index}<li><div class="portrait-rank-heading"><ServiceIcon {service} {privacy} /><strong>{serviceName(service)}</strong><b>{number(service.actual)} 次</b></div><div class="visual-track"><span style={`width:${c.actual>0?Math.max(3,Math.min(100,Number(service.actual)/rankMax*100)):0}%`}></span></div><small class="portrait-service-percent">占设备实际解析 {c.actual>0?(service.actual/c.actual*100).toFixed(1):'0.0'}%</small>
        <RecognitionBasis samples={service.samples||[]} descriptor={service} {privacy} label="识别依据 / DQI 候选归属" onOpenLogs={(domain)=>onOpenLogs(domain)}/>
       </li>{:else}<li><UiState title="当前分区没有服务样本" detail="未知保持中性；可到服务页查看全部原始分组。"/></li>{/each}</ol><details class="portrait-technical-note"><summary>关于服务统计</summary><p>{selected==='services'?'服务按 DNS 解析关联而非 App 使用时长统计。DQI 候选不改变正式服务计数。':'推送、更新、时间同步及共享 CDN 不证明用户主动使用特定 App。'}</p></details><button class="portrait-action" onclick={onServices}>查看全部服务</button>
      {:else if selected==='history'}
-      {#if hasBaseline}<div class="visual-baseline"><div><span>当前实际解析</span><b>{number(c.actual)}</b><i style={`width:${Math.max(0,c.actual||0)/maximum*100}%`}></i></div><div><span>历史可比预期</span><b>{number(base.expectedActualQueries)}</b><i style={`width:${Math.max(0,base.expectedActualQueries)/maximum*100}%`}></i></div></div>{#if baselineDelta!==null}<p class="portrait-history-delta" class:down={baselineDelta<0}>{baselineDelta>=0?'↑':'↓'} {Math.abs(baselineDelta*100).toFixed(1)}% <span>相比历史可比预期</span></p>{/if}<p>{comparisonLabel}</p><p>{client.interpretation?.changes?.[0]||'当前没有明显历史偏移。'}</p>{:else}<UiState title="暂无可比历史基线" detail="积累足够数据后，继续使用原窗口比较。"/>{/if}
-      <p class="portrait-detail-note">当前 API 未提供分时时间桶；只展示真实汇总，不绘制虚构小时趋势。</p><button class="portrait-action" onclick={onAnomalies}>查看异常与偏移分</button>
+      {#if hasBaseline}<div class="visual-baseline"><div><span>当前实际解析</span><b>{number(c.actual)}</b><i style={`width:${Math.max(0,c.actual||0)/maximum*100}%`}></i></div><div><span>历史可比预期</span><b>{number(round1(base.expectedActualQueries))}</b><i style={`width:${Math.max(0,base.expectedActualQueries)/maximum*100}%`}></i></div></div>{#if baselineDelta!==null}<p class="portrait-history-delta" class:down={baselineDelta<0}>{baselineDelta>=0?'↑':'↓'} {Math.abs(baselineDelta*100).toFixed(1)}% <span>相比历史可比预期</span></p>{/if}<p>{comparisonLabel}</p><p>{client.interpretation?.changes?.[0]||'当前没有明显历史偏移。'}</p>{:else}<UiState title="暂无可比历史基线" detail="积累足够数据后，继续使用原窗口比较。"/>{/if}
+      <p class="portrait-detail-note">当前展示窗口汇总对比（不含分时趋势）。</p><button class="portrait-action" onclick={onAnomalies}>查看异常与偏移分</button>
      {:else if selected==='domains'}
       <div class="portrait-domain-summary"><span>新出现域名 <b>{number(c.newDomains)}</b></span><span>行为新域名 <b>{number(c.behaviorActualNewDomains??c.actualNewDomains)}</b></span><span>新域名率 <b>{pct(c.behaviorActualNewDomainRate??c.actualNewDomainRate)}</b></span></div>
       <div class="portrait-domain-meter" aria-label="行为新域名占比"><div class="portrait-domain-meter-fill" style={`width:${Math.min(100,Math.max(0,Number(c.behaviorActualNewDomainRate??c.actualNewDomainRate)||0)*100)}%`}></div></div>
@@ -85,7 +103,7 @@
     </UiPanel>
    </div>
   </div>
-  <aside class="portrait-context" aria-label="当前画像上下文"><UiPanel title="今天关注什么" subtitle={windowLabel}><p>{client.interpretation?.headline||'当前没有需要单独提示的项目。'}</p><p>{client.interpretation?.attention?.[0]||'继续观察原行为与守护结论。'}</p><dl><div><dt>当前实际解析</dt><dd>{number(c.actual)}</dd></div><div><dt>历史可比预期</dt><dd>{hasBaseline?number(base.expectedActualQueries):'—'}</dd></div></dl><p class="portrait-detail-note">DNS 关联不能证明访问内容、时长或用户主动打开 App。</p></UiPanel></aside>
+  <aside class="portrait-context" aria-label="当前画像上下文"><UiPanel title="今天关注什么" subtitle={windowLabel}><p>{client.interpretation?.headline||'当前没有需要单独提示的项目。'}</p><p>{client.interpretation?.attention?.[0]||'继续观察原行为与守护结论。'}</p><dl><div><dt>当前实际解析</dt><dd>{number(c.actual)}</dd></div><div><dt>历史可比预期</dt><dd>{hasBaseline?number(round1(base.expectedActualQueries)):'—'}</dd></div></dl><p class="portrait-detail-note">DNS 关联不能证明访问内容、时长或用户主动打开 App。</p></UiPanel></aside>
  </div>
  <details class="portrait-kpi-disclosure"><summary><span>DNS 请求构成</span><small>{number(c.total)} 次请求 · 实际解析 {number(c.actual)} · 策略拦截 {number(c.blocked)}</small></summary>
   <div class="portrait-kpis visual-kpis" aria-label="行为核心指标">

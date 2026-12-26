@@ -25,7 +25,9 @@ export const BRAND_ICON_SLUGS = Object.freeze({
   'google-maps':'google', microsoft:'microsoft', azure:'microsoft',
   'windows-update':'windows', 'apple-device':'apple', 'apple-update':'apple',
   'apple-push':'apple', 'apple-maps':'apple',
-  cloudflare:'cloudflare', 'cloudflare-dns':'cloudflare', aws:'amazon'
+  cloudflare:'cloudflare', 'cloudflare-dns':'cloudflare', aws:'amazon',
+  github:'github', chatgpt:'chatgpt', huorong:'huorong',
+  huoshan:'huoshan', 'league-of-legends':'league-of-legends', weishi:'weishi', yy:'yy'
 } as const);
 
 const SERVICE_NAME_IDS:Record<string,keyof typeof BRAND_ICON_SLUGS> = {
@@ -44,7 +46,8 @@ const SERVICE_NAME_IDS:Record<string,keyof typeof BRAND_ICON_SLUGS> = {
   'PlayStation':'playstation', 'Xbox':'xbox', 'Spotify':'spotify',
   'Discord':'discord', 'Instagram':'instagram', 'Telegram':'telegram', 'Plex':'plex',
   'Google 相关基础设施':'google-infra', 'Microsoft 服务':'microsoft',
-  'Cloudflare':'cloudflare', 'Amazon Web Services':'aws'
+  'Cloudflare':'cloudflare', 'Amazon Web Services':'aws',
+  'GitHub':'github', 'ChatGPT / OpenAI':'chatgpt', '火绒安全':'huorong'
 };
 
 const ICONS = BRAND_ICON_SLUGS as Readonly<Record<string,string>>;
@@ -55,6 +58,12 @@ export const VETTED_LOCAL_ICON_SLUGS = Object.freeze(new Set([
   'youtube','bilibili','weixin','qq','weibo','steam','playstation','xbox',
   'google','android','microsoft','windows','apple','cloudflare','amazon',
   'alipay','github','tiktok'
+]));
+
+// Original local vector marks replacing text-only symbolic placeholder PNGs.
+export const CUSTOM_LOCAL_ICON_SLUGS = Object.freeze(new Set([
+  'amap','baidu-maps','tencent-maps','huoshan','league-of-legends','weishi','yy',
+  'chatgpt','huorong'
 ]));
 
 export function serviceIcon(descriptor:ServiceIconDescriptor|null|undefined):{slug:string;candidate:boolean}|null {
@@ -72,4 +81,8 @@ export function serviceIcon(descriptor:ServiceIconDescriptor|null|undefined):{sl
 
 export function localIconFor(slug:string|null|undefined):string|null {
   return slug && VETTED_LOCAL_ICON_SLUGS.has(slug) ? slug : null;
+}
+
+export function customLocalIconFor(slug:string|null|undefined):string|null {
+  return slug && CUSTOM_LOCAL_ICON_SLUGS.has(slug) ? slug : null;
 }

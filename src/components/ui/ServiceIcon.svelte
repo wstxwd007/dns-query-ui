@@ -1,9 +1,9 @@
 <script lang="ts">
- import {serviceIcon, localIconFor, type ServiceIconDescriptor} from '../../lib/service-icons';
+ import {serviceIcon, localIconFor, customLocalIconFor, type ServiceIconDescriptor} from '../../lib/service-icons';
  import RemoteIcon from './RemoteIcon.svelte';
  let {service,privacy=false}:{service:ServiceIconDescriptor;privacy?:boolean}=$props();
  const icon=$derived(serviceIcon(service));
- const localSlug=$derived(localIconFor(icon?.slug));
+ const localSlug=$derived(localIconFor(icon?.slug) || customLocalIconFor(icon?.slug));
  const fallbackKind=$derived((()=>{
    const role=String(service?.role||'');
    const category=String(service?.category||'');

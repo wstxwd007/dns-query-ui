@@ -1,4 +1,4 @@
-export const CATALOG_VERSION = "2026.08-v2.4";
+export const CATALOG_VERSION = "2026.12-v2.5";
 
 // 字符串表示后缀规则；{ domain, match: "exact" } 只匹配完整 hostname。
 // 这里只维护归属清楚、适合家庭 DNS 可读性的实体，不用共享基础设施猜测具体 App。
@@ -17,7 +17,7 @@ export const SERVICE_CATALOG = Object.freeze([
   },
   {
     id: "douyin", name: "抖音", vendor: "字节跳动", role: "short_video", category: "video", infrastructure: false,
-    domains: ["douyin.com", "amemv.com"]
+    domains: ["douyin.com", "amemv.com", "douyincdn.com", "douyinpic.com", "douyinvod.com", "douyinliving.com"]
   },
   {
     id: "bytedance-infra", name: "字节跳动相关基础设施", vendor: "字节跳动", role: "cdn", category: "general", infrastructure: true,
@@ -45,7 +45,7 @@ export const SERVICE_CATALOG = Object.freeze([
   },
   {
     id: "kuaishou", name: "快手", vendor: "快手", role: "short_video", category: "video", infrastructure: false,
-    domains: ["kuaishou.com", "kwai.com", "gifshow.com"]
+    domains: ["kuaishou.com", "kwai.com", "gifshow.com", "kwaicdn.com", "inkuai.com", "yximgs.com", "kwimgs.com"]
   },
   {
     id: "netflix", name: "Netflix", vendor: "Netflix", role: "video", category: "video", infrastructure: false,
@@ -205,7 +205,7 @@ export const SERVICE_CATALOG = Object.freeze([
   },
   {
     id: "google-infra", name: "Google 相关基础设施", vendor: "Google", role: "cloud", category: "cloud", infrastructure: true,
-    domains: ["google.com", "googleapis.com", "gstatic.com", "googleusercontent.com"]
+    domains: ["google.com", "googleapis.com", "gstatic.com", "googleusercontent.com", "turns.goog"]
   },
   {
     id: "apple-device", name: "Apple 设备服务", vendor: "Apple", role: "device_service", category: "device", infrastructure: false,
@@ -265,6 +265,10 @@ export const SERVICE_CATALOG = Object.freeze([
     domains: ["oppo.com", "oppo.cn", "heytap.com", "oneplus.com"]
   },
   {
+    id: "zte-device", name: "中兴设备服务", vendor: "中兴", role: "device_service", category: "device", infrastructure: false,
+    domains: ["ztems.com"]
+  },
+  {
     id: "qnap", name: "QNAP", vendor: "QNAP", role: "device_service", category: "device", infrastructure: false,
     domains: ["myqnapcloud.com", "qnap.com"]
   },
@@ -274,7 +278,39 @@ export const SERVICE_CATALOG = Object.freeze([
   },
   {
     id: "linksys-firmware-update", name: "Linksys 固件更新", vendor: "Linksys", role: "system_update", category: "device", infrastructure: true,
-    domains: [{ domain: "update1.linksys.com", match: "exact" }]
+    domains: [{ domain: "update1.linksys.com", match: "exact" }, { domain: "download.linksys.com", match: "exact" }]
+  },
+  {
+    id: "belkin-linksys-connectivity", name: "Linksys / Belkin 连通性检测", vendor: "Belkin", role: "connectivity", category: "device", infrastructure: true,
+    domains: [{ domain: "www.belkin.com", match: "exact" }, "heartbeat.belkin.com"]
+  },
+  {
+    id: "mikrotik-ddns", name: "MikroTik Cloud DDNS", vendor: "MikroTik", role: "dns", category: "network", infrastructure: true,
+    domains: ["sn.mynetname.net", "cloud2.mikrotik.com"]
+  },
+  {
+    id: "chatgpt", name: "ChatGPT / OpenAI", vendor: "OpenAI", role: "general", category: "general", infrastructure: false,
+    domains: ["chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com"]
+  },
+  {
+    id: "github", name: "GitHub", vendor: "GitHub", role: "general", category: "general", infrastructure: false,
+    domains: ["github.com", "githubusercontent.com", "githubassets.com"]
+  },
+  {
+    id: "huorong", name: "火绒安全", vendor: "火绒", role: "system_update", category: "device", infrastructure: true,
+    domains: ["huorong.cn"]
+  },
+  {
+    id: "wangsu-cdn", name: "网宿科技 CDN", vendor: "网宿科技", role: "cdn", category: "cloud", infrastructure: true,
+    domains: ["haplat.net", "wswebpic.com"]
+  },
+  {
+    id: "iflytek-voice", name: "科大讯飞语音服务", vendor: "科大讯飞", role: "device_service", category: "device", infrastructure: true,
+    domains: ["voicecloud.cn", "xfyun.cn"]
+  },
+  {
+    id: "qweather", name: "和风天气", vendor: "和风天气", role: "general", category: "general", infrastructure: false,
+    domains: ["qweather.com", "qweatherapi.com"]
   },
   {
     id: "synology", name: "Synology", vendor: "Synology", role: "device_service", category: "device", infrastructure: false,
