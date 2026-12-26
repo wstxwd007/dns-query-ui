@@ -549,7 +549,7 @@ b1c88ff9b4236ab49b133b4fd0cd91f81da54f1d2944b06827ce77696bd227c8  tests/j6-r2-ar
 00fdcff01a0b139c3078ee5a6fd714e5f2fe580b3c1ec9274dc984caf3a8b776  tests/r32-dashboard-unified-r7.test.mjs
 889ce718dda732d8f20fbbb8da90dbb270dbf9b63bfb21b41cfeacfdbcc88b6a  tests/r32-design.test.mjs
 d708daefeb5fd43900a3d7a15ed3abeb8762c47258807e2a355d61d7faa50078  tests/r32-fluid-pages-r8-r2.test.mjs
-10f076534d22d5210500dfd651221157d0e29e0541790f063db9e9b77d293fd7  tests/r32-portrait-fidelity-r5.test.mjs
+0a21e4ad39160efee34e61760210394450ab819881527d35446d07c9f8d79a68  tests/r32-portrait-fidelity-r5.test.mjs
 10b615ab0a227dc99bfc0d9f3921ff00da8dd7373c06fefde89239db0ee732b3  tests/r32-preview-colors-r8-r1.test.mjs
 055204a465042cce1899516440498205515cc239768b986855be2e5a041910ea  tests/r32-responsive-closeout.test.mjs
 a87310b1bcde298f6b8148f2c929f8ed7291b524159b4d2fc5346301d78ac120  tests/r32-service-icons-and-pc-r6.test.mjs

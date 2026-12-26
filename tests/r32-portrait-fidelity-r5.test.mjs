@@ -29,7 +29,7 @@ test('history comparison is derived from actual and existing expected baseline',
  const behavior=get('src/components/BehaviorVisual.svelte');
  assert.match(behavior,/Number\(c\.actual\|\|0\)-Number\(base\.expectedActualQueries\)/);
  assert.match(behavior,/baselineDelta!==null/);
- assert.match(behavior,/当前 API 未提供分时时间桶/);
+ assert.match(behavior,/当前展示窗口汇总对比（不含分时趋势）/);
 });
 test('production DuckDB driver validation and existing API remain untouched',()=>{
  const docker=get('Dockerfile');
