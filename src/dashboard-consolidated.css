@@ -149,12 +149,52 @@
 .dashboard-trend-unified .chart-legend{padding-inline:clamp(14px,1.7vw,22px)}
 .dashboard-trend-unified .trend-scroll {margin:0 12px 12px}
 @container (max-width:1100px){
-  .dashboard-page .dashboard-hotspot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-page .dashboard-hotspot-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
   .dashboard-page .dashboard-hotspot-card:last-child{grid-column:1/-1}
 }
 @container (max-width:960px){
   .dashboard-page .dashboard-unified-overview .dashboard-status-overview{grid-template-columns:1fr}
   .dashboard-unified-overview .dashboard-core-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+/* Device icons on Overview Top-3 Clients & Log rows */
+.dashboard-page .hotspot-item-label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.dashboard-page .hotspot-domain-text{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.hotspot-client-device-icon,.log-client-device-icon{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  border-radius:8px;background:rgba(37,99,235,.12);color:#2563eb;border:1px solid rgba(37,99,235,.18)
+}
+.hotspot-client-device-icon{width:26px;height:26px}
+.hotspot-client-device-icon .device-glyph{width:15px;height:15px}
+.log-client-cell,.log-client-inline{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+.log-client-device-icon{width:20px;height:20px;border-radius:6px}
+.log-client-device-icon .device-glyph{width:12px;height:12px}
+
+/* Settings native button fix, form top-alignment, and mobile tab scroll fade */
+.subsection-heading.with-action button,.secondary-action-btn{
+  padding:7px 14px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--text);font-size:13px;font-weight:500;
+  cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s
+}
+.subsection-heading.with-action button:hover,.secondary-action-btn:hover{
+  background:var(--surface-3, rgba(37,99,235,.08));border-color:rgba(37,99,235,.35)
+}
+.settings-page .form-grid,.settings-page .settings-grid{align-items:start}
+
+/* Tablet & narrow viewport readability: prevent mid-word button wraps & add scroll cues */
+.logs-page .filter-actions button,.logs-page .filter-actions label,.logs-page .toolbar button{
+  white-space:nowrap;font-size:13px
+}
+.logs-page .filter-actions{flex-wrap:wrap;gap:8px}
+.behavior-page .behavior-table-wrap,.behavior-page .behavior-list-wrap{
+  overflow-x:auto;-webkit-overflow-scrolling:touch
+}
+@media (max-width:700px){
+  .settings-tabs,.settings-nav-tabs{
+    -webkit-mask-image:linear-gradient(to right,#000 0%,#000 88%,transparent 100%);
+    mask-image:linear-gradient(to right,#000 0%,#000 88%,transparent 100%);
+    padding-right:24px
+  }
 }
 @container (max-width:700px){
   .dashboard-page .dashboard-hotspot-grid{grid-template-columns:1fr;padding:12px}

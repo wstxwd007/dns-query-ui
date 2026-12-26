@@ -8,6 +8,8 @@
   import {createLogWindow} from "../lib/log-window.svelte";
   import { api, diagnosticLabels, diagnosticOrder, latency, localTime, number } from "../lib/api";
   import { clientLabel, displayAnswer, displayDomain, maskIp } from "../lib/privacy";
+  import DeviceGlyph from "./DeviceGlyph.svelte";
+  import { inferredDeviceType } from "../lib/device-type-display";
   import { beijingInputToIso, toBeijingInput } from "../lib/time";
   import {
     pushLayerHistory, readNavigationState, requestLayerBack
@@ -698,7 +700,7 @@
               {@const rowIndex = rowWindow.range.start + localIndex}
               <tr data-log-index={rowIndex} aria-rowindex={rowIndex + 2} use:rowWindow.measureRow={rowWindow.keyFor(item.id, rowIndex)}>
                 <td>{localTime(item.time)}</td>
-                <td>{clientLabel(item, privacy)}</td>
+                <td><span class="log-client-cell"><span class="log-client-device-icon" title={inferredDeviceType({ deviceType: item.clientDeviceType, note: item.clientNote })}><DeviceGlyph kind={inferredDeviceType({ deviceType: item.clientDeviceType, note: item.clientNote })} /></span><span>{clientLabel(item, privacy)}</span></span></td>
                 <td><DqiLogDisplay descriptor={item.serviceDisplay} display={displayById.get(item.id)} {privacy}/><b>{displayDomain(item.domain, privacy)}</b><small>{item.qtype} · {item.protocol}</small></td>
                 <td><span class={`tag diag ${item.diagnostic}`}>{diagnosticLabels[item.diagnostic] || item.diagnostic}</span></td>
                 <td>
