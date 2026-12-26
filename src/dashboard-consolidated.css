@@ -148,9 +148,11 @@
 .dashboard-trend-glance strong small{font-size:10px;font-weight:400;color:var(--muted)}
 .dashboard-trend-unified .chart-legend{padding-inline:clamp(14px,1.7vw,22px)}
 .dashboard-trend-unified .trend-scroll {margin:0 12px 12px}
-@container (max-width:960px){
-  .dashboard-page .dashboard-hotspot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container (max-width:1100px){
+  .dashboard-page .dashboard-hotspot-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
   .dashboard-page .dashboard-hotspot-card:last-child{grid-column:1/-1}
+}
+@container (max-width:960px){
   .dashboard-page .dashboard-unified-overview .dashboard-status-overview{grid-template-columns:1fr}
   .dashboard-unified-overview .dashboard-core-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
