@@ -27,6 +27,7 @@ export const BRAND_ICON_SLUGS = Object.freeze({
   'apple-push':'apple', 'apple-maps':'apple',
   cloudflare:'cloudflare', 'cloudflare-dns':'cloudflare', aws:'amazon',
   github:'github', chatgpt:'chatgpt', huorong:'huorong',
+  alipay:'alipay', tiktok:'tiktok',
   huoshan:'huoshan', 'league-of-legends':'league-of-legends', weishi:'weishi', yy:'yy'
 } as const);
 
