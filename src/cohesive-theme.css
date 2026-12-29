@@ -257,6 +257,7 @@ html,body{background:var(--co-bg);color:var(--co-ink)}
 .service-brand-icon img{display:block;width:25px;height:25px;object-fit:contain}
 .service-brand-icon .service-brand-fallback{font-size:15px;font-weight:750;color:var(--co-blue)}
 .service-brand-icon.candidate{border-style:solid;border-color:color-mix(in srgb,var(--co-blue) 30%,var(--co-stroke))}
+.behavior-dqi-badge{color:var(--co-blue);background:color-mix(in srgb,var(--co-blue) 12%,transparent)}
 .behavior-portrait .portrait-ranking .portrait-rank-heading{grid-template-columns:38px minmax(0,1fr) auto;align-items:center}
 .behavior-service-summary{display:flex;align-items:center;gap:12px;min-width:0}
 .behavior-service-summary>.service-brand-icon{margin-right:0}

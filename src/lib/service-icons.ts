@@ -27,6 +27,7 @@ export const BRAND_ICON_SLUGS = Object.freeze({
   'apple-push':'apple', 'apple-maps':'apple',
   cloudflare:'cloudflare', 'cloudflare-dns':'cloudflare', aws:'amazon',
   github:'github', chatgpt:'chatgpt', huorong:'huorong',
+  alipay:'alipay', tiktok:'tiktok',
   huoshan:'huoshan', 'league-of-legends':'league-of-legends', weishi:'weishi', yy:'yy'
 } as const);
 
@@ -47,7 +48,16 @@ const SERVICE_NAME_IDS:Record<string,keyof typeof BRAND_ICON_SLUGS> = {
   'Discord':'discord', 'Instagram':'instagram', 'Telegram':'telegram', 'Plex':'plex',
   'Google 相关基础设施':'google-infra', 'Microsoft 服务':'microsoft',
   'Cloudflare':'cloudflare', 'Amazon Web Services':'aws',
-  'GitHub':'github', 'ChatGPT / OpenAI':'chatgpt', '火绒安全':'huorong'
+  'GitHub':'github', 'ChatGPT / OpenAI':'chatgpt', '火绒安全':'huorong',
+  'Alipay':'alipay', '支付宝':'alipay', 'OpenAI':'chatgpt',
+  'Douyin':'douyin', 'Kuaishou':'kuaishou',
+  'Alibaba Cloud':'aliyun', 'Tencent Cloud':'tencent-cloud',
+  'Baidu':'baidu', 'Zhihu':'zhihu',
+  'Taobao':'taobao-tmall', 'Tmall':'taobao-tmall', 'JD':'jd',
+  'Apple':'apple-device', 'Google':'google-infra', 'Microsoft':'microsoft',
+  'Amazon':'aws', 'TikTok':'tiktok', 'Youku':'youku', 'iQIYI':'iqiyi',
+  'Tencent Video':'tencent-video', 'Amap':'amap',
+  'Baidu Maps':'baidu-maps', 'Tencent Maps':'tencent-maps'
 };
 
 const ICONS = BRAND_ICON_SLUGS as Readonly<Record<string,string>>;

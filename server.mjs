@@ -15,6 +15,7 @@ import { createCoverageProbe, PROBE_PATH } from "./dqi-coverage-probe.mjs";
 import { createLocalValidation, LOCAL_VALIDATION_PATH } from './dqi-local-validation.mjs';
 import { inspectDqiGitHubOnline } from './dqi-github-source.mjs';
 import { createUnifiedCandidateManager } from './dqi-unified-source.mjs';
+import { promoteBehaviorDqiDisplay } from './dqi-behavior-display.mjs';
 import { preparePublisherKnowledge } from './dqi-knowledge-production.mjs';
 import { reconcileUnifiedRemoteStatus } from './dqi-remote-status.mjs';
 import { allowManualUnifiedSync } from './dqi-manual-sync-access.mjs';
@@ -3295,11 +3296,13 @@ export function createAppServer(options = {}) {
   const learningCachePath = options.learningCachePath
     ?? process.env.DOMAIN_LEARNING_CACHE_PATH
     ?? (configPath === ":memory:" ? "" : "/data/cache/domain-intelligence-learned.json");
+  let isDqiCovered = () => false;
   const domainLearning = createDomainLearning({
     logs,
     cachePath: learningCachePath,
     enabled: options.learningEnabled ?? configPath !== ":memory:",
     getExclusionFilter: () => statisticsExclusionFilter(database),
+    isExternallyCovered: (domain) => isDqiCovered(domain),
     operationalLog,
     operationalError
   });
@@ -3837,6 +3840,7 @@ export function createAppServer(options = {}) {
     requestTimeoutMs: dqiOptions.requestTimeoutMs,loadTimeoutMs:dqiOptions.loadTimeoutMs
   });
   const unifiedCandidate = createUnifiedCandidateManager();
+  isDqiCovered = (domain) => unifiedCandidate.coversDomain(domain);
   const publisherKnowledge = username && password && options.knowledgePublisher
     ? preparePublisherKnowledge({
         configPath, authorizationSha256: options.knowledgePublisher.authorizationSha256,
@@ -4785,8 +4789,20 @@ export function createAppServer(options = {}) {
         const unknownTop=[...topDomainsDecorated,...topBlockedDecorated]
           .filter(item=>!item.serviceDisplay?.known && item.value)
           .map(item=>item.value);
-        if (unknownTop.length && dqiManager.status().enabled) {
-          const dqiHits=await dqiManager.lookupDomains(unknownTop);
+        if (unknownTop.length && (unifiedCandidate.status().loaded || dqiManager.status().enabled)) {
+          const dqiHits=new Map();
+          if (unifiedCandidate.status().loaded) {
+            for (const [domain, hit] of unifiedCandidate.lookupCoreBatch(unknownTop)) {
+              if (hit?.status === "resolved" && hit?.primary_service) dqiHits.set(domain, hit);
+            }
+          }
+          const remainingTop=unknownTop.filter(name=>!dqiHits.has(String(name||"").trim().toLowerCase().replace(/^\.+|\.+$/g,"")));
+          if (remainingTop.length && dqiManager.status().enabled) {
+            const legacyHits=await dqiManager.lookupDomains(remainingTop);
+            for (const [domain, hit] of legacyHits) {
+              if (!dqiHits.has(domain) && hit?.primary_service) dqiHits.set(domain, hit);
+            }
+          }
           if (dqiHits.size) {
             const applyDqi=items=>items.map(item=>{
               if (item.serviceDisplay?.known) return item;
@@ -4800,7 +4816,7 @@ export function createAppServer(options = {}) {
                   ...item.serviceDisplay,
                   serviceId:`dqi:${hit.primary_service}`,
                   service:hit.primary_service,
-                  vendor:hit.primary_provider||hit.primary_service,
+                  vendor:hit.primary_provider||hit.provider||hit.primary_service,
                   category:cat,
                   categoryLabel:DOMAIN_CATEGORY_LABELS[cat]||"常规服务",
                   known:true,
@@ -4865,16 +4881,20 @@ export function createAppServer(options = {}) {
         if (response.destroyed) stopEvidence();
         const fallbackEvidence = () => evidenceController.signal.aborted ? behaviorResult.value :
           dqiManager.enrich(behaviorResult.value, dqiOverrideVersion(settings,domainLearning.status()));
-        const behaviorWithEvidence = await (unifiedCandidate.status().loaded
+        const unifiedLoaded = unifiedCandidate.status().loaded;
+        const behaviorWithEvidence = await (unifiedLoaded
           ? unifiedCandidate.enrich(behaviorResult.value, {signal:evidenceController.signal}).catch(error =>
               ["DQI_UNIFIED_QUEUE_FULL", "DQI_UNIFIED_BATCH_INVALID", "DQI_UNIFIED_READER_TIMEOUT",
                 "DQI_UNIFIED_READER_CHANGED", "DQI_UNIFIED_READER_CANCELLED"].includes(error?.code)
                 ? behaviorResult.value : fallbackEvidence())
           : fallbackEvidence()).finally(() => response.removeListener("close", stopEvidence));
         if (response.destroyed) return;
+        const behaviorWithAutoGroup = (unifiedLoaded && process.env.DQI_BEHAVIOR_AUTO_GROUP !== "0")
+          ? promoteBehaviorDqiDisplay(behaviorWithEvidence)
+          : behaviorWithEvidence;
         // Optional device glyph preferences live in existing SQLite settings. Read after
         // behavior cache lookup so editing a note does not wait for the 300s cache TTL.
-        const withGuardianLabels={...behaviorWithEvidence,clients:behaviorWithEvidence.clients.map(client=>({...client,
+        const withGuardianLabels={...behaviorWithAutoGroup,clients:behaviorWithAutoGroup.clients.map(client=>({...client,
           guardian:client.guardian?{...client.guardian,signals:(client.guardian.signals||[]).map(signal=>({...signal,
             samples:(signal.samples||[]).map(sample=>({...sample,serviceDisplay:describeDomain(sample.domain,settings.guardian.customRules)}))}))}:client.guardian}))};
         const behaviorWithDeviceTypes = attachBehaviorDeviceTypes(withGuardianLabels, clientDeviceTypes(database));
@@ -4890,7 +4910,7 @@ export function createAppServer(options = {}) {
             generatedAt: behaviorResult.value.generatedAt,
             range: behaviorResult.value.range,
             settings: behaviorResult.value.settings,
-            coverage: behaviorResult.value.coverage,
+            coverage: behaviorWithAutoGroup.coverage,
             intelligence: behaviorResult.value.intelligence,
             notes: behaviorResult.value.notes,
             performance: behaviorResult.value.performance,
@@ -5515,6 +5535,31 @@ export function createAppServer(options = {}) {
         const displayRules=behaviorSettings(database).guardian.customRules;
         const logDeviceTypes=clientDeviceTypes(database);
         const displayRows=rows.map(row=>({...row,clientDeviceType:logDeviceTypes[row.clientIp]||"auto",serviceDisplay:describeDomainWithAnswers(row.domain,row.answers,displayRules)}));
+        if (unifiedCandidate.status().loaded) {
+          const unknownLogDomains=displayRows.filter(row=>!row.serviceDisplay?.known && row.domain).map(row=>row.domain);
+          if (unknownLogDomains.length) {
+            const logDqiHits=unifiedCandidate.lookupCoreBatch(unknownLogDomains);
+            for (const row of displayRows) {
+              if (row.serviceDisplay?.known || !row.domain) continue;
+              const hit=logDqiHits.get(String(row.domain||"").trim().toLowerCase().replace(/^\.+|\.+$/g,""));
+              if (hit?.status !== "resolved" || !hit?.primary_service) continue;
+              const rawCat=String(hit.primary_category||"").trim().toLowerCase();
+              const cat=Object.hasOwn(DOMAIN_CATEGORY_LABELS, rawCat) ? rawCat : "general";
+              row.serviceDisplay={
+                ...row.serviceDisplay,
+                serviceId:`dqi:${hit.primary_service}`,
+                service:hit.primary_service,
+                vendor:hit.primary_provider||hit.provider||hit.primary_service,
+                category:cat,
+                categoryLabel:DOMAIN_CATEGORY_LABELS[cat]||"常规服务",
+                known:true,
+                source:"dqi",
+                confidence:"inferred",
+                categorySource:"dqi"
+              };
+            }
+          }
+        }
         const dqiPage=input.dqiProgressive===true?unifiedCandidate.issueDisplayPage(displayRows):undefined;
         sendJson(response, 200, {
           ...(knowledgeAvailable() ? { knowledgeAvailable: true } : {}),

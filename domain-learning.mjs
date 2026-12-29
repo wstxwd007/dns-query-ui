@@ -130,11 +130,15 @@ function observationTotals(observation, minimumDay = "") {
   return { actual, buckets, activeDays, clients: clients.size, associations };
 }
 
-export function pruneLearningState(input, now = new Date()) {
+export function pruneLearningState(input, now = new Date(), { isExternallyCovered = null } = {}) {
   const state = structuredClone(input || emptyLearningState());
   const minimumDay = cutoffDay(now);
   const candidates = [];
   for (const [domain, observation] of Object.entries(state.observations || {})) {
+    if (typeof isExternallyCovered === "function" && isExternallyCovered(domain)) {
+      delete state.observations[domain];
+      continue;
+    }
     for (const day of Object.keys(observation.days || {})) {
       if (day < minimumDay) delete observation.days[day];
     }
@@ -157,15 +161,17 @@ export function pruneLearningState(input, now = new Date()) {
   return state;
 }
 
-function eligibleUnknownRoot(qname) {
+function eligibleUnknownRoot(qname, isExternallyCovered = null) {
   if (!isValidDnsHostname(qname)) return "";
   const root = registrableDomain(qname);
   if (!root || !root.includes(".") || root.endsWith(".arpa")) return "";
-  return describeBuiltinDomain(qname).known ? "" : root;
+  if (describeBuiltinDomain(qname).known) return "";
+  if (typeof isExternallyCovered === "function" && (isExternallyCovered(qname) || isExternallyCovered(root))) return "";
+  return root;
 }
 
-export function mergeLearningRows(input, rows, now = new Date()) {
-  const state = pruneLearningState(input || emptyLearningState(), now);
+export function mergeLearningRows(input, rows, now = new Date(), { isExternallyCovered = null } = {}) {
+  const state = pruneLearningState(input || emptyLearningState(), now, { isExternallyCovered });
   const buckets = new Map();
   for (const row of Array.isArray(rows) ? rows.slice(0, LEARNING_QUERY_ROW_LIMIT) : []) {
     const client = String(row.client_ip || row.clientIp || "").trim();
@@ -180,7 +186,7 @@ export function mergeLearningRows(input, rows, now = new Date()) {
     if (builtin.known && !builtin.infrastructure && !isRiskCategory(builtin.category)) {
       current.anchors.add(builtin.serviceId);
     } else if (!builtin.known) {
-      const root = eligibleUnknownRoot(qname);
+      const root = eligibleUnknownRoot(qname, isExternallyCovered);
       if (root) current.unknown.set(root, (current.unknown.get(root) || 0) + count);
     }
     buckets.set(key, current);
@@ -200,7 +206,7 @@ export function mergeLearningRows(input, rows, now = new Date()) {
       state.observations[domain] = observation;
     }
   }
-  return pruneLearningState(state, now);
+  return pruneLearningState(state, now, { isExternallyCovered });
 }
 
 function learnedConfidence({ actual, activeDays, clients, ratio, gap }) {
@@ -214,8 +220,8 @@ function learnedConfidence({ actual, activeDays, clients, ratio, gap }) {
   return "";
 }
 
-export function evaluateLearningEntries(input, now = new Date()) {
-  const state = pruneLearningState(input || emptyLearningState(), now);
+export function evaluateLearningEntries(input, now = new Date(), { isExternallyCovered = null } = {}) {
+  const state = pruneLearningState(input || emptyLearningState(), now, { isExternallyCovered });
   const entries = [];
   for (const [domain, observation] of Object.entries(state.observations)) {
     const totals = observationTotals(observation);
@@ -325,6 +331,7 @@ export function createDomainLearning(options = {}) {
   const enabled = options.enabled === undefined ? Boolean(cachePath) : Boolean(options.enabled);
   const fingerprint = String(options.catalogFingerprint || CATALOG_FINGERPRINT);
   const applyEntries = options.applyEntries || setLearnedEntries;
+  const isExternallyCovered = typeof options.isExternallyCovered === "function" ? options.isExternallyCovered : null;
   const now = options.now || (() => new Date());
   const loaded = enabled
     ? loadLearningCacheSync(cachePath, fingerprint)
@@ -385,12 +392,12 @@ export function createDomainLearning(options = {}) {
           learningSql(exclusion.where || "1 = 1"),
           [start.toISOString(), end.toISOString(), ...(exclusion.params || [])]
         );
-        let next = mergeLearningRows(state, rows, current);
+        let next = mergeLearningRows(state, rows, current, { isExternallyCovered });
         next.catalogVersion = CATALOG_VERSION;
         next.catalogFingerprint = fingerprint;
         next.updatedAt = current.toISOString();
         next.processedThrough = end.toISOString();
-        next.entries = evaluateLearningEntries(next, current);
+        next.entries = evaluateLearningEntries(next, current, { isExternallyCovered });
         await saveLearningCacheAtomic(cachePath, next, options.fileOperations);
         state = next;
         applyEntries(state.entries);
