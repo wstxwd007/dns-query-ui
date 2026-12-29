@@ -12,7 +12,7 @@ import { Worker } from 'node:worker_threads';
 import { readFile, writeFile, mkdir, mkdtemp, rm, rename, cp, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { inspectPublisherRelease, downloadPublisherRelease } from './dqi-publisher-release-source.mjs';
-import { openUnifiedCorePreview, BUNDLE_FILES } from './dqi-readonly-adapter.mjs';
+import { openUnifiedCorePreview, BUNDLE_FILES, normalizeDqiDomain, MAX_INPUT } from './dqi-readonly-adapter.mjs';
 import { behaviorEvidenceDomains,overlayBehaviorEvidence } from './dqi-behavior-overlay.mjs';
 import { overlayBehaviorAppCandidates } from './dqi-app-behavior.mjs';
 import { openDqiAppCatalog } from './dqi-app-catalog-reader.mjs';
@@ -457,8 +457,42 @@ export function createUnifiedCandidateManager({root=ROOT,tokenFile='/data/dqi-gi
     });
     return ()=>endDisplayPage(ticket,page);
   }
+  function lookupCoreBatch(names){
+    const map=new Map();
+    if(!active||!coreReader||closed||pending||!Array.isArray(names)||!names.length)return map;
+    if(active.publisher?.authenticated&&Date.parse(active.publisher.expiresAt)<=Date.now())return map;
+    const unique=[];
+    const seen=new Set();
+    for(const raw of names){
+      const normalized=normalizeDqiDomain(raw);
+      if(normalized&&!seen.has(normalized)){seen.add(normalized);unique.push(normalized);}
+    }
+    try{
+      for(let i=0;i<unique.length;i+=MAX_INPUT){
+        const chunk=unique.slice(i,i+MAX_INPUT);
+        const hits=coreReader.matchBatch(chunk);
+        for(let j=0;j<chunk.length;j++){
+          if(hits[j])map.set(chunk[j],hits[j]);
+        }
+      }
+    }catch{}
+    return map;
+  }
+  function coversDomain(name){
+    if(!active||!coreReader||closed||pending)return false;
+    if(active.publisher?.authenticated&&Date.parse(active.publisher.expiresAt)<=Date.now())return false;
+    const domain=normalizeDqiDomain(name);
+    if(!domain)return false;
+    try{
+      const hit=coreReader.matchBatch([domain])[0];
+      return Boolean(hit?.status==='resolved'&&typeof hit.primary_service==='string'&&hit.primary_service.trim());
+    }catch{
+      return false;
+    }
+  }
   const knowledgeReady=()=>!closed&&!pending&&Boolean(coreReader&&reader&&displayPreview&&publisherAllowsDisplay(active?.publisher));
   return {status,inspect,sync,issueDisplayPage,watchDisplayPage,
+    lookupCoreBatch,coversDomain,
     async getIcon(key,{brandOnly=false,displayOnly=false}={}){
       if(brandOnly&&!active?.brandIconKeys?.includes(key))return null;
       if(displayOnly&&!active?.displayIconKeys?.includes(key))return null;

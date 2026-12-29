@@ -131,7 +131,9 @@
   };
   const serviceKind = (service: any) => service.source === "learned"
     ? "本机学习 · 可能关联"
-    : service.infrastructure ? "基础设施" : service.known ? "已识别服务" : "未识别";
+    : service.source === "dqi_candidate"
+      ? "DQI 动态库自动识别"
+      : service.infrastructure ? "基础设施" : service.known ? "已识别服务" : "未识别";
   const readableService = (service: any) => privacy ? "已隐藏服务" : service.source === "learned"
     ? `可能关联 ${service.associationService || service.vendor || String(service.service || "").replace(/ 相关服务$/, "")}`
     : service.service;
@@ -373,7 +375,11 @@
         </div>
         <div class="behavior-coverage-note">
           <strong>实际解析可解释覆盖 {percent(data.coverage.actualCoverage)}</strong>
-          {#if data.coverage.learnedActual > 0}
+          {#if data.coverage.dqiCandidateActual > 0 && data.coverage.learnedActual > 0}
+            <span>内置情报 + DQI 动态库贡献 {percent(data.coverage.dqiCandidateCoverage)} + 本机学习贡献 {percent(data.coverage.learnedActualCoverage)} · {number(data.intelligence.learnedEntries)} 条本机关联</span>
+          {:else if data.coverage.dqiCandidateActual > 0}
+            <span>内置情报 + DQI 动态库贡献 {percent(data.coverage.dqiCandidateCoverage)} · {number(data.intelligence.learnedEntries)} 条本机关联</span>
+          {:else if data.coverage.learnedActual > 0}
             <span>内置情报 + 本机学习贡献 {percent(data.coverage.learnedActualCoverage)} · {number(data.intelligence.learnedEntries)} 条本机关联</span>
           {:else}
             <span>内置情报 + 本机学习 · {number(data.intelligence.learnedEntries)} 条本机关联</span>
@@ -456,7 +462,7 @@
                   {@const sampleKey = serviceSampleKey(group.key, service, serviceIndex)}
                   {@const serviceSamples = service.samples || []}
                   <div class:blocked-only={service.actual === 0 && service.blocked > 0} class:learned={service.source === "learned"} class="behavior-service-entry">
-                    <div class="behavior-service-summary"><ServiceIcon {service} {privacy}/><span><strong>{readableService(service)}{#if service.source === "learned"}<i class="behavior-learned-badge">本机学习</i>{/if}</strong><small>{serviceMeta(service)}{service.actual === 0 && service.blocked > 0 ? " · 仅拦截" : ""} · {number(service.domains)} 个域名{service.newDomains ? ` · ${number(service.newDomains)} 个新域名` : ""}</small></span><span class="behavior-service-counts"><b>{group.key === "policyBlocked" ? `策略拦截 ${number(service.blocked)} 次` : `实际解析 ${number(service.actual)} 次`}</b><small>请求 {number(service.count)} · 实际 {number(service.actual)} · 拦截 {number(service.blocked)}</small></span></div>
+                    <div class="behavior-service-summary"><ServiceIcon {service} {privacy}/><span><strong>{readableService(service)}{#if service.source === "learned"}<i class="behavior-learned-badge">本机学习</i>{:else if service.source === "dqi_candidate"}<i class="behavior-learned-badge behavior-dqi-badge">DQI</i>{/if}</strong><small>{serviceMeta(service)}{service.actual === 0 && service.blocked > 0 ? " · 仅拦截" : ""} · {number(service.domains)} 个域名{service.newDomains ? ` · ${number(service.newDomains)} 个新域名` : ""}</small></span><span class="behavior-service-counts"><b>{group.key === "policyBlocked" ? `策略拦截 ${number(service.blocked)} 次` : `实际解析 ${number(service.actual)} 次`}</b><small>请求 {number(service.count)} · 实际 {number(service.actual)} · 拦截 {number(service.blocked)}</small></span></div>
                     <RecognitionBasis samples={service.samples||[]} descriptor={service} {privacy} onOpenLogs={(domain)=>openLogs({domain})} />
                     {#if serviceSamples.length}<div class="behavior-service-samples"><small>代表域名</small>{#each serviceSamples.slice(0, expandedServiceSamples[sampleKey] ? serviceSamples.length : 3) as sample}<button onclick={() => openLogs({ domain: sample.domain })} title="查看该域名日志"><ServiceLabel descriptor={sample.serviceDisplay} {privacy}/>{displayDomain(sample.domain, privacy)} · {group.key === "policyBlocked" ? `拦截 ${number(sample.blocked)}` : `实际 ${number(sample.actual)}`} / 请求 {number(sample.count)}<DqiAttribution dqi={sample.dqi} descriptor={service} {privacy} /></button>{/each}{#if serviceSamples.length > 3}<button class="behavior-expand-button" onclick={() => toggleServiceSamples(sampleKey)} aria-expanded={Boolean(expandedServiceSamples[sampleKey])}>{expandedServiceSamples[sampleKey] ? "收起" : `展开 +${number(serviceSamples.length - 3)} 个`}</button>{/if}</div>{/if}
                   </div>
