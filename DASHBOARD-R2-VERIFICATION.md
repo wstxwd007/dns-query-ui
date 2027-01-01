@@ -171,7 +171,7 @@ node tools/dashboard-compare.mjs r1-results.json r2-results.json
 生产 v4.11.21 先做只读接口测量。启用认证时在本机安全配置 curl 凭据；查看 X-DNS-Cache，第一请求若 HIT 不能记为冷请求。
 
 ```bash
-BASE_URL=http://10.0.0.22
+BASE_URL=http://192.0.2.10
 mkdir -p qnap-dashboard-readonly
 for round in 1 2 3; do
   for range in 1h 24h 7d 30d 1y; do

@@ -390,7 +390,7 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
   assert.match(logs, /refreshToken/);
   assert.doesNotMatch(logs, /compact-icon"[^>]*aria-label="刷新"/);
   assert.doesNotMatch(logs, /getTimezoneOffset/);
-  assert.match(logs, /autocomplete="off" placeholder="10\.0\.0\.125"/);
+  assert.match(logs, /autocomplete="off" placeholder="192\.0\.2\.10"/);
   assert.match(logs, /let pageInput = \$state\("1"\)/);
   assert.match(logs, /totalPages/);
   assert.match(logs, /前5页/);
@@ -473,7 +473,7 @@ test("Svelte UI contains stacked trends, responsive logs and source-aware naviga
   assert.match(settings, /数据库下载地址/);
   assert.match(settings, /api\.github\.com\/repos\/lionsoul2014\/ip2region\/releases\/latest/);
   assert.match(settings, /\{version\}/);
-  assert.match(settings, /hg\.19840228\.top/);
+  assert.match(settings, /mirror\.example\.com/);
   assert.match(settings, /下载镜像（可选）/);
   assert.match(settings, /失败自动回退原地址/);
   assert.match(settings, /检查更新/);
@@ -797,7 +797,7 @@ test("deployment is a direct Docker image workflow without Compose, Stack or ins
   assert.doesNotMatch(dockerignore, /^src$/m);
   assert.match(readme, /docker build/);
   assert.match(readme, /v4\.11\.35/);
-  assert.match(readme, /\/share\/Container\/docker\/dns:\/data/);
+  assert.match(readme, /\/path\/to\/dns-data:\/data/);
   assert.doesNotMatch(readme, /Dockerfile\.base/);
   assert.match(readme, /docker run/);
   assert.doesNotMatch(readme, /docker compose|docker-compose|Portainer Stack/i);
@@ -835,7 +835,7 @@ test("precompiled v4.11.35 UI contains the shared design language and Behavior i
   assert.match(built, /不会用空列表覆盖旧数据/);
   assert.match(built, /编辑设置/);
   assert.match(built, /下载镜像/);
-  assert.match(built, /hg\.19840228\.top/);
+  assert.match(built, /mirror\.example\.com/);
   assert.match(css, /ip-resource-url/);
   assert.match(css, /ip-resource-input-row/);
   assert.match(css, /ip-proxy-panel/);

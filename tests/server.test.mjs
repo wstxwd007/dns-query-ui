@@ -1548,7 +1548,7 @@ test("v4.11.27 uses offline ip2region settings, mirror fallback, SOCKS5 updates 
     body: JSON.stringify({
       enabled: true, scheduledCheck: true, autoUpdate: false, checkIntervalDays: 14, retryIntervalHours: 12,
       connectionMode: "direct", versionUrl: "https://example.test/releases/latest",
-      databaseUrl: "https://example.test/{version}/ip2region_v4.xdb", mirrorUrl: "https://hg.19840228.top",
+      databaseUrl: "https://example.test/{version}/ip2region_v4.xdb", mirrorUrl: "https://mirror.example.com",
       proxyUrl: "http://10.0.0.1:7890", proxyUsername: "dns", proxyPassword: "secret-value"
     })
   })).json();
@@ -1557,7 +1557,7 @@ test("v4.11.27 uses offline ip2region settings, mirror fallback, SOCKS5 updates 
   assert.equal(savedIpSettings.autoUpdate, false);
   assert.equal(savedIpSettings.checkIntervalDays, 14);
   assert.equal(savedIpSettings.retryIntervalHours, 12);
-  assert.equal(savedIpSettings.mirrorUrl, "https://hg.19840228.top");
+  assert.equal(savedIpSettings.mirrorUrl, "https://mirror.example.com");
   assert.match(savedIpSettings.proxyPassword, /^••••••/);
   assert.doesNotMatch(savedIpSettings.proxyPassword, /secret-value/);
   const socksSettings = await (await request("/api/ip-info/settings", {
@@ -1587,7 +1587,7 @@ test("v4.11.27 uses offline ip2region settings, mirror fallback, SOCKS5 updates 
   assert.equal(versionPayload.database.remoteVersion, "v3.17.0");
   assert.equal(versionPayload.result.connection, "proxy");
   assert.equal(versionPayload.database.versionConnection, "proxy");
-  assert.equal(downloadCandidateSets.at(-1)[0], "https://hg.19840228.top/https://example.test/releases/latest");
+  assert.equal(downloadCandidateSets.at(-1)[0], "https://mirror.example.com/https://example.test/releases/latest");
   assert.ok(downloadCandidateSets.at(-1).some((url) => url === "https://example.test/releases/latest"));
 
   const downloadResponse = await request("/api/ip-info/download", {
@@ -1608,7 +1608,7 @@ test("v4.11.27 uses offline ip2region settings, mirror fallback, SOCKS5 updates 
   assert.equal(downloadedIpDatabase.database.databaseConnection, "proxy");
   assert.equal(databaseDownloads, 1);
   assert.ok(downloadCandidateSets.some((set) => set.includes(
-    "https://hg.19840228.top/https://example.test/v3.17.0/ip2region_v4.xdb"
+    "https://mirror.example.com/https://example.test/v3.17.0/ip2region_v4.xdb"
   )));
 
   const updateResponse = await request("/api/ip-info/update", { method: "POST" });

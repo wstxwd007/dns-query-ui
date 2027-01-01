@@ -808,7 +808,7 @@
     ? "*.example.com"
     : ruleType === "raw_qname_exact"
       ? "[::1]"
-      : "10.0.0.12";
+      : "192.0.2.12";
   onMount(() => {
     draftPreferences = { ...preferences };
     draftTheme = currentTheme;
@@ -927,7 +927,7 @@
             <summary><div><h4>日志接入配置</h4><p>首次部署或更换 Token 时使用</p></div><span class="disclosure-label"></span></summary>
             <div class="setup-disclosure-body">
               <div class="form-grid collection-connection-grid">
-                <label>Technitium 地址<input placeholder="http://10.0.0.1:5380" bind:value={settings.tdnsUrl} /></label>
+                <label>Technitium 地址<input placeholder="http://192.0.2.1:5380" bind:value={settings.tdnsUrl} /></label>
                 <label>采集接口<input bind:value={settings.ingestEndpoint} /></label>
                 <label>采集 Token<input bind:value={settings.ingestToken} /></label>
                 <label>发送队列大小<input type="number" min="100" max="100000" bind:value={settings.maxQueueSize} /></label>
@@ -1054,7 +1054,7 @@
                   {:else}
                     <div class="ip-proxy-panel wide-field">
                       <div class="form-grid proxy-settings-grid">
-                        <label class="wide-field">代理地址<div class="proxy-address-row"><select bind:value={ipProxyProtocol} aria-label="代理协议"><option value="socks5://">socks5://</option><option value="socks5h://">socks5h://</option><option value="http://">http://</option><option value="https://">https://</option></select><input bind:value={ipProxyEndpoint} placeholder="10.0.0.1:7890" /></div><small>协议与主机端口分开填写</small></label>
+                        <label class="wide-field">代理地址<div class="proxy-address-row"><select bind:value={ipProxyProtocol} aria-label="代理协议"><option value="socks5://">socks5://</option><option value="socks5h://">socks5h://</option><option value="http://">http://</option><option value="https://">https://</option></select><input bind:value={ipProxyEndpoint} placeholder="192.0.2.1:7890" /></div><small>协议与主机端口分开填写</small></label>
                         <label>代理用户名<input bind:value={ipInfo.proxyUsername} autocomplete="username" placeholder="可选" /></label>
                         <label>代理密码<input type="password" bind:value={ipInfo.proxyPassword} autocomplete="current-password" placeholder="可选" /></label>
                       </div>
@@ -1082,7 +1082,7 @@
                 </div>
                 <div class="wide-field ip-resource-url">
                   <span class="field-label-row"><span>下载镜像（可选）</span><small>先尝试镜像，失败自动回退原地址</small></span>
-                  <input bind:value={ipInfo.mirrorUrl} placeholder="https://hg.19840228.top" />
+                  <input bind:value={ipInfo.mirrorUrl} placeholder="https://mirror.example.com" />
                   <small class="ip-resolved-url">镜像格式：镜像地址 / 原始资源域名 / 路径；留空即只使用官方地址。</small>
                 </div>
               </div>

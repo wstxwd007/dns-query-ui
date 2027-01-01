@@ -614,7 +614,7 @@
       </div>
       {#if expanded}
         <div class="filter-grid advanced-filter-grid">
-          <label>客户端 IP<input autocomplete="off" placeholder="10.0.0.125" bind:value={filters.clientIp} /></label>
+          <label>客户端 IP<input autocomplete="off" placeholder="192.0.2.10" bind:value={filters.clientIp} /></label>
           <label>协议<select bind:value={filters.protocol}><option value="">全部</option>{#each ["Udp","Tcp","Tls","Https","Quic"] as value}<option>{value}</option>{/each}</select></label>
           <label>响应类型<select bind:value={filters.responseType}><option value="">全部</option><option value="NotBlocked">未拦截</option>{#each ["Blocked","Recursive","Cached","Forwarded","Authoritative"] as value}<option>{value}</option>{/each}</select></label>
           <label>返回码<select bind:value={filters.rcode}><option value="">全部</option>{#each ["NoError","NxDomain","ServerFailure","Refused","FormatError","NotImplemented"] as value}<option>{value}</option>{/each}</select></label>

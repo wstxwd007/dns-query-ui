@@ -167,7 +167,7 @@ DOCKER_BUILDKIT=0 docker build -t wstxwd007/dns-query-ui:4.11.26-candidate .
 QNAP 旧版 Docker/ZFS 环境继续关闭 BuildKit，不要添加 `--no-cache`：
 
 ```bash
-cd /share/Container/docker/dns-query-ui
+cd /path/to/dns-query-ui
 
 DOCKER_BUILDKIT=0 docker build \
   -t wstxwd007/dns-query-ui:4.11.22 \
@@ -191,15 +191,15 @@ v4.11.22 Candidate 尚未实机验收。以下生产替换步骤仅留作验收�
 先备份设置：
 
 ```bash
-curl -fsS http://10.0.0.22/api/settings-backup \
+curl -fsS http://192.0.2.10/api/settings-backup \
   -o dns-query-ui-settings-before-4.11.22.json
 ```
 
-保留已验证的 v4.11.21 镜像。停止容器后先做冷备份，再删除容器；下面操作不会删除宿主机 `/share/Container/docker/dns`：
+保留已验证的 v4.11.21 镜像。停止容器后先做冷备份，再删除容器；下面操作不会删除宿主机 `/path/to/dns-data`：
 
 ```bash
 docker stop dns-query-ui
-tar -C /share/Container/docker -czf /share/Container/docker/dns-before-v4.11.22.tar.gz dns
+tar -C /share/Container/docker -czf /path/to/dns-data-before-v4.11.22.tar.gz dns
 docker rm dns-query-ui
 ```
 
@@ -211,7 +211,7 @@ docker run -d \
   --restart unless-stopped \
   --stop-timeout 30 \
   -p 80:80 \
-  -v /share/Container/docker/dns:/data \
+  -v /path/to/dns-data:/data \
   -e TZ=Asia/Shanghai \
   -e INGEST_TOKEN="${INGEST_TOKEN:?请先在当前 Shell 设置 INGEST_TOKEN}" \
   -e RETENTION_DAYS=365 \
@@ -241,7 +241,7 @@ docker run -d \
 “设置 → 分析与规则 → 应答 IP 归属信息”支持可选镜像前缀，例如：
 
 ```text
-https://hg.19840228.top
+https://mirror.example.com
 ```
 
 镜像请求失败会回落原始地址。下载或上传后会先校验数据库结构并执行真实 IPv4 查询，再原子替换正式文件。支持 HTTP、HTTPS CONNECT、SOCKS5、SOCKS5H 代理、定时检查、自动安装或仅提醒，以及手动上传 `.xdb`。
@@ -250,10 +250,10 @@ https://hg.19840228.top
 
 ```bash
 docker logs --tail 200 dns-query-ui
-curl -fsS http://10.0.0.22/healthz
-curl -fsS http://10.0.0.22/api/status
-curl -fsS http://10.0.0.22/api/behavior/settings
-curl -fsS -X POST 'http://10.0.0.22/api/integrity-check?full=1'
+curl -fsS http://192.0.2.10/healthz
+curl -fsS http://192.0.2.10/api/status
+curl -fsS http://192.0.2.10/api/behavior/settings
+curl -fsS -X POST 'http://192.0.2.10/api/integrity-check?full=1'
 ```
 
 页面检查：
